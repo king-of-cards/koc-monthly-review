@@ -50,6 +50,7 @@ pip install -e ".[dev]"
 cp ../.env.example ../.env
 python -m koc_review check     # validate kpis.yaml
 python -m koc_review sample    # render output/sample-dashboard.html from sample data
+python -m koc_review analyze --sample   # status table per department (Steps 2-4) from sample data
 python -m pytest
 ```
 

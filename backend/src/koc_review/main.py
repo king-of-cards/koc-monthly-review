@@ -1,7 +1,10 @@
 """Command line entry point.
 
-  koc-review check            validate config/kpis.yaml
-  koc-review sample           render the dashboard from the demo sample data
+  python -m koc_review check            validate config/kpis.yaml
+  python -m koc_review sample           render the dashboard from the demo sample data
+  python -m koc_review analyze --sample status table per department from the demo data
+
+(`koc-review ...` works too where pip's .exe launchers aren't blocked.)
 """
 from __future__ import annotations
 
@@ -34,6 +37,21 @@ def cmd_sample(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_analyze(args: argparse.Namespace) -> int:
+    from .analysis import analyze
+    from .analysis.report_text import format_report
+    from .analysis.sample import load_sample_data, trends_from_data
+
+    if not args.sample:
+        print("Live Power BI data isn't wired up yet. Use: python -m koc_review analyze --sample",
+              file=sys.stderr)
+        return 2
+    data = load_sample_data()
+    report = analyze(load_config(), trends_from_data(data))
+    print(format_report(report, data.get("months_full", [None])[-1] or "Sample data"))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="koc-review")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -41,6 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("sample", help="render dashboard from sample data")
     s.add_argument("--out", default="sample-dashboard.html")
     s.set_defaults(fn=cmd_sample)
+    a = sub.add_parser("analyze", help="compare, rate and score every KPI")
+    a.add_argument("--sample", action="store_true", help="use the demo data in frontend/src/sample-data.json")
+    a.set_defaults(fn=cmd_analyze)
     args = p.parse_args(argv)
     return args.fn(args)
 
