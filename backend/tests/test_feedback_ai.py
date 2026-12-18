@@ -71,6 +71,11 @@ def test_valid_ai_output_is_used(data):
     assert fb["period"] == "November 2026"
     assert set(seen["schema"]["properties"]["sections"]["properties"]) == {"Shop", "HR"}
     assert "Use only the numbers in the input" in seen["system"]
+    # data housekeeping is a fact list, not judgement: it always comes from the rules
+    assert fb["housekeeping"] == ["Shop · Returns: to confirm against Power BI before it is scored "
+                                  "(output/fetch/verify.md)."]
+    assert fb["sections"]["Shop"]["housekeeping"] == [fb["housekeeping"][0].removeprefix("Shop · ")]
+    assert fb["sections"]["HR"]["housekeeping"] == []
 
 
 def test_invented_number_falls_back_to_rules(data):

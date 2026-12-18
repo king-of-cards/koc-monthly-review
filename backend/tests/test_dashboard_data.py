@@ -61,9 +61,11 @@ def test_rules_feedback(fetched, tmp_path):
     fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
     assert fb["source"].startswith("rules")
     assert fb["period"] == "November 2026"
-    assert "No targets are set yet" in fb["overall_summary"]
+    assert "nothing is scored yet because no targets are set" in fb["overall_summary"]
     assert set(fb["sections"]) == {"Shop", "Missing"}
-    assert any("Broken" in a["action"] for a in fb["action_plan"])
+    # a source error is housekeeping, not an action
+    assert any("Broken" in h and "source error" in h for h in fb["housekeeping"])
+    assert not any("Broken" in a["action"] for a in fb["action_plan"])
 
 
 def test_sample_keeps_structure_but_not_numbers(fetched, tmp_path):

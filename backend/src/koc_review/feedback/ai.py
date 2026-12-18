@@ -432,5 +432,8 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
         return rules
     model = env.get({"claude": "ANTHROPIC_MODEL", "gemini": "GEMINI_MODEL", "ollama": "OLLAMA_MODEL"}[provider]) \
         or {"claude": "claude-opus-5-5", "gemini": "gemini-2.5-flash", "ollama": ""}[provider]
-    fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb}
+    fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
+          "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
+    for name, s in fb["sections"].items():
+        s["housekeeping"] = rules["sections"][name]["housekeeping"]
     return fb
