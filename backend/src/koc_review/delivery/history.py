@@ -129,6 +129,15 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
     return snap
 
 
+def update_run(run_id: int, status: str, errors: list[str] | None = None, db: Path = DB_FILE) -> None:
+    """Change a run's status and errors afterwards (e.g. the email failed after the data was saved)."""
+    if status not in FINAL_STATUSES:
+        raise ValueError(f"unknown run status {status!r}")
+    with closing(connect(db)) as con, con:
+        con.execute("UPDATE runs SET status = ?, errors = ?, finished_at = ? WHERE id = ?",
+                    (status, "\n".join(errors or []) or None, _now(), run_id))
+
+
 def list_runs(db: Path = DB_FILE) -> list[dict]:
     """Every run, newest first, with its overall score (None for failed / superseded runs)."""
     if not db.exists():

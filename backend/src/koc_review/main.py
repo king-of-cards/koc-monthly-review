@@ -9,6 +9,7 @@
   python -m koc_review targets --baseline --end 2026-10   baseline targets (avg of 3 months) -> kpis.yaml
   python -m koc_review targets --sheet  targets sheet for department heads -> output/targets/
   python -m koc_review targets --import FILE   agreed targets from the filled-in sheet -> kpis.yaml
+  python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]   the whole monthly run (exit 0/1/2)
   python -m koc_review history          list runs (output/history/koc_review.db): month, status, score
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
@@ -192,6 +193,27 @@ def cmd_targets(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_run(args: argparse.Namespace) -> int:
+    from .delivery.run import run_monthly
+    from .powerbi.fetch import last_full_month
+
+    month = args.month or last_full_month()
+    try:
+        rr = run_monthly(month, dry_run=args.dry_run, no_email=args.no_email)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", overall health {rr.score}/100" if rr.score is not None else ""))
+    for p in rr.problems:
+        print(f"  ! {p}")
+    for label, path in (("Dashboard", rr.dashboard), ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
+        if path:
+            print(f"  {label}: {path}")
+    for e in rr.emails:
+        print(f"  Email: {e}")
+    return rr.code
+
+
 def cmd_history(_: argparse.Namespace) -> int:
     from .delivery.history import format_runs, list_runs
     print(format_runs(list_runs()))
@@ -322,6 +344,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--import", dest="import_file", metavar="XLSX", help="read agreed targets from a filled-in sheet")
     t.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     t.set_defaults(fn=cmd_targets)
+    rn = sub.add_parser("run", help="the monthly run: fetch, analyze, feedback, dashboard, history, email")
+    rn.add_argument("--month", help="YYYY-MM (default: the previous calendar month)")
+    rn.add_argument("--dry-run", action="store_true", help="write the emails to output/email/*.eml instead of sending")
+    rn.add_argument("--no-email", action="store_true", help="skip email")
+    rn.set_defaults(fn=cmd_run)
     sub.add_parser("history", help="list monthly runs: month, status, overall score").set_defaults(fn=cmd_history)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
     m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
