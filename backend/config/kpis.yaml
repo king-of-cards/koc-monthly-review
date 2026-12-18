@@ -216,7 +216,7 @@ departments:
     combine: last
     direction: lower
     confirm: true
-    note: "Power BI's 'Not approved' card shows 30; no count tried so far gives 30 (see the fetch notes)."
+    note: "Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36 workflows / 32 orders active at the Matter Approval step."
 
 # ---------------------------------------------------------------- Store Sales (POS)
 - name: Store Sales (POS)
@@ -239,7 +239,7 @@ departments:
     page: Main Dashboard
     format: currency
     ratio: {numerator: Store Sales, denominator: Converted Customers}
-    confirm: true
+    verified: true                            # Nov 2026: 16,959
     note: "Power BI's AOV card = Store Sales / converted customers (495 in Nov 2026), not / Bills (532)."
   - name: Converted Customers
     measure: Converted (customers)
@@ -543,7 +543,9 @@ departments:
     direction: neutral
     combine: last
     verified: true                            # Nov 2026: 83 ("Active Employee")
-    note: "Monthly snapshot dated the 1st, counting 'Employee Current Status' = Active Employee, as the Power BI card does. That status is today's, so older months count only people still active now."
+    # Monthly snapshot dated the 1st, counting 'Employee Current Status' = Active Employee, as the
+    # Power BI card does. That status is today's, so older months count only people still active now.
+    note: "History counts only people active today; earlier months are understated."
   - name: Attrition %
     page: Main Dashboard
     measure: Net Attrition %

@@ -188,7 +188,7 @@ def test_nov_2026_verification_against_power_bi():
         "Logistics": ["Shipments", "Profit", "Shipping Cost / Order", "Shipping Cost / Order (Domestic)",
                       "Shipping Cost / Order (International)"],
         "Production Workflow": ["Total Orders", "Orders Completed", "In Progress", "Cancelled"],
-        "Store Sales (POS)": ["Store Sales", "Bills", "Gross Walk-ins", "Conversion Rate %"],
+        "Store Sales (POS)": ["Store Sales", "Bills", "AOV", "Gross Walk-ins", "Conversion Rate %"],
         "Customer Support": ["Chats Attended", "Avg Response Time", "Conversion Rate", "Net Conversion"],
         "Sales Calls": ["Total Calls", "Missed Calls", "Unique Unknown Numbers", "Connected %"],
         "Social Media Ads": ["Ad Spend", "Leads", "Paid reach", "Organic reach"],
@@ -200,7 +200,7 @@ def test_nov_2026_verification_against_power_bi():
             assert k.verified and not k.confirm and not k.date_guessed, (dept, n)
     still = {
         "Store Sales (POS)": ["Total Abandoned Carts", "Recovered %", "Non Recorded Orders %",
-                              "Quantity Difference", "WhatsApp messages sent", "AOV"],
+                              "Quantity Difference", "WhatsApp messages sent"],
         "Sales Calls": ["Callback %"],
         "Production Workflow": ["Avg Order Delay", "Pending Matter Approvals"],
     }
@@ -223,7 +223,9 @@ def test_nov_2026_verification_against_power_bi():
     assert any(f.op == "not_in" and f.value == ["CANCELLED", "COMPLETED"] for f in pma.filters)
     assert cfg["Logistics"].kpi("Shipping Cost / Order").info_only
     assert cfg["Sales Calls"].data_starts == "2026-11-27"
-    assert cfg["HR"].kpi("Headcount").filters[0].value == "Active Employee"
+    hc = cfg["HR"].kpi("Headcount")
+    assert hc.filters[0].value == "Active Employee"
+    assert hc.note == "History counts only people active today; earlier months are understated."
 
 
 def test_verified_rules(tmp_path):
