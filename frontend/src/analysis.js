@@ -8,6 +8,8 @@
 //            gap >= 0 good; gap >= -warn watch; else bad.
 //   points   good 1, watch 0.5, bad 0. Only KPIs with a target, data, and no to-confirm / info /
 //            neutral / error / unavailable flag are scored.
+//   settling a KPI with settle_months (data key settled_to = last settled month index) is not
+//            scored while the period reaches past settled_to: "not settled yet", value still shown.
 //   score    round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
 //   compare  prev (same length, just before) | ly (12 months earlier) | target | custom range.
 
@@ -17,7 +19,7 @@ export const STATE_LABELS = {
   good: "On track", watch: "Watch", bad: "Off track",
   no_source: "No source yet", error: "Error in source", to_confirm: "To confirm",
   info: "Info only", neutral: "Not scored (neutral)", not_scored: "Not scored",
-  no_data: "No data", no_target: "No target",
+  no_data: "No data", not_settled: "Not settled yet", no_target: "No target",
 };
 export const COMPARE_MODES = ["prev", "ly", "target", "custom"];
 
@@ -38,6 +40,7 @@ const sum = xs => xs.reduce((s, x) => s + x, 0);
 
 export function periodValue(k, a, b) {
   const n = b - a + 1;
+  const settled = k.settled_to == null || b <= k.settled_to;
   if (k.combine === "ratio") {
     const nums = [], dens = [];
     for (let i = a; i <= b; i++) {
@@ -46,16 +49,16 @@ export function periodValue(k, a, b) {
     }
     const total = sum(dens);
     const value = dens.length && total ? sum(nums) / total : null;
-    return { value, have: nums.length, n };
+    return { value, have: nums.length, n, settled };
   }
   const vals = [];
   for (let i = a; i <= b; i++) { const v = at(k.values, i); if (v != null) vals.push(v); }
-  if (!vals.length) return { value: null, have: 0, n };
+  if (!vals.length) return { value: null, have: 0, n, settled };
   let value;
   if (k.combine === "sum") value = sum(vals);
   else if (k.combine === "average") value = sum(vals) / vals.length;
   else value = vals[vals.length - 1]; // last
-  return { value, have: vals.length, n };
+  return { value, have: vals.length, n, settled };
 }
 
 export function periodTarget(k, pv) {
@@ -72,6 +75,7 @@ export function state(k, pv) {
   if (k.dir === "neutral") return "neutral";
   if (k.scored === false) return "not_scored";
   if (pv.value == null) return "no_data";
+  if (!pv.settled) return "not_settled";
   const t = periodTarget(k, pv);
   if (!t) return "no_target";
   let gap = (pv.value - t) / Math.abs(t) * 100;

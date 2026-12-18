@@ -100,6 +100,8 @@ class KPI:
     verified: bool = False                  # checked against Power BI by hand: shown as "Verified"
     source_error: str = ""                  # known bug in the Power BI measure: "error in source"
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
+    settle_months: int = 0                  # a month is scored only once it is this many months old
+    ask_target: str = ""                    # not scored yet, but the targets sheet asks for this
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -233,6 +235,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         confirm=bool(k.get("confirm", False)), verified=bool(k.get("verified", False)),
         source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
+        settle_months=k.get("settle_months", 0), ask_target=str(k.get("ask_target") or ""),
     )
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
@@ -241,6 +244,8 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
     _check_choice(kpi.target_source, TARGET_SOURCES, "target_source", where)
     if kpi.target is not None and not isinstance(kpi.target, (int, float)):
         raise ValueError(f"{where}: target must be a number")
+    if isinstance(kpi.settle_months, bool) or not isinstance(kpi.settle_months, int) or kpi.settle_months < 0:
+        raise ValueError(f"{where}: settle_months must be a whole number of months (0 or more)")
     if kpi.target_source and kpi.target is None:
         raise ValueError(f"{where}: target_source without a target")
     sources = [s for s in ("measure", "column", "ratio") if k.get(s)]
@@ -254,8 +259,10 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         raise ValueError(f"{where}: ratio KPIs must use combine: ratio")
     if kpi.combine == "ratio" and not kpi.ratio:
         raise ValueError(f"{where}: combine: ratio needs a ratio source")
-    if kpi.verified and (kpi.confirm or kpi.source_error or kpi.unavailable):
-        raise ValueError(f"{where}: a verified KPI can't also be to-confirm, unavailable or in error")
+    # verified + confirm is allowed: the number matches Power BI, but the KPI waits for an agreed
+    # target (e.g. history that uses today's status) before it is scored
+    if kpi.verified and (kpi.source_error or kpi.unavailable):
+        raise ValueError(f"{where}: a verified KPI can't also be unavailable or in error")
     if (kpi.measure or kpi.column) and not kpi.date_column and kpi.date_filter != "snapshot":
         raise ValueError(f"{where}: needs a date_column (or a department date_column)")
     if kpi.date_column:

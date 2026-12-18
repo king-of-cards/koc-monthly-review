@@ -10,6 +10,7 @@ Shape (version 2):
            pages[] {name, note, confirm}               every configured page, in order
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
            kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, snapshot, info,
+                   settle (months), settled_to (last month index that is settled; null = all),
                    unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
            breakdowns[] name, page, format, combine, top, src, error, rows [[month, key, value]]
@@ -55,6 +56,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "confirm": bool(r.get("confirm", k.confirm)), "verified": bool(r.get("verified", k.verified)),
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
+                "settle": k.settle_months or None,
+                "settled_to": len(keys) - 1 - k.settle_months if k.settle_months else None,
                 "values": r.get("values"),
                 **({"num": r.get("numerator"), "den": r.get("denominator")} if k.ratio else {}),
                 "src": {"detail": src_detail, "filters": r.get("filters") or [], "date_column": k.date_column,

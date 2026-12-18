@@ -12,6 +12,8 @@ Rules
              gap >= 0 good; gap >= -warn watch; else bad.
   points     good 1, watch 0.5, bad 0. Only KPIs with a target, data, and no to-confirm / info /
              neutral / error / unavailable flag are scored.
+  settling   a KPI with settle_months (data key settled_to = last settled month index) is not
+             scored while the period reaches past settled_to: "not settled yet", value still shown.
   score      round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
   compare    prev (same length, just before) | ly (12 months earlier) | target | custom range.
 """
@@ -27,7 +29,7 @@ STATE_LABELS = {
     "good": "On track", "watch": "Watch", "bad": "Off track",
     "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
     "info": "Info only", "neutral": "Not scored (neutral)", "not_scored": "Not scored",
-    "no_data": "No data", "no_target": "No target",
+    "no_data": "No data", "not_settled": "Not settled yet", "no_target": "No target",
 }
 COMPARE_MODES = ("prev", "ly", "target", "custom")
 
@@ -55,8 +57,10 @@ def _at(series: list | None, i: int) -> Any:
 
 
 def period_value(k: dict, a: int, b: int) -> dict:
-    """{value, have, n}: the KPI over months a..b (inclusive); have = months with data."""
+    """{value, have, n, settled}: the KPI over months a..b (inclusive); have = months with data."""
     n = b - a + 1
+    st = k.get("settled_to")
+    settled = st is None or b <= st
     if k["combine"] == "ratio":
         nums, dens = [], []
         for i in range(a, b + 1):
@@ -66,11 +70,11 @@ def period_value(k: dict, a: int, b: int) -> dict:
                 dens.append(y)
         total = sum(dens)
         value = sum(nums) / total if dens and total else None
-        return {"value": value, "have": len(nums), "n": n}
+        return {"value": value, "have": len(nums), "n": n, "settled": settled}
     vals = [(i, _at(k.get("values"), i)) for i in range(a, b + 1)]
     vals = [(i, v) for i, v in vals if v is not None]
     if not vals:
-        return {"value": None, "have": 0, "n": n}
+        return {"value": None, "have": 0, "n": n, "settled": settled}
     nums = [v for _, v in vals]
     if k["combine"] == "sum":
         value = sum(nums)
@@ -78,7 +82,7 @@ def period_value(k: dict, a: int, b: int) -> dict:
         value = sum(nums) / len(nums)
     else:  # last
         value = vals[-1][1]
-    return {"value": value, "have": len(nums), "n": n}
+    return {"value": value, "have": len(nums), "n": n, "settled": settled}
 
 
 def period_target(k: dict, pv: dict) -> float | None:
@@ -103,6 +107,8 @@ def state(k: dict, pv: dict) -> str:
         return "not_scored"
     if pv["value"] is None:
         return "no_data"
+    if not pv["settled"]:
+        return "not_settled"
     t = period_target(k, pv)
     if not t:
         return "no_target"

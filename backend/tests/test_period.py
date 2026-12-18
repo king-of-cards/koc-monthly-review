@@ -18,7 +18,7 @@ def kpi(**kw):
 
 def test_sum_average_last_skip_missing_months():
     v = [10, None, 30, 20]
-    assert period_value(kpi(values=v), 0, 3) == {"value": 60, "have": 3, "n": 4}
+    assert period_value(kpi(values=v), 0, 3) == {"value": 60, "have": 3, "n": 4, "settled": True}
     assert period_value(kpi(values=v, combine="average"), 0, 3)["value"] == 20
     assert period_value(kpi(values=v, combine="last"), 0, 3)["value"] == 20
     assert period_value(kpi(values=[1, 2, None], combine="last"), 0, 2)["value"] == 2
@@ -27,7 +27,7 @@ def test_sum_average_last_skip_missing_months():
 def test_ratio_is_sum_of_numerators_over_sum_of_denominators():
     k = kpi(combine="ratio", num=[1, 3, None], den=[10, 10, 5])
     # month 2 has no numerator, so its denominator is left out too
-    assert period_value(k, 0, 2) == {"value": 0.2, "have": 2, "n": 3}
+    assert period_value(k, 0, 2) == {"value": 0.2, "have": 2, "n": 3, "settled": True}
 
 
 def test_missing_data_is_none_never_zero():
@@ -137,3 +137,39 @@ def test_analyze_period_scores_and_counts():
     assert res["score"]["score"] == 75
     assert res["counts"]["to_confirm"] == 1
     assert res["compare_range"] == (0, 0)
+
+
+# ---- settle_months: the latest month isn't scored until it is old enough -------------------
+
+def test_unsettled_month_shows_value_but_is_not_scored():
+    # 4 months, settle_months 1 -> settled_to = 2: month 3 (the report month) is not settled
+    k = kpi(values=[10, 12, 9, 5], target=10, settled_to=2, combine="average")
+    r = analyze_kpi(k, 3, 3, "prev")
+    assert r["value"] == 5 and r["state"] == "not_settled" and r["points"] is None
+    assert r["base"] == 9 and r["base_state"] == "watch"     # the month before is settled: scored
+    assert r["delta_pct"] == pytest.approx(-44.44, abs=0.01)
+    assert analyze_kpi(k, 2, 2, "prev")["state"] == "watch"
+    # a period that reaches into the unsettled month is not scored as a whole
+    assert analyze_kpi(k, 1, 3, "prev")["state"] == "not_settled"
+    assert analyze_kpi(k, 0, 2, "prev")["state"] == "good"
+
+
+def test_unsettled_ratio_and_ordering_of_states():
+    k = kpi(combine="ratio", num=[5, 3], den=[10, 10], target=0.5, settled_to=0)
+    assert state(k, period_value(k, 1, 1)) == "not_settled"
+    assert state(k, period_value(k, 0, 0)) == "good"
+    # no data / to confirm / neutral win over "not settled"
+    assert state(kpi(values=[1, None], target=1, settled_to=0), period_value(kpi(values=[1, None], settled_to=0), 1, 1)) == "no_data"
+    assert state(kpi(values=[1, 2], target=1, settled_to=0, confirm=True), {"value": 2, "have": 1, "n": 1, "settled": False}) == "to_confirm"
+    # no settle rule: always settled
+    assert period_value(kpi(values=[1, 2]), 1, 1)["settled"] is True
+
+
+def test_not_settled_kpis_are_left_out_of_the_score():
+    data = {"depts": [{"name": "D", "kpis": [
+        kpi(name="A", values=[10, 10], target=10),
+        kpi(name="B", values=[10, 1], target=10, settled_to=0),
+    ]}]}
+    res = analyze_period(data, 1, 1, "prev")
+    assert res["score"] == {"points": 1.0, "count": 1, "score": 100}
+    assert res["counts"]["not_settled"] == 1

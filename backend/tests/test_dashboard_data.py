@@ -100,3 +100,18 @@ def test_sample_notes_hide_real_counts():
     assert _scrub("Includes canceled orders (1,285 so far).") == "Includes canceled orders (… so far)."
     assert _scrub("check it is a fraction (0.05 = 5%).") == "check it is a fraction (0.05 = 5%)."
     assert "1,285" not in SAMPLE_DATA_FILE.read_text(encoding="utf-8")
+
+
+def test_settle_months_marks_the_report_month_unsettled(fetched, tmp_path):
+    result, _ = fetched
+    cfg = write_cfg(tmp_path)
+    shop = cfg.departments[0]
+    shop.kpi("Delivered %").settle_months = 1
+    data = build_dashboard_data(result, cfg)
+    d = k(data, "Delivered %")
+    assert d["settle"] == 1 and d["settled_to"] == 2              # Oct (index 2) settled, Nov not
+    assert k(data, "Orders")["settled_to"] is None
+    res = analyze_period(data, 3, 3, "prev")
+    r = next(x for x in res["depts"][0]["kpis"] if x["name"] == "Delivered %")
+    assert r["state"] == "not_settled" and r["value"] == 0.9
+    assert analyze_period(data, 2, 2, "prev")["depts"][0]["kpis"][1]["state"] != "not_settled"
