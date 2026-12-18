@@ -1,0 +1,215 @@
+# KPI configuration for the KOC Monthly Review.
+# Placeholder KPIs and targets from the demo. Replace once department heads agree real ones.
+#   measure:          exact Power BI measure name (fill in after running discovery)
+#   format:           number | percent | currency | days | hours | minutes
+#   higher_is_better: true if a bigger value is good
+#   target:           monthly target (null = no target, KPI shows as "No target")
+#   warn_pct:         how far (%) below target still counts as "Watch" instead of "Off track"
+settings:
+  history_months: 13
+  default_warn_pct: 10
+departments:
+- name: Amazon
+  report: Amazon order shipment details
+  owner: Amazon / marketplace lead
+  kpis:
+  - name: Amazon Orders
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 500
+    warn_pct: 10
+  - name: Shipped On Time %
+    measure: null
+    format: percent
+    higher_is_better: true
+    target: 0.95
+    warn_pct: 3
+  - name: Cancelled / Returned
+    measure: null
+    format: number
+    higher_is_better: false
+    target: 15
+    warn_pct: 20
+- name: Logistics
+  report: KOC Logistics
+  owner: Logistics head
+  kpis:
+  - name: Shipments
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 1200
+    warn_pct: 10
+  - name: Avg Delivery Days
+    measure: null
+    format: days
+    higher_is_better: false
+    target: 4
+    warn_pct: 15
+  - name: RTO %
+    measure: null
+    format: percent
+    higher_is_better: false
+    target: 0.05
+    warn_pct: 20
+  - name: Shipping Cost / Order
+    measure: null
+    format: currency
+    higher_is_better: false
+    target: 90
+    warn_pct: 10
+- name: Production Workflow
+  report: KOC Work flow Dashboard
+  owner: Production head
+  kpis:
+  - name: Orders Completed
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 1100
+    warn_pct: 10
+  - name: Avg Turnaround
+    measure: null
+    format: days
+    higher_is_better: false
+    target: 3
+    warn_pct: 20
+  - name: Pending at Month End
+    measure: null
+    format: number
+    higher_is_better: false
+    target: 100
+    warn_pct: 20
+- name: Store Sales (POS)
+  report: KOC POS Analytics Dashboard (Beta)
+  owner: Store manager
+  kpis:
+  - name: Store Sales
+    measure: null
+    format: currency
+    higher_is_better: true
+    target: 800000
+    warn_pct: 10
+  - name: Bills
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 400
+    warn_pct: 10
+  - name: Avg Bill Value
+    measure: null
+    format: currency
+    higher_is_better: true
+    target: 2000
+    warn_pct: 10
+- name: Inventory
+  report: KOC Daily stock adding Report
+  owner: Inventory head
+  kpis:
+  - name: Stock Units Added
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 5000
+    warn_pct: 10
+  - name: New SKUs Added
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 50
+    warn_pct: 10
+- name: Customer Support
+  report: KOC customer support
+  owner: Support lead
+  kpis:
+  - name: Support Tickets
+    measure: null
+    format: number
+    higher_is_better: false
+    target: 300
+    warn_pct: 15
+  - name: Resolved %
+    measure: null
+    format: percent
+    higher_is_better: true
+    target: 0.9
+    warn_pct: 5
+  - name: Avg Resolution Time
+    measure: null
+    format: hours
+    higher_is_better: false
+    target: 24
+    warn_pct: 20
+- name: Sales Calls
+  report: KOC Callyzer Analytics
+  owner: Sales head
+  kpis:
+  - name: Total Calls
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 4000
+    warn_pct: 10
+  - name: Connected %
+    measure: null
+    format: percent
+    higher_is_better: true
+    target: 0.7
+    warn_pct: 5
+  - name: Missed Calls
+    measure: null
+    format: number
+    higher_is_better: false
+    target: 300
+    warn_pct: 20
+  - name: Avg Call Duration
+    measure: null
+    format: minutes
+    higher_is_better: true
+    target: 3
+    warn_pct: 10
+- name: Social Media Ads
+  report: Social media ads report
+  owner: Marketing head
+  kpis:
+  - name: Ad Spend
+    measure: null
+    format: currency
+    higher_is_better: false
+    target: 150000
+    warn_pct: 10
+  - name: Leads
+    measure: null
+    format: number
+    higher_is_better: true
+    target: 1500
+    warn_pct: 10
+  - name: Cost per Lead
+    measure: null
+    format: currency
+    higher_is_better: false
+    target: 100
+    warn_pct: 15
+- name: HR
+  report: HR Analytics Dashboard
+  owner: HR head
+  kpis:
+  - name: Headcount
+    measure: null
+    format: number
+    higher_is_better: true
+    target: null
+    warn_pct: 10
+  - name: Attrition %
+    measure: null
+    format: percent
+    higher_is_better: false
+    target: 0.03
+    warn_pct: 30
+  - name: Attendance %
+    measure: null
+    format: percent
+    higher_is_better: true
+    target: 0.92
+    warn_pct: 3

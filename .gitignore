@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Secrets & generated output
+.env
+backend/output/*
+!backend/output/.gitkeep
+backend/.token_cache*
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

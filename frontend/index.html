@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOC Monthly Review</title>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo">K</div><div><b>King of Cards</b><span>Monthly Review</span></div></div>
+    <div class="mbox"><label for="month">Month</label><select id="month"></select></div>
+    <nav class="nav" id="nav1"></nav>
+    <div class="navh">Departments</div>
+    <nav class="nav" id="nav2"></nav>
+    <div class="side-foot">
+      <button class="sbtn" id="theme"><span>☾ Dark mode</span></button>
+      <button class="sbtn gold" id="pdf">⤓ Export report as PDF</button>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="bar" id="bar">
+      <h2 id="vtitle"></h2>
+      <div class="fg" id="f-dept">
+        <div class="dd" id="dd"><button class="ddb" id="ddb"></button><div class="ddp" id="ddp"></div></div>
+      </div>
+      <div class="fg" id="f-status"><span class="flabel">Status</span><div class="seg" id="seg-status"></div></div>
+      <div class="fg" id="f-cmp"><span class="flabel">Compare</span><div class="seg" id="seg-cmp"></div></div>
+      <div class="fg" id="f-range"><span class="flabel">Trend</span><div class="seg" id="seg-range"></div></div>
+      <input class="search" id="q" type="search" placeholder="Search KPIs…">
+    </div>
+    <div class="view" id="view"></div>
+  </div>
+</div>
+<div id="tip"></div>
+<script id="data" type="application/json">__KOC_DATA__</script>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

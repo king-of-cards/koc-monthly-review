@@ -1,0 +1,1015 @@
+{
+  "month_label": "November 2026",
+  "months": [
+    "Nov 25",
+    "Dec 25",
+    "Jan 26",
+    "Feb 26",
+    "Mar 26",
+    "Apr 26",
+    "May 26",
+    "Jun 26",
+    "Jul 26",
+    "Aug 26",
+    "Sep 26",
+    "Oct 26",
+    "Nov 26"
+  ],
+  "months_full": [
+    "November 2025",
+    "December 2025",
+    "January 2026",
+    "February 2026",
+    "March 2026",
+    "April 2026",
+    "May 2026",
+    "June 2026",
+    "July 2026",
+    "August 2026",
+    "September 2026",
+    "October 2026",
+    "November 2026"
+  ],
+  "generated": "14 Dec 2026, 01:00 PM",
+  "depts": [
+    {
+      "name": "Amazon",
+      "report": "Amazon order shipment details",
+      "owner": "Amazon / marketplace lead",
+      "kpis": [
+        {
+          "name": "Amazon Orders",
+          "format": "number",
+          "hib": true,
+          "target": 500,
+          "warn": 10,
+          "trend": [
+            427.1254975702573,
+            420.76812207837287,
+            456.2630848797976,
+            486.9162437575811,
+            483.6697543706588,
+            465.97640649318095,
+            451.3572978340775,
+            473.0631573412629,
+            514.6959153783725,
+            529.8574528435286,
+            544.0436402382408,
+            545.3312301087856,
+            560.9388289900983
+          ]
+        },
+        {
+          "name": "Shipped On Time %",
+          "format": "percent",
+          "hib": true,
+          "target": 0.95,
+          "warn": 3,
+          "trend": [
+            0.8936626076981782,
+            0.9287318787767995,
+            0.9001408005024792,
+            0.8981365874414963,
+            0.9669555197060892,
+            0.99,
+            0.99,
+            0.9506324212515564,
+            0.9276731747953222,
+            0.9798514147349933,
+            0.9641756066393885,
+            0.9627203114770675,
+            0.9282956665858105
+          ]
+        },
+        {
+          "name": "Cancelled / Returned",
+          "format": "number",
+          "hib": false,
+          "target": 15,
+          "warn": 20,
+          "trend": [
+            13.50063599894972,
+            14.48710909237985,
+            13.770022047363181,
+            13.127228162496083,
+            13.7710254618471,
+            13.073698049191863,
+            13.869519967057837,
+            13.12657479167307,
+            13.122751392577728,
+            13.803574062692617,
+            12.923958326859426,
+            12.402160413646396,
+            12.48873319778647
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "Logistics",
+      "report": "KOC Logistics",
+      "owner": "Logistics head",
+      "kpis": [
+        {
+          "name": "Shipments",
+          "format": "number",
+          "hib": true,
+          "target": 1200,
+          "warn": 10,
+          "trend": [
+            926.0989566159582,
+            984.5912606404717,
+            1034.32055851644,
+            1125.3992142687255,
+            1144.1644524978574,
+            1166.9109965594876,
+            1113.3853197946155,
+            1165.7100692063875,
+            1196.6251111280615,
+            1153.77043414297,
+            1225.4113330065118,
+            1237.8246739318427,
+            1257.8603526806974
+          ]
+        },
+        {
+          "name": "Avg Delivery Days",
+          "format": "days",
+          "hib": false,
+          "target": 4,
+          "warn": 15,
+          "trend": [
+            3.377919501358866,
+            3.542130206275299,
+            3.7548789686055914,
+            3.559444426629653,
+            3.5610618972439685,
+            3.616033026961013,
+            3.6518838308638184,
+            3.913211694865342,
+            3.7556711979019273,
+            3.7774984757210617,
+            3.6833157961958776,
+            3.806780596936766,
+            3.5438276512971294
+          ]
+        },
+        {
+          "name": "RTO %",
+          "format": "percent",
+          "hib": false,
+          "target": 0.05,
+          "warn": 20,
+          "trend": [
+            0.04505167776483341,
+            0.04700880438383041,
+            0.051125983480940405,
+            0.04954097386498281,
+            0.046889416970074184,
+            0.04382728815062548,
+            0.04545473630797126,
+            0.043484017113265196,
+            0.04633311001214101,
+            0.045463003647393016,
+            0.04751257548929898,
+            0.04721966083476627,
+            0.048524588410539624
+          ]
+        },
+        {
+          "name": "Shipping Cost / Order",
+          "format": "currency",
+          "hib": false,
+          "target": 90,
+          "warn": 10,
+          "trend": [
+            75.96782068732794,
+            80.92441187107494,
+            87.70824783233809,
+            85.08151911244362,
+            86.32045300597855,
+            91.08411860954712,
+            97.19186612598115,
+            97.48011047749205,
+            101.82316324495915,
+            97.97201383722577,
+            95.39120972204853,
+            93.1943241855918,
+            93.36876821759353
+          ]
+        }
+      ],
+      "breakdowns": [
+        {
+          "name": "Shipments by Courier",
+          "format": "number",
+          "top": [
+            [
+              "Sample A",
+              819
+            ],
+            [
+              "Sample B",
+              773
+            ],
+            [
+              "Sample C",
+              680
+            ],
+            [
+              "Sample D",
+              576
+            ],
+            [
+              "Sample E",
+              530
+            ]
+          ],
+          "bottom": [
+            [
+              "Sample H",
+              185
+            ],
+            [
+              "Sample G",
+              258
+            ],
+            [
+              "Sample F",
+              522
+            ],
+            [
+              "Sample E",
+              530
+            ],
+            [
+              "Sample D",
+              576
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Production Workflow",
+      "report": "KOC Work flow Dashboard",
+      "owner": "Production head",
+      "kpis": [
+        {
+          "name": "Orders Completed",
+          "format": "number",
+          "hib": true,
+          "target": 1100,
+          "warn": 10,
+          "trend": [
+            959.359808093309,
+            1041.562284877469,
+            1033.8280513083625,
+            1034.6409030557518,
+            979.3279362732536,
+            1004.5187676672803,
+            1084.2844025861853,
+            1176.0647107425466,
+            1234.307560516796,
+            1148.3625045466968,
+            1117.994574932399,
+            1119.8765528956867,
+            1120.8893109056787
+          ]
+        },
+        {
+          "name": "Avg Turnaround",
+          "format": "days",
+          "hib": false,
+          "target": 3,
+          "warn": 20,
+          "trend": [
+            2.8948407471830833,
+            2.844022807146887,
+            2.702780558735678,
+            2.9027159594083445,
+            2.711279115403912,
+            2.9005896444608377,
+            2.7258663289912324,
+            2.7011516993280735,
+            2.549852061721665,
+            2.531230870290395,
+            2.3662658544661666,
+            2.2471950890732524,
+            2.101101952546516
+          ]
+        },
+        {
+          "name": "Pending at Month End",
+          "format": "number",
+          "hib": false,
+          "target": 100,
+          "warn": 20,
+          "trend": [
+            88.9342735759779,
+            85.69628621090688,
+            84.74514648243205,
+            87.92041385563982,
+            90.83885294839497,
+            84.650396159761,
+            90.80715711887937,
+            88.23276655263678,
+            92.4523725978737,
+            92.78199561009423,
+            99.69353350370923,
+            102.47725172268989,
+            101.98660506523541
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "Store Sales (POS)",
+      "report": "KOC POS Analytics Dashboard (Beta)",
+      "owner": "Store manager",
+      "kpis": [
+        {
+          "name": "Store Sales",
+          "format": "currency",
+          "hib": true,
+          "target": 800000,
+          "warn": 10,
+          "trend": [
+            719974.5554927553,
+            775779.6412624391,
+            770126.7384226453,
+            799376.873858384,
+            870441.2479813123,
+            885970.9957305822,
+            854510.6965847262,
+            842779.948421429,
+            792001.4330720954,
+            781398.174204208,
+            814704.7208670845,
+            803872.1197615567,
+            799114.9709014504
+          ]
+        },
+        {
+          "name": "Bills",
+          "format": "number",
+          "hib": true,
+          "target": 400,
+          "warn": 10,
+          "trend": [
+            376.29795293858837,
+            397.08038451233284,
+            426.87606055726155,
+            400.34380060872087,
+            435.9775110125637,
+            439.335720330964,
+            449.4756753954687,
+            434.43971059249577,
+            439.4868802540863,
+            461.24790352223005,
+            452.8293631918894,
+            484.8537089293239,
+            451.33122599427446
+          ]
+        },
+        {
+          "name": "Avg Bill Value",
+          "format": "currency",
+          "hib": true,
+          "target": 2000,
+          "warn": 10,
+          "trend": [
+            1466.9981167880403,
+            1514.1595446020244,
+            1548.6238403667157,
+            1619.2884005328199,
+            1672.7636516458213,
+            1611.294687734548,
+            1515.373056920921,
+            1434.7616968858133,
+            1491.6019539570054,
+            1482.9505714532293,
+            1426.7142211848316,
+            1373.674348530861,
+            1482.9786855796776
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "Inventory",
+      "report": "KOC Daily stock adding Report",
+      "owner": "Inventory head",
+      "kpis": [
+        {
+          "name": "Stock Units Added",
+          "format": "number",
+          "hib": true,
+          "target": 5000,
+          "warn": 10,
+          "trend": [
+            3880.4930553438485,
+            3895.0711885083547,
+            3812.5453588415858,
+            3776.0791112444463,
+            3700.0991251489345,
+            3536.8499608108973,
+            3539.933283765914,
+            3686.7833812120866,
+            3743.598471849325,
+            3670.480663769429,
+            3727.1668836045615,
+            3900.086124934057,
+            4184.433234286886
+          ]
+        },
+        {
+          "name": "New SKUs Added",
+          "format": "number",
+          "hib": true,
+          "target": 50,
+          "warn": 10,
+          "trend": [
+            40.8983185461476,
+            42.81943789488442,
+            40.01772641291351,
+            39.76137886372549,
+            39.71462027825464,
+            41.25028761724954,
+            40.33525706477108,
+            41.69201564656897,
+            41.71967009638378,
+            43.318279364192165,
+            44.80500463176856,
+            46.07425561108563,
+            49.839730446228316
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "Customer Support",
+      "report": "KOC customer support",
+      "owner": "Support lead",
+      "kpis": [
+        {
+          "name": "Support Tickets",
+          "format": "number",
+          "hib": false,
+          "target": 300,
+          "warn": 15,
+          "trend": [
+            226.1432893372418,
+            224.76651998769742,
+            231.82124794836975,
+            239.3016064531121,
+            234.4622770488997,
+            227.33990008000018,
+            217.4948740475224,
+            229.56315667919324,
+            231.86428465685768,
+            224.8086493023408,
+            216.00091106839537,
+            226.28219252609648,
+            212.91040285165505
+          ]
+        },
+        {
+          "name": "Resolved %",
+          "format": "percent",
+          "hib": true,
+          "target": 0.9,
+          "warn": 5,
+          "trend": [
+            0.708372971813932,
+            0.7491829268351308,
+            0.7466777389260074,
+            0.7262375954256659,
+            0.7222020045582882,
+            0.7443861501859702,
+            0.7941534872409685,
+            0.8161586459166648,
+            0.7768344110718319,
+            0.8245299958536948,
+            0.7677348951102019,
+            0.8301489111045507,
+            0.7747286345150926
+          ]
+        },
+        {
+          "name": "Avg Resolution Time",
+          "format": "hours",
+          "hib": false,
+          "target": 24,
+          "warn": 20,
+          "trend": [
+            22.004665387672585,
+            23.452646240494552,
+            22.36940164905005,
+            23.321242998938413,
+            25.163605785898874,
+            25.82227116940993,
+            26.659716808510407,
+            28.5377246381731,
+            29.265414323722407,
+            30.35515445070653,
+            32.009249025058715,
+            33.24172345168396,
+            32.54485708046032
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "Sales Calls",
+      "report": "KOC Callyzer Analytics",
+      "owner": "Sales head",
+      "kpis": [
+        {
+          "name": "Total Calls",
+          "format": "number",
+          "hib": true,
+          "target": 4000,
+          "warn": 10,
+          "trend": [
+            3490.7568127142686,
+            3589.4381790122798,
+            3674.52391161062,
+            3491.1105307423886,
+            3297.7602135799684,
+            3169.0774552131347,
+            3338.148909142064,
+            3154.0978231929867,
+            3130.3341394225113,
+            3223.912425791379,
+            3383.667094353016,
+            3380.487057339132,
+            3539.5388043583307
+          ]
+        },
+        {
+          "name": "Connected %",
+          "format": "percent",
+          "hib": true,
+          "target": 0.7,
+          "warn": 5,
+          "trend": [
+            0.5373812539135855,
+            0.5014632331454074,
+            0.5049855470180202,
+            0.5316717043992603,
+            0.570531998527138,
+            0.6013184922706419,
+            0.5831532416784706,
+            0.6243220148433922,
+            0.6072115457562067,
+            0.6278905155907673,
+            0.6447039943272929,
+            0.6664651382840139,
+            0.7198214683355598
+          ]
+        },
+        {
+          "name": "Missed Calls",
+          "format": "number",
+          "hib": false,
+          "target": 300,
+          "warn": 20,
+          "trend": [
+            321.55338790960326,
+            336.07925970105197,
+            323.6904517085538,
+            333.1650433153204,
+            314.28663986258624,
+            308.1040228658293,
+            302.4158655514826,
+            293.52431771461954,
+            314.3848345884683,
+            311.1825326035219,
+            325.38879022299676,
+            315.5835303872863,
+            331.46485648641163
+          ]
+        },
+        {
+          "name": "Avg Call Duration",
+          "format": "minutes",
+          "hib": true,
+          "target": 3,
+          "warn": 10,
+          "trend": [
+            2.2743676371949944,
+            2.2113091504889857,
+            2.1501963197990186,
+            2.228380831379245,
+            2.330483667869858,
+            2.4428758469070857,
+            2.492785222191341,
+            2.6963750572641283,
+            2.8600287131950854,
+            2.7933156488483117,
+            2.8672493708305304,
+            2.6919786353671262,
+            2.7160856296366527
+          ]
+        }
+      ],
+      "breakdowns": [
+        {
+          "name": "Calls by Employee",
+          "format": "number",
+          "top": [
+            [
+              "Sample A",
+              811
+            ],
+            [
+              "Sample B",
+              786
+            ],
+            [
+              "Sample C",
+              784
+            ],
+            [
+              "Sample D",
+              744
+            ],
+            [
+              "Sample E",
+              556
+            ]
+          ],
+          "bottom": [
+            [
+              "Sample H",
+              119
+            ],
+            [
+              "Sample G",
+              278
+            ],
+            [
+              "Sample F",
+              419
+            ],
+            [
+              "Sample E",
+              556
+            ],
+            [
+              "Sample D",
+              744
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Social Media Ads",
+      "report": "Social media ads report",
+      "owner": "Marketing head",
+      "kpis": [
+        {
+          "name": "Ad Spend",
+          "format": "currency",
+          "hib": false,
+          "target": 150000,
+          "warn": 10,
+          "trend": [
+            135331.375352389,
+            126109.8305443672,
+            124739.25871505521,
+            118590.98645563734,
+            127188.23679476742,
+            123232.1645486615,
+            117813.88445864948,
+            121593.47724107133,
+            116083.1112065707,
+            113735.21328121792,
+            123886.07806340168,
+            131901.69672235392,
+            129387.61795716369
+          ]
+        },
+        {
+          "name": "Leads",
+          "format": "number",
+          "hib": true,
+          "target": 1500,
+          "warn": 10,
+          "trend": [
+            1265.3267879514121,
+            1187.566387119034,
+            1125.214745921583,
+            1192.9675975316288,
+            1235.1104737919359,
+            1197.4245173873703,
+            1232.8605735123379,
+            1156.1209131488147,
+            1245.9265521157376,
+            1310.2565452350225,
+            1235.3651072327468,
+            1313.6233626768046,
+            1283.8337858015627
+          ]
+        },
+        {
+          "name": "Cost per Lead",
+          "format": "currency",
+          "hib": false,
+          "target": 100,
+          "warn": 15,
+          "trend": [
+            100.90982642720974,
+            99.58941185453033,
+            102.07122417425204,
+            109.34189876574096,
+            117.08644253629093,
+            122.51280455090188,
+            123.69752461667069,
+            130.35128172160415,
+            121.89884604868782,
+            119.03443889313044,
+            123.99117357154883,
+            117.12478327687137,
+            125.67235116263257
+          ]
+        }
+      ],
+      "breakdowns": []
+    },
+    {
+      "name": "HR",
+      "report": "HR Analytics Dashboard",
+      "owner": "HR head",
+      "kpis": [
+        {
+          "name": "Headcount",
+          "format": "number",
+          "hib": true,
+          "target": null,
+          "warn": 10,
+          "trend": [
+            78.7015417505293,
+            78.28236587541168,
+            77.7957991902372,
+            81.5714182595992,
+            85.95292643400897,
+            84.66110056168276,
+            86.34248717497756,
+            93.09193035031039,
+            87.91913919384659,
+            85.37229435374684,
+            88.83036371653155,
+            87.15871787075143,
+            85.67317716277063
+          ]
+        },
+        {
+          "name": "Attrition %",
+          "format": "percent",
+          "hib": false,
+          "target": 0.03,
+          "warn": 30,
+          "trend": [
+            0.025397746962135186,
+            0.026077877300574002,
+            0.024340503613810054,
+            0.02326470673189356,
+            0.023240973381633587,
+            0.023891292942072248,
+            0.023173920138006267,
+            0.02334100693121425,
+            0.022791293606812285,
+            0.022042381650296778,
+            0.020748275410106414,
+            0.022569350698281216,
+            0.024121314568241917
+          ]
+        },
+        {
+          "name": "Attendance %",
+          "format": "percent",
+          "hib": true,
+          "target": 0.92,
+          "warn": 3,
+          "trend": [
+            0.7097610317240782,
+            0.7641403070890875,
+            0.7524765856886934,
+            0.7535796597635765,
+            0.7885407526968475,
+            0.7871804954371643,
+            0.8135499154796901,
+            0.8558300442187828,
+            0.8392895909484022,
+            0.8432310491999523,
+            0.8655895238832497,
+            0.8325745819523404,
+            0.8566933448767943
+          ]
+        }
+      ],
+      "breakdowns": []
+    }
+  ],
+  "fb": {
+    "overall_summary": "Overall business health is 57/100 this month (unchanged from last month): 12 of 28 KPIs are on track, 7 need watching and 8 are off track. Strongest department: Logistics (88). Weakest: Inventory (25).",
+    "top_priorities": [
+      "Customer Support · Avg Resolution Time: 32.5 hrs vs target 24.0 hrs (35.6% worse).",
+      "Store Sales (POS) · Avg Bill Value: ₹1,483 vs target ₹2,000 (25.9% worse).",
+      "Social Media Ads · Cost per Lead: ₹126 vs target ₹100 (25.7% worse)."
+    ],
+    "cross_department_insights": [
+      "Most off-track KPIs: Customer Support (2), Social Media Ads (2), Store Sales (POS) (1).",
+      "Biggest improvement vs last month: Inventory · New SKUs Added (+8.2%).",
+      "Biggest decline vs last month: Social Media Ads · Cost per Lead (up 7.3%, which is worse).",
+      "Getting worse 3+ months in a row: Amazon · Shipped On Time %.",
+      "On target 6+ months running: Amazon · Cancelled / Returned, Logistics · Avg Delivery Days, Logistics · RTO %, Production Workflow · Orders Completed."
+    ],
+    "action_plan": [
+      {
+        "priority": "High",
+        "department": "Store Sales (POS)",
+        "action": "Bring Avg Bill Value back to target (₹2,000); find the root cause and review weekly.",
+        "owner": "Store manager"
+      },
+      {
+        "priority": "High",
+        "department": "Inventory",
+        "action": "Bring Stock Units Added back to target (5,000); find the root cause and review weekly.",
+        "owner": "Inventory head"
+      },
+      {
+        "priority": "High",
+        "department": "Customer Support",
+        "action": "Bring Avg Resolution Time back to target (24.0 hrs); find the root cause and review weekly.",
+        "owner": "Support lead"
+      },
+      {
+        "priority": "High",
+        "department": "Customer Support",
+        "action": "Bring Resolved % back to target (90.0%); find the root cause and review weekly.",
+        "owner": "Support lead"
+      },
+      {
+        "priority": "High",
+        "department": "Sales Calls",
+        "action": "Bring Total Calls back to target (4,000); find the root cause and review weekly.",
+        "owner": "Sales head"
+      },
+      {
+        "priority": "High",
+        "department": "Social Media Ads",
+        "action": "Bring Cost per Lead back to target (₹100); find the root cause and review weekly.",
+        "owner": "Marketing head"
+      },
+      {
+        "priority": "High",
+        "department": "Social Media Ads",
+        "action": "Bring Leads back to target (1,500); find the root cause and review weekly.",
+        "owner": "Marketing head"
+      },
+      {
+        "priority": "High",
+        "department": "HR",
+        "action": "Bring Attendance % back to target (92.0%); find the root cause and review weekly.",
+        "owner": "HR head"
+      }
+    ],
+    "sections": {
+      "Amazon": {
+        "summary": "Health score 83/100: 2 on track, 1 to watch, 0 off track. Biggest gap: Shipped On Time %.",
+        "went_well": [
+          "Cancelled / Returned at 12, 16.7% better than the 15 target.",
+          "Amazon Orders at 561, 12.2% better than the 500 target, improving 6 months in a row."
+        ],
+        "needs_attention": [
+          "Shipped On Time % at 92.8%, 2.3% worse than the 95.0% target, and it has got worse 3 months in a row."
+        ],
+        "recommendations": [
+          "Keep Shipped On Time % on weekly watch: it is within 3% of target and can still be recovered."
+        ]
+      },
+      "Logistics": {
+        "summary": "Health score 88/100: 3 on track, 1 to watch, 0 off track. Biggest gap: Shipping Cost / Order.",
+        "went_well": [
+          "Avg Delivery Days at 3.5 days, 11.4% better than the 4.0 days target.",
+          "Shipments at 1,258, 4.8% better than the 1,200 target, improving 3 months in a row.",
+          "RTO % at 4.9%, 3.0% better than the 5.0% target."
+        ],
+        "needs_attention": [
+          "Shipping Cost / Order at ₹93, 3.7% worse than the ₹90 target (worse than last month by 0.2%)."
+        ],
+        "recommendations": [
+          "Keep Shipping Cost / Order on weekly watch: it is within 10% of target and can still be recovered."
+        ]
+      },
+      "Production Workflow": {
+        "summary": "Health score 83/100: 2 on track, 1 to watch, 0 off track. Biggest gap: Pending at Month End.",
+        "went_well": [
+          "Avg Turnaround at 2.1 days, 30.0% better than the 3.0 days target, improving 7 months in a row.",
+          "Orders Completed at 1,121, 1.9% better than the 1,100 target, improving 2 months in a row."
+        ],
+        "needs_attention": [
+          "Pending at Month End at 102, 2.0% worse than the 100 target (better than last month by 0.5%)."
+        ],
+        "recommendations": [
+          "Keep Pending at Month End on weekly watch: it is within 20% of target and can still be recovered."
+        ]
+      },
+      "Store Sales (POS)": {
+        "summary": "Health score 50/100: 1 on track, 1 to watch, 1 off track. Biggest gap: Avg Bill Value.",
+        "went_well": [
+          "Bills at 451, 12.8% better than the 400 target."
+        ],
+        "needs_attention": [
+          "Avg Bill Value at ₹1,483, 25.9% worse than the ₹2,000 target (better than last month by 8.0%).",
+          "Store Sales at ₹799,115, 0.1% worse than the ₹800,000 target, and it has got worse 2 months in a row."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Avg Bill Value: find the main driver with the owner and review it weekly until it is back within target.",
+          "Keep Store Sales on weekly watch: it is within 10% of target and can still be recovered."
+        ]
+      },
+      "Inventory": {
+        "summary": "Health score 25/100: 0 on track, 1 to watch, 1 off track. Biggest gap: Stock Units Added.",
+        "went_well": [
+          "No KPI met its target this month."
+        ],
+        "needs_attention": [
+          "Stock Units Added at 4,184, 16.3% worse than the 5,000 target (better than last month by 7.3%).",
+          "New SKUs Added at 50, 0.3% worse than the 50 target (better than last month by 8.2%)."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Stock Units Added: find the main driver with the owner and review it weekly until it is back within target.",
+          "Keep New SKUs Added on weekly watch: it is within 10% of target and can still be recovered."
+        ]
+      },
+      "Customer Support": {
+        "summary": "Health score 33/100: 1 on track, 0 to watch, 2 off track. Biggest gap: Avg Resolution Time.",
+        "went_well": [
+          "Support Tickets at 213, 29.0% better than the 300 target."
+        ],
+        "needs_attention": [
+          "Avg Resolution Time at 32.5 hrs, 35.6% worse than the 24.0 hrs target (better than last month by 2.1%).",
+          "Resolved % at 77.5%, 13.9% worse than the 90.0% target (worse than last month by 6.7%)."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Avg Resolution Time: find the main driver with the owner and review it weekly until it is back within target.",
+          "Agree a recovery plan for Resolved %: find the main driver with the owner and review it weekly until it is back within target."
+        ]
+      },
+      "Sales Calls": {
+        "summary": "Health score 50/100: 1 on track, 2 to watch, 1 off track. Biggest gap: Total Calls.",
+        "went_well": [
+          "Connected % at 72.0%, 2.8% better than the 70.0% target, improving 4 months in a row."
+        ],
+        "needs_attention": [
+          "Total Calls at 3,540, 11.5% worse than the 4,000 target (better than last month by 4.7%).",
+          "Missed Calls at 331, 10.5% worse than the 300 target (worse than last month by 5.0%).",
+          "Avg Call Duration at 2.7 min, 9.5% worse than the 3.0 min target (better than last month by 0.9%)."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Total Calls: find the main driver with the owner and review it weekly until it is back within target.",
+          "Keep Missed Calls on weekly watch: it is within 20% of target and can still be recovered.",
+          "Keep Avg Call Duration on weekly watch: it is within 10% of target and can still be recovered."
+        ]
+      },
+      "Social Media Ads": {
+        "summary": "Health score 33/100: 1 on track, 0 to watch, 2 off track. Biggest gap: Cost per Lead.",
+        "went_well": [
+          "Ad Spend at ₹129,388, 13.7% better than the ₹150,000 target."
+        ],
+        "needs_attention": [
+          "Cost per Lead at ₹126, 25.7% worse than the ₹100 target (worse than last month by 7.3%).",
+          "Leads at 1,284, 14.4% worse than the 1,500 target (worse than last month by 2.3%)."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Cost per Lead: find the main driver with the owner and review it weekly until it is back within target.",
+          "Agree a recovery plan for Leads: find the main driver with the owner and review it weekly until it is back within target."
+        ]
+      },
+      "HR": {
+        "summary": "Health score 50/100: 1 on track, 0 to watch, 1 off track. Biggest gap: Attendance %.",
+        "went_well": [
+          "Attrition % at 2.4%, 19.6% better than the 3.0% target."
+        ],
+        "needs_attention": [
+          "Attendance % at 85.7%, 6.9% worse than the 92.0% target (better than last month by 2.9%)."
+        ],
+        "recommendations": [
+          "Agree a recovery plan for Attendance %: find the main driver with the owner and review it weekly until it is back within target.",
+          "Set a monthly target for Headcount so it can be tracked."
+        ]
+      }
+    },
+    "source": "rules (no AI key set)"
+  }
+}
