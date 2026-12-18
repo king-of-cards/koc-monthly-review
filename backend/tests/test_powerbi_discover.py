@@ -80,6 +80,25 @@ def test_excluded_and_not_configured():
     assert session.count("POST", "/datasets/dx/") == session.count("POST", "/datasets/dz/") == 0
 
 
+def test_exclusion_ignores_case_and_spacing():
+    # The real workspace has "POS Dashboard_Final" while kpis.yaml says "POS dashboard_final".
+    routes = base_routes()
+    reports = routes[("GET", f"/groups/{WS}/reports")].json()["value"]
+    for r in reports:
+        if r["name"] == "POS dashboard_final":
+            r["name"] = "POS Dashboard_Final"
+    reports += [{"id": "ry1", "name": "KOC Callyzer Analytics (1)", "datasetId": "dy"},
+                {"id": "ry2", "name": "Report  usage metrics report", "datasetId": "dy"}]
+    result, session = run(routes)
+    assert sorted(result["excluded"]) == sorted([
+        "KOC Daily stock adding Report", "POS Dashboard_Final",
+        "KOC Callyzer Analytics (1)", "Report  usage metrics report"])
+    assert result["not_configured"] == ["Old test report"]
+    assert by_dept(result, "Sales Calls")["report_id"] == "r5"   # the real one, not the "(1)" copy
+    assert session.count("GET", "/reports/ry1/") == session.count("GET", "/reports/ry2/") == 0
+    assert session.count("POST", "/datasets/dy/") == 0
+
+
 def test_only_reads_and_queries():
     _, session = run(base_routes())
     assert {c["method"] for c in session.calls} <= {"GET", "POST"}

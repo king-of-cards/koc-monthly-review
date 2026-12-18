@@ -9,10 +9,13 @@ settings:
   history_months: 13
   default_warn_pct: 10
   # Workspace reports that are deliberately not part of the review (skipped by discovery).
+  # Matched ignoring case and extra spaces.
   excluded_reports:
   - POS dashboard_final
   - KOC Daily stock adding Report
   - KOC Cross selling report
+  - KOC Callyzer Analytics (1)
+  - Report Usage Metrics Report
 departments:
 - name: Amazon
   report: Amazon order shipment details

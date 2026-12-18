@@ -1,6 +1,7 @@
 """Loads config/kpis.yaml into typed objects."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,6 +10,11 @@ import yaml
 from .paths import CONFIG_FILE
 
 FORMATS = {"number", "percent", "currency", "days", "hours", "minutes"}
+
+
+def normalize_name(name: str) -> str:
+    """Report names are compared ignoring case and extra spaces."""
+    return re.sub(r"\s+", " ", name).strip().casefold()
 
 
 @dataclass
@@ -57,7 +63,8 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
             ))
         depts.append(Department(d["name"], d["report"], d.get("owner", ""), kpis))
     excluded = list(settings.get("excluded_reports") or [])
-    clash = sorted({d.report for d in depts} & set(excluded))
+    excluded_norm = {normalize_name(x) for x in excluded}
+    clash = sorted(d.report for d in depts if normalize_name(d.report) in excluded_norm)
     if clash:
         raise ValueError(f"report(s) both configured and excluded: {', '.join(clash)}")
     return Config(depts, settings.get("history_months", 13), excluded)

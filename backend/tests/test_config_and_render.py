@@ -10,7 +10,8 @@ def test_config_loads():
     assert all(d.kpis for d in cfg.departments)
     assert "Inventory" not in {d.name for d in cfg.departments}
     assert cfg.excluded_reports == [
-        "POS dashboard_final", "KOC Daily stock adding Report", "KOC Cross selling report"]
+        "POS dashboard_final", "KOC Daily stock adding Report", "KOC Cross selling report",
+        "KOC Callyzer Analytics (1)", "Report Usage Metrics Report"]
 
 
 def test_config_reports_are_the_8_power_bi_reports():
@@ -33,6 +34,15 @@ def test_config_rejects_report_that_is_also_excluded(tmp_path):
     p.write_text("settings:\n  excluded_reports: [R1]\n"
                  "departments:\n- name: D\n  report: R1\n  kpis: [{name: K}]\n")
     with pytest.raises(ValueError, match="R1"):
+        load_config(p)
+
+
+def test_config_clash_check_ignores_case_and_spacing(tmp_path):
+    import pytest
+    p = tmp_path / "kpis.yaml"
+    p.write_text("settings:\n  excluded_reports: ['my  REPORT']\n"
+                 "departments:\n- name: D\n  report: My Report\n  kpis: [{name: K}]\n")
+    with pytest.raises(ValueError, match="My Report"):
         load_config(p)
 
 

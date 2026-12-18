@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..config import Config
+from ..config import Config, normalize_name
 from ..paths import DISCOVERY_DIR
 from .client import PowerBIClient, PowerBIError
 
@@ -43,8 +43,7 @@ class ReportDiscovery:
     errors: list[str] = field(default_factory=list)
 
 
-def _norm(name: str) -> str:
-    return re.sub(r"\s+", " ", name).strip().casefold()
+_norm = normalize_name  # ignore case and extra spaces when comparing report names
 
 
 def _pick(row: dict, *keys: str) -> Any:
@@ -186,11 +185,15 @@ def discover(client: PowerBIClient, workspace_id: str, config: Config) -> dict:
         except Exception as e:  # noqa: BLE001 - one report must not stop the others
             rd.errors.append(f"unexpected error: {type(e).__name__}: {e}")
 
-    excluded = set(config.excluded_reports)
+    excluded = {_norm(x) for x in config.excluded_reports}
+
+    def is_excluded(r: dict) -> bool:
+        return _norm(r.get("name", "")) in excluded
+
     result["reports"] = [asdict(r) for r in found]
-    result["excluded"] = sorted(r["name"] for r in reports if r.get("name") in excluded)
+    result["excluded"] = sorted(r["name"] for r in reports if is_excluded(r))
     result["not_configured"] = sorted(r["name"] for r in reports
-                                      if r.get("id") not in used_ids and r.get("name") not in excluded)
+                                      if r.get("id") not in used_ids and not is_excluded(r))
     return result
 
 
