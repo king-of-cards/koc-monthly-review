@@ -156,6 +156,6 @@ def build_feedback(data: dict, res: dict) -> dict:
                 attention.append(f"{k['name']}: no data for {period}.")
         sections[d["name"]] = {"summary": line, "went_well": well, "needs_attention": attention,
                                "recommendations": recs}
-    return {"source": "rules (no AI key set)", "period": period, "overall_summary": summary,
+    return {"source": "rules", "period": period, "overall_summary": summary,
             "top_priorities": priorities, "cross_department_insights": insights,
             "action_plan": plan, "sections": sections}
