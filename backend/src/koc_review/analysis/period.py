@@ -1,0 +1,178 @@
+"""Steps 2-4 for any From-To period, on the dashboard data object.
+
+frontend/src/analysis.js is a line-by-line port of this module (the dashboard re-runs it in the
+browser when the period changes); tests/test_analysis_parity.py checks that both give the same
+answers on the sample data.
+
+Rules
+  value      months combine by the KPI's rule: sum | average | ratio (sum num / sum den) | last.
+             Months without data are skipped, never counted as 0; no months -> None ("no data").
+  target     monthly target; for summed KPIs it is multiplied by the months that have data.
+  status     gap = (value - target) / |target| * 100, negated if lower is better:
+             gap >= 0 good; gap >= -warn watch; else bad.
+  points     good 1, watch 0.5, bad 0. Only KPIs with a target, data, and no to-confirm / info /
+             neutral / error / unavailable flag are scored.
+  score      round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
+  compare    prev (same length, just before) | ly (12 months earlier) | target | custom range.
+"""
+from __future__ import annotations
+
+import math
+from typing import Any
+
+POINTS = {"good": 1.0, "watch": 0.5, "bad": 0.0}
+SCORED_STATES = ("good", "watch", "bad")
+# Why a KPI isn't scored, in the order they are checked
+STATE_LABELS = {
+    "good": "On track", "watch": "Watch", "bad": "Off track",
+    "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
+    "info": "Info only", "neutral": "Not scored (neutral)", "not_scored": "Not scored",
+    "no_data": "No data", "no_target": "No target",
+}
+COMPARE_MODES = ("prev", "ly", "target", "custom")
+
+
+def js_round(x: float) -> int:
+    """Round half up, like JavaScript's Math.round."""
+    return math.floor(x + 0.5)
+
+
+def pct(a: float | None, b: float | None) -> float | None:
+    if a is None or b is None or b == 0:
+        return None
+    return (a - b) / abs(b) * 100
+
+
+def better(direction: str, p: float | None) -> float | None:
+    """Positive = better. Neutral KPIs have no better/worse."""
+    if p is None or direction == "neutral":
+        return None
+    return p if direction == "higher" else -p
+
+
+def _at(series: list | None, i: int) -> Any:
+    return series[i] if series is not None and 0 <= i < len(series) else None
+
+
+def period_value(k: dict, a: int, b: int) -> dict:
+    """{value, have, n}: the KPI over months a..b (inclusive); have = months with data."""
+    n = b - a + 1
+    if k["combine"] == "ratio":
+        nums, dens = [], []
+        for i in range(a, b + 1):
+            x, y = _at(k.get("num"), i), _at(k.get("den"), i)
+            if x is not None and y is not None:
+                nums.append(x)
+                dens.append(y)
+        total = sum(dens)
+        value = sum(nums) / total if dens and total else None
+        return {"value": value, "have": len(nums), "n": n}
+    vals = [(i, _at(k.get("values"), i)) for i in range(a, b + 1)]
+    vals = [(i, v) for i, v in vals if v is not None]
+    if not vals:
+        return {"value": None, "have": 0, "n": n}
+    nums = [v for _, v in vals]
+    if k["combine"] == "sum":
+        value = sum(nums)
+    elif k["combine"] == "average":
+        value = sum(nums) / len(nums)
+    else:  # last
+        value = vals[-1][1]
+    return {"value": value, "have": len(nums), "n": n}
+
+
+def period_target(k: dict, pv: dict) -> float | None:
+    t = k.get("target")
+    if t is None:
+        return None
+    return t * pv["have"] if k["combine"] == "sum" else t
+
+
+def state(k: dict, pv: dict) -> str:
+    if k.get("unavailable"):
+        return "no_source"
+    if k.get("error"):
+        return "error"
+    if k.get("confirm"):
+        return "to_confirm"
+    if k.get("info"):
+        return "info"
+    if k["dir"] == "neutral":
+        return "neutral"
+    if not k.get("scored", True):
+        return "not_scored"
+    if pv["value"] is None:
+        return "no_data"
+    t = period_target(k, pv)
+    if not t:
+        return "no_target"
+    gap = (pv["value"] - t) / abs(t) * 100
+    if k["dir"] == "lower":
+        gap = -gap
+    if gap >= 0:
+        return "good"
+    return "watch" if gap >= -k.get("warn", 10) else "bad"
+
+
+def score(states: list[str]) -> dict:
+    """{points, count, score}; score None when nothing is scored."""
+    scored = [s for s in states if s in SCORED_STATES]
+    pts = sum(POINTS[s] for s in scored)
+    return {"points": pts, "count": len(scored),
+            "score": js_round(100 * pts / len(scored)) if scored else None}
+
+
+def score_text(sc: dict) -> str:
+    if sc["score"] is None:
+        return "nothing scored"
+    pts = f"{sc['points']:g}"
+    return f"{pts} of {sc['count']} = {sc['score']}"
+
+
+def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = None) -> tuple[int, int] | None:
+    n = b - a + 1
+    if mode == "prev":
+        return a - n, b - n
+    if mode == "ly":
+        return a - 12, b - 12
+    if mode == "custom":
+        return custom
+    return None  # target
+
+
+def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | None = None) -> dict:
+    pv = period_value(k, a, b)
+    st = state(k, pv)
+    rng = compare_range(mode, a, b, custom)
+    if mode == "target":
+        base, base_state = period_target(k, pv), None
+    elif rng is None:
+        base, base_state = None, None
+    else:
+        bpv = period_value(k, rng[0], rng[1])
+        base, base_state = bpv["value"], state(k, bpv)
+    p = pct(pv["value"], base)
+    return {"name": k["name"], "value": pv["value"], "have": pv["have"], "n": pv["n"],
+            "target": period_target(k, pv), "base": base, "delta_pct": p, "better": better(k["dir"], p),
+            "state": st, "points": POINTS.get(st), "base_state": base_state}
+
+
+def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
+                   custom: tuple[int, int] | None = None) -> dict:
+    """Every department and KPI for months a..b, compared by mode."""
+    depts, all_states, all_base = [], [], []
+    for d in data["depts"]:
+        ks = [analyze_kpi(k, a, b, mode, custom) for k in d["kpis"]]
+        states = [x["state"] for x in ks]
+        base_states = [x["base_state"] for x in ks if x["base_state"] is not None]
+        sc = score(states)
+        bsc = score(base_states) if mode != "target" and base_states else None
+        depts.append({"name": d["name"], "kpis": ks, "score": sc, "base_score": bsc,
+                      "counts": {s: states.count(s) for s in STATE_LABELS}})
+        all_states += states
+        all_base += base_states
+    sc = score(all_states)
+    return {"from": a, "to": b, "compare": mode, "compare_range": compare_range(mode, a, b, custom),
+            "depts": depts, "score": sc,
+            "base_score": score(all_base) if mode != "target" and all_base else None,
+            "counts": {s: all_states.count(s) for s in STATE_LABELS}}
