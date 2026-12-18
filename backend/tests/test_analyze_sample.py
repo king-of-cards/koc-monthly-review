@@ -2,13 +2,14 @@
 import pytest
 
 from koc_review.analysis import analyze
-from koc_review.analysis.sample import load_sample_trends
-from koc_review.config import Department, Config, KPI, load_config
+from koc_review.analysis.sample import load_sample_data, load_sample_trends
+from koc_review.config import Department, Config, KPI, config_from_dashboard_data
 
 
 @pytest.fixture(scope="module")
 def report():
-    return analyze(load_config(), load_sample_trends())
+    # targets and directions come with the demo data, not kpis.yaml (which now holds the real KPIs)
+    return analyze(config_from_dashboard_data(load_sample_data()), load_sample_trends())
 
 
 def test_overall(report):

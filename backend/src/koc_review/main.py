@@ -14,22 +14,40 @@ import argparse
 import json
 import sys
 
-from .config import load_config
+from .config import config_from_dashboard_data, load_config
 from .paths import OUTPUT_DIR, SAMPLE_DATA_FILE
 from .render.dashboard import render_dashboard
 
 
 def cmd_check(_: argparse.Namespace) -> int:
+    from .paths import DISCOVERY_DIR
+    from .powerbi.validate import check_config
+
     cfg = load_config()
-    n = sum(len(d.kpis) for d in cfg.departments)
-    no_target = [f"{d.name} / {k.name}" for d in cfg.departments for k in d.kpis if k.target is None]
-    no_measure = sum(1 for d in cfg.departments for k in d.kpis if not k.measure)
-    print(f"OK: {len(cfg.departments)} departments, {n} KPIs")
+    shown = [k for d in cfg.departments for k in d.kpis if not k.hidden]
+    pages = sum(len(d.pages) for d in cfg.departments)
+    breakdowns = sum(len(d.breakdowns) for d in cfg.departments)
+    print(f"OK: {len(cfg.departments)} departments, {pages} pages, {len(shown)} KPIs "
+          f"({sum(k.scored for k in shown)} scorable), {breakdowns} breakdowns")
+    no_target = sum(1 for k in shown if k.scored and k.target is None)
     if no_target:
-        print(f"  {len(no_target)} KPI(s) without a target: " + ", ".join(no_target))
-    if no_measure:
-        print(f"  {no_measure} KPI(s) not yet mapped to a Power BI measure")
-    return 0
+        print(f"  {no_target} scorable KPI(s) without a target yet (shown, not scored)")
+    for label, items in (
+            ("to confirm", [k.name for k in shown if k.confirm]),
+            ("date column guessed", [k.name for k in shown if k.date_guessed]),
+            ("no source yet", [k.name for k in shown if k.unavailable])):
+        if items:
+            print(f"  {len(items)} {label}: {', '.join(items)}")
+
+    disc_file = DISCOVERY_DIR / "discovery.json"
+    if not disc_file.exists():
+        print("  (no discovery.json: run discover to check pages, measures and columns)")
+        return 0
+    problems = check_config(cfg, json.loads(disc_file.read_text(encoding="utf-8")))
+    for p in problems:
+        print(f"  ! {p}")
+    print(f"  Checked against discovery.json: {'all names found' if not problems else f'{len(problems)} problem(s)'}")
+    return 1 if problems else 0
 
 
 def cmd_sample(args: argparse.Namespace) -> int:
@@ -49,7 +67,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
               file=sys.stderr)
         return 2
     data = load_sample_data()
-    report = analyze(load_config(), trends_from_data(data))
+    report = analyze(config_from_dashboard_data(data), trends_from_data(data))
     print(format_report(report, data.get("months_full", [None])[-1] or "Sample data"))
     return 0
 

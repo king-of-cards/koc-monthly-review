@@ -32,7 +32,7 @@ def test_config_rejects_report_that_is_also_excluded(tmp_path):
     import pytest
     p = tmp_path / "kpis.yaml"
     p.write_text("settings:\n  excluded_reports: [R1]\n"
-                 "departments:\n- name: D\n  report: R1\n  kpis: [{name: K}]\n")
+                 "departments:\n- name: D\n  report: R1\n  kpis: [{name: K, page: P, measure: M, date_column: 'T[D]'}]\n")
     with pytest.raises(ValueError, match="R1"):
         load_config(p)
 
@@ -41,7 +41,7 @@ def test_config_clash_check_ignores_case_and_spacing(tmp_path):
     import pytest
     p = tmp_path / "kpis.yaml"
     p.write_text("settings:\n  excluded_reports: ['my  REPORT']\n"
-                 "departments:\n- name: D\n  report: My Report\n  kpis: [{name: K}]\n")
+                 "departments:\n- name: D\n  report: My Report\n  kpis: [{name: K, page: P, measure: M, date_column: 'T[D]'}]\n")
     with pytest.raises(ValueError, match="My Report"):
         load_config(p)
 

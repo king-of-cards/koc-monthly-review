@@ -1,13 +1,35 @@
 # KPI configuration for the KOC Monthly Review.
-# Placeholder KPIs and targets from the demo. Replace once department heads agree real ones.
-#   measure:          exact Power BI measure name (fill in after running discovery)
-#   format:           number | percent | currency | days | hours | minutes
-#   higher_is_better: true if a bigger value is good
-#   target:           monthly target (null = no target, KPI shows as "No target")
-#   warn_pct:         how far (%) below target still counts as "Watch" instead of "Off track"
+# Built from backend/output/discovery/discovery.json (python -m koc_review discover).
+#
+# Every KPI belongs to a report page and has exactly one source:
+#   measure: "<Power BI measure name>"
+#   column:  {table, column, agg: sum | average | count_rows | distinct_count}
+#   ratio:   {numerator: <KPI> or [<KPI>, ...], denominator: <KPI> or [...]}   (computed by us)
+# Optional:
+#   filter:       [{column: 'Table[Column]', op: eq | ne | in | not_blank | blank, value: ...}]
+#   date_column:  'Table[Column]' used to cut the KPI by month (else the department's date_column)
+#   date_filter:  in_month (default) | up_to_month_end (snapshots, e.g. pending at month end)
+#   date_guessed: true when no relationship shows which date the report uses: check it
+#   format:       number | percent | currency | days | hours | minutes   (percent = fraction, 0.25 = 25%)
+#   direction:    higher | lower | neutral
+#   combine:      how months add up to a period: sum (counts, amounts) | average (days, times,
+#                 rates we can't rebuild) | ratio (sum of numerator / sum of denominator) | last (snapshots)
+#   target:       null for now (null = shown, not scored)
+#   scored:       default true unless neutral / info_only / hidden / unavailable
+#   info_only:    shown for context, never scored
+#   unavailable:  no source yet (shown as "no data")
+#   hidden:       helper used by a ratio, not shown
+#   confirm:      shown as "to confirm"; note: explains why
+#
+# Rules: never row-level data (HR and POS hold Aadhaar, salary, phone numbers): only aggregates.
+#        No measures that depend on today's date (Current/Previous Month/Week/Day, Growth %).
 settings:
   history_months: 13
   default_warn_pct: 10
+  kpi_defaults:
+    format: number
+    direction: higher
+    combine: sum
   # Workspace reports that are deliberately not part of the review (skipped by discovery).
   # Matched ignoring case and extra spaces.
   excluded_reports:
@@ -16,192 +38,477 @@ settings:
   - KOC Cross selling report
   - KOC Callyzer Analytics (1)
   - Report Usage Metrics Report
+
 departments:
+
+# ---------------------------------------------------------------- Amazon
 - name: Amazon
   report: Amazon order shipment details
   owner: Amazon / marketplace lead
+  date_column: "Date Dimension[Date]"        # Main sheet[Date] -> Date Dimension[Date]
   kpis:
-  - name: Amazon Orders
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 500
-    warn_pct: 10
-  - name: Shipped On Time %
-    measure: null
+  - name: Total Orders
+    page: Amazon Orders Dashboard
+    measure: Total Orders
+  - name: Delivered %
+    page: Amazon Orders Dashboard
     format: percent
-    higher_is_better: true
-    target: 0.95
-    warn_pct: 3
-  - name: Cancelled / Returned
-    measure: null
-    format: number
-    higher_is_better: false
-    target: 15
-    warn_pct: 20
+    ratio: {numerator: Delivered Orders, denominator: Total Orders}
+  - name: Cancelled Orders
+    page: Amazon Orders Dashboard
+    measure: Total Cancelled Orders 1
+    direction: lower
+  - name: RTO
+    page: Amazon Orders Dashboard
+    measure: RTO
+    direction: lower
+  - name: Delivered Value
+    page: Amazon Orders Dashboard
+    measure: Total Delivered Amount
+    format: currency
+  - name: Delivered Orders
+    measure: Total Delivered Orders
+    hidden: true
+
+# ---------------------------------------------------------------- Logistics
 - name: Logistics
   report: KOC Logistics
   owner: Logistics head
+  date_column: "MASTER[Booking date]"
+  date_guessed: true                          # MASTER also has Pickup date and Delivery date
   kpis:
   - name: Shipments
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 1200
-    warn_pct: 10
+    page: Page 1
+    column: {table: MASTER, agg: count_rows}
+    direction: neutral
   - name: Avg Delivery Days
-    measure: null
+    page: Page 1
+    column: {table: MASTER, column: Delivery period, agg: average}
     format: days
-    higher_is_better: false
-    target: 4
-    warn_pct: 15
+    direction: lower
+    combine: average
   - name: RTO %
-    measure: null
+    page: Page 1
     format: percent
-    higher_is_better: false
-    target: 0.05
-    warn_pct: 20
+    direction: lower
+    ratio: {numerator: RTO Shipments, denominator: Shipments}
+    note: "RTO shipments are a separate table ('RTO shipment'), not a value in MASTER."
   - name: Shipping Cost / Order
-    measure: null
+    page: Page 1
     format: currency
-    higher_is_better: false
-    target: 90
-    warn_pct: 10
+    direction: lower
+    ratio: {numerator: Shipping Cost, denominator: Shipments}
+    confirm: true
+    note: "Assumes MASTER[Amount] is the shipping cost paid to the courier."
+  - name: Profit
+    page: Page 1
+    measure: Profit
+    format: currency
+  - name: RTO Shipments
+    column: {table: RTO shipment, agg: count_rows}
+    date_column: "RTO shipment[Booking date]"
+    hidden: true
+  - name: Shipping Cost
+    column: {table: MASTER, column: Amount, agg: sum}
+    format: currency
+    hidden: true
+  breakdowns:
+  - name: Shipments by courier
+    page: Page 1
+    by: "MASTER[Courier name]"
+    column: {table: MASTER, agg: count_rows}
+
+# ---------------------------------------------------------------- Production Workflow
 - name: Production Workflow
   report: KOC Work flow Dashboard
   owner: Production head
   kpis:
   - name: Orders Completed
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 1100
-    warn_pct: 10
+    page: Main Dashboard
+    column: {table: wf_workflow_instances, agg: count_rows}
+    filter: [{column: "wf_workflow_instances[status]", value: COMPLETED}]
+    date_column: "wf_workflow_instances[last_modified_date]"
+    date_guessed: true
+    confirm: true
+    note: "Counts workflow instances (status COMPLETED) by last-modified date; there is no completed date."
   - name: Avg Turnaround
-    measure: null
+    page: Main Dashboard
+    column: {table: wf_step_movements, column: "Order Created Time Difference (Days)", agg: average}
     format: days
-    higher_is_better: false
-    target: 3
-    warn_pct: 20
+    direction: lower
+    combine: average
+    date_column: "wf_step_movements[moved_at]"
+    date_guessed: true
   - name: Pending at Month End
-    measure: null
-    format: number
-    higher_is_better: false
-    target: 100
-    warn_pct: 20
+    page: Main Dashboard
+    column: {table: wf_workflow_instances, agg: count_rows}
+    filter: [{column: "wf_workflow_instances[status]", value: IN_PROGRESS}]
+    date_column: "wf_workflow_instances[created_date]"
+    date_filter: up_to_month_end
+    direction: lower
+    combine: last
+    confirm: true
+    note: "Uses today's status: past months only count instances that are still in progress today."
+  - name: Avg Order Delay
+    page: Delay in order placed
+    column: {table: order_line_items, column: Day Difference, agg: average}
+    format: days
+    direction: lower
+    combine: average
+    date_column: "order_line_items[order_date]"
+    date_guessed: true
+  - name: Pending Matter Approvals
+    page: "Matter approval "
+    column: {table: order_line_items, agg: count_rows}
+    filter: [{column: "order_line_items[Matter Approval]", op: not_blank}]
+    date_column: "order_line_items[order_date]"
+    date_guessed: true
+    direction: lower
+    confirm: true
+    note: "Counts line items with a Matter Approval entry; the column doesn't say whether it is still pending."
+
+# ---------------------------------------------------------------- Store Sales (POS)
 - name: Store Sales (POS)
   report: KOC POS Analytics Dashboard (Beta)
   owner: Store manager
+  date_column: "Date Dimension[Date]"         # spin_customer[Date Only] -> Date Dimension[Date]
+  date_guessed: true
   kpis:
+  # Main Dashboard
   - name: Store Sales
-    measure: null
+    page: Main Dashboard
+    column: {table: order_order, column: grand_total, agg: sum}
     format: currency
-    higher_is_better: true
-    target: 800000
-    warn_pct: 10
+    date_column: "order_order[Created Date]"
+    confirm: true
+    note: "Includes canceled orders (1,285 so far); say if they should be left out."
   - name: Bills
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 400
-    warn_pct: 10
+    page: Main Dashboard
+    measure: Total order count
   - name: Avg Bill Value
-    measure: null
+    page: Main Dashboard
+    measure: AOV
     format: currency
-    higher_is_better: true
-    target: 2000
-    warn_pct: 10
+    combine: average
+    confirm: true
+    note: "Ratio measure: periods average the monthly values until its numerator/denominator are known."
+  # Over view
+  - name: Gross Walk-ins
+    page: "Over view "
+    measure: Gross walkins
+  - name: Conversion Rate %
+    page: "Over view "
+    measure: Conversion Rate %
+    format: percent
+    combine: average
+  # Alert report
+  - name: Non Recorded Orders %
+    page: Alert report
+    measure: Non Recorded Orders %
+    format: percent
+    direction: lower
+    combine: average
+    date_column: "order_order[Created Date]"
+  # Kwik Engage Analytics
+  - name: Delivered %
+    page: Kwik Engage Analytics
+    measure: Delivered %
+    format: percent
+    combine: average
+    date_column: "Date Dimension kwik engage[Date]"   # Kwik Engage[Campaign date] -> this
+    date_guessed: false
+  - name: Net Total Converted Value
+    page: Kwik Engage Analytics
+    measure: Net Total Converted Value
+    format: currency
+    date_column: "Date Dimension kwik engage[Date]"
+    date_guessed: false
+  # GMB
+  - name: POS to GMB conv%
+    page: GMB
+    measure: POS to GMB conv%
+    format: percent
+    combine: average
+    date_column: "Date Dimension GMB[Date]"           # GMB[Date] -> this
+    date_guessed: false
+  # Photographer's details
+  - name: "Photographer's conversion"
+    page: Photographer's details
+    measure: Phototographer's conversion
+    date_column: "Photographer's Master data[Date]"
+  - name: Visited %
+    page: Photographer's details
+    measure: Visited %
+    format: percent
+    combine: average
+    date_column: "Photographer's Master data[Date]"
+  # Abandoned Cart Analysis
+  - name: Total Abandoned Carts
+    page: Abandoned Cart Analysis
+    measure: Total Abandoned Carts
+    direction: lower
+    date_column: "Abandoned Cart[Created Date]"
+  - name: Recovered %
+    page: Abandoned Cart Analysis
+    format: percent
+    ratio: {numerator: Recovered Carts, denominator: Total Abandoned Carts}
+  - name: Recovered Carts
+    measure: Converted
+    date_column: "Abandoned Cart[Created Date]"
+    hidden: true
+  # Context only
+  - name: Quantity Difference
+    page: Quantity comparison report
+    column: {table: spin_interaction_outcome, column: Quantity Difference, agg: sum}
+    info_only: true
+    confirm: true
+  - name: WhatsApp messages sent
+    page: Bite speed Analytics
+    measure: whatsapp message sent
+    info_only: true
+    confirm: true
+  - name: Distinct Pincode Count
+    page: Customer location
+    measure: Distinct Pincode Count
+    info_only: true
+    confirm: true
+    note: "Distinct count: summing months can count a pincode more than once."
+  breakdowns:
+  - name: Sales by branch
+    page: Branch Performance
+    by: "order_order[Branch]"
+    column: {table: order_order, column: grand_total, agg: sum}
+    format: currency
+    date_column: "order_order[Created Date]"
+    top: 10
+  - name: Conversion by executive
+    page: Store Executive Analytics
+    by: "spin_interaction_outcome[Attended by]"
+    measure: Conversion Rate %
+    format: percent
+    combine: average
+    top: 10
+  page_notes:
+  - page: Google sheet replica
+    note: raw data, no KPI
+    confirm: true
+
+# ---------------------------------------------------------------- Customer Support
 - name: Customer Support
   report: KOC customer support
   owner: Support lead
+  date_column: "Date Dimension[Date]"         # MASTER, Website orders, Executive response time -> this
   kpis:
-  - name: Support Tickets
-    measure: null
-    format: number
-    higher_is_better: false
-    target: 300
-    warn_pct: 15
+  # Online
+  - name: Chats Attended
+    page: Online
+    measure: Total attended chats
+    direction: neutral
   - name: Resolved %
-    measure: null
+    page: Online
     format: percent
-    higher_is_better: true
-    target: 0.9
-    warn_pct: 5
-  - name: Avg Resolution Time
-    measure: null
-    format: hours
-    higher_is_better: false
-    target: 24
-    warn_pct: 20
+    ratio: {numerator: Chats Attended, denominator: [Chats Attended, Unattended Chats]}
+  - name: Avg Response Time
+    page: Online
+    measure: Response time (min)
+    format: minutes
+    direction: lower
+    combine: average
+  - name: Conversion Rate
+    page: Online
+    measure: Conversion Rate (%)
+    format: percent
+    combine: average
+  - name: Unattended Chats
+    measure: Unattended chats
+    hidden: true
+  # Website
+  - name: Net Conversion
+    page: Website
+    measure: Net Conversion
+    format: currency
+  - name: Cancelled Amount
+    page: Website
+    measure: Cancelled Amount
+    format: currency
+    direction: lower
+  - name: Net pending amount
+    page: Website
+    measure: Net pending amount
+    format: currency
+    direction: lower
+  # Online spinwheel
+  - name: Conversion Rate %
+    page: Online spinwheel
+    measure: Conversion Rate %
+    format: percent
+    combine: average
+    date_column: "Date Dimension spin wheel[Date]"   # Online spinwheel[Date Only] -> this
+  - name: Converted count
+    page: Online spinwheel
+    measure: Converted count
+    date_column: "Date Dimension spin wheel[Date]"
+
+# ---------------------------------------------------------------- Sales Calls
 - name: Sales Calls
   report: KOC Callyzer Analytics
   owner: Sales head
+  date_column: "Callyzer[Call Date]"          # Callyzer table only; the POS tables here are ignored
   kpis:
+  # Main Dashboard
   - name: Total Calls
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 4000
-    warn_pct: 10
+    page: Main Dashboard
+    measure: Total Voice Call
   - name: Connected %
-    measure: null
+    page: Main Dashboard
     format: percent
-    higher_is_better: true
-    target: 0.7
-    warn_pct: 5
+    ratio: {numerator: [Incoming Calls Attended, Outgoing Calls Attended], denominator: Total Calls}
   - name: Missed Calls
-    measure: null
-    format: number
-    higher_is_better: false
-    target: 300
-    warn_pct: 20
+    page: Main Dashboard
+    measure: Unique Missed Calls
+    direction: lower
   - name: Avg Call Duration
-    measure: null
+    page: Main Dashboard
+    column: {table: Callyzer, column: Duration (mins), agg: average}
     format: minutes
-    higher_is_better: true
-    target: 3
-    warn_pct: 10
+    combine: average
+  - name: Incoming Calls Attended
+    measure: Incoming Calls attended
+    hidden: true
+  - name: Outgoing Calls Attended
+    measure: Outgoing Calls attended
+    hidden: true
+  # Unknown numbers analytics
+  - name: Unique Unknown Numbers
+    page: Unknown numbers analytics
+    measure: Unique Unknown Numbers
+    direction: neutral
+  - name: Converted Present in POS Count
+    page: Unknown numbers analytics
+    measure: Converted Present in POS Count
+  - name: Order Value from POS (Unknown)
+    page: Unknown numbers analytics
+    measure: Order Value from POS (Unknown)
+    format: currency
+  # Missed call analytics
+  - name: Callback %
+    page: Missed call analytics
+    format: percent
+    ratio: {numerator: Calls Responded, denominator: Missed Calls}
+  - name: Calls Responded
+    measure: Call responded
+    hidden: true
+
+# ---------------------------------------------------------------- Social Media Ads
 - name: Social Media Ads
   report: Social media ads report
   owner: Marketing head
+  date_column: "Date Dim[Date]"               # Master[Date] and Influncer list[Shoot Date] -> this
   kpis:
+  # Main Dashboard
   - name: Ad Spend
-    measure: null
+    page: Main Dashboard
+    measure: Total Amount Spent for Social Media
     format: currency
-    higher_is_better: false
-    target: 150000
-    warn_pct: 10
+    direction: lower
   - name: Leads
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 1500
-    warn_pct: 10
+    page: Main Dashboard
+    column: {table: Master, column: Messages, agg: sum}
   - name: Cost per Lead
-    measure: null
+    page: Main Dashboard
     format: currency
-    higher_is_better: false
-    target: 100
-    warn_pct: 15
+    direction: lower
+    ratio: {numerator: Ad Spend, denominator: Leads}
+  # Analytics
+  - name: CTR %
+    page: Analytics
+    measure: CTR %
+    format: percent
+    combine: average
+  - name: Engagement rate
+    page: Analytics
+    measure: Engagement rate
+    format: percent
+    combine: average
+    confirm: true
+    note: "The measure has no format string; check it is a fraction (0.05 = 5%)."
+  - name: Profile Visit Rate
+    page: Analytics
+    measure: Profile Visit Rate
+    format: percent
+    combine: average
+  # Reach vs Ads Spend
+  - name: Paid reach
+    page: Reach vs Ads Spend
+    measure: Paid reach
+  - name: Organic reach
+    page: Reach vs Ads Spend
+    measure: Organic reach
+  # Influencer's data
+  - name: Influencers cost
+    page: Influencer's data
+    measure: Influencers cost
+    format: currency
+    direction: lower
+
+# ---------------------------------------------------------------- HR
 - name: HR
   report: HR Analytics Dashboard
   owner: HR head
+  date_column: "Date Dim[Date]"               # Employee Master Data[Date] -> this
   kpis:
+  # Main Dashboard
   - name: Headcount
-    measure: null
-    format: number
-    higher_is_better: true
-    target: null
-    warn_pct: 10
+    page: Main Dashboard
+    measure: Active Employee Count
+    direction: neutral
+    combine: last
   - name: Attrition %
-    measure: null
+    page: Main Dashboard
+    measure: Net Attrition %
     format: percent
-    higher_is_better: false
-    target: 0.03
-    warn_pct: 30
+    direction: lower
+    combine: average
   - name: Attendance %
-    measure: null
+    page: Main Dashboard
     format: percent
-    higher_is_better: true
-    target: 0.92
-    warn_pct: 3
+    unavailable: true
+    confirm: true
+    note: "No attendance measure in the HR dataset yet."
+  - name: Retention %
+    page: Main Dashboard
+    measure: Net Retention %
+    format: percent
+    combine: average
+  # Risk & Hiring Intelligence
+  - name: New Joiners
+    page: Risk & Hiring Intelligence
+    measure: New Joiners Count
+    direction: neutral
+  - name: Early Resignations
+    page: Risk & Hiring Intelligence
+    measure: Early Resigned Employee Count
+    direction: lower
+  - name: On Notice Period
+    page: Risk & Hiring Intelligence
+    measure: On Notice Period Count
+    direction: lower
+    combine: last
+  breakdowns:
+  - name: Headcount by department
+    page: Workforce Composition
+    by: "Employee Master Data[Department]"
+    measure: Active Employee Count
+    combine: last
+    top: 10
+  - name: Headcount by branch
+    page: Workforce Composition
+    by: "Employee Master Data[Branch]"
+    measure: Active Employee Count
+    combine: last
+    top: 10
+  - name: Headcount by gender
+    page: Workforce Composition
+    by: "Employee Master Data[Gender]"
+    measure: Active Employee Count
+    combine: last
