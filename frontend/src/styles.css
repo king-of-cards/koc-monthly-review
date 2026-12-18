@@ -140,6 +140,9 @@ ol.prio li::before{content:counter(p);width:26px;height:26px;border-radius:8px;b
 .pgh.watch{color:var(--watch)} .pgh small{font-weight:500;color:var(--text3);margin-left:4px}
 .pgh ~ .pgh{margin-top:14px}
 ol.prio.watch li::before{background:var(--watch-bg);color:var(--watch)}
+.hkh{font-size:13px;font-weight:600;margin:12px 0 4px} .hkh:first-child{margin-top:0}
+.hkh b{font-size:11px;background:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px}
+.hkh small{font-weight:400;color:var(--text3);margin-left:6px}
 ul.hk{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--text2)} ul.hk li{margin-bottom:4px}
 ul.ins{list-style:none;padding:0;margin:0}
 ul.ins li{position:relative;padding:10px 0 10px 22px;border-top:1px solid var(--line2);line-height:1.55}

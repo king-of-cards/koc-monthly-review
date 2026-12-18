@@ -7,7 +7,7 @@
 import "./styles.css";
 import {
   analyzePeriod, compareRange, periodValue, state as kpiState, scoreText, pct, better,
-  POINTS, STATE_LABELS,
+  POINTS, STATE_LABELS, baselineOutlier,
 } from "./analysis.js";
 
 async function loadData() {
@@ -70,7 +70,7 @@ const scoreBased = s => s.score == null ? "—" : `${s.score} · ${basedOn(s)}`;
 const lcTag = s => lowConf(s) ? ` <span class="lctag" title="Only ${s.count} KPI${s.count === 1 ? "" : "s"} scored: read with caution">Low confidence</span>` : "";
 const dhcls = s => lowConf(s) ? "none" : hcls(s.score);   // health colour class, grey when low confidence
 const ptsText = st => st in POINTS ? `${POINTS[st]} pt` : "not scored";
-const monthState = (k, i) => kpiState(k, periodValue(k, i, i));
+const monthState = (k, i) => kpiState(k, periodValue(k, i, i), baselineOutlier(k, D.month_keys) != null);
 const mval = (k, i) => periodValue(k, i, i).value;
 
 // ---------- the selection ----------
@@ -181,6 +181,8 @@ function whyNot(k, r) { // one line on why a KPI isn't scored
     case "no_data": return "No data in this period.";
     case "not_settled": return `Not settled yet: ${D.months_full[k.settled_to + 1]} is scored once it is ${k.settle} month${k.settle > 1 ? "s" : ""} old (statuses are as of today, so recent months are understated).`;
     case "no_target": return "No target set yet (config/kpis.yaml).";
+    case "baseline_unreliable": { const o = baselineOutlier(k, D.month_keys);
+      return o ? `Baseline target unreliable: ${D.months_full[o.month]} (${fmt(o.value, k.format)}) is more than twice the other months (${o.others.map(x => fmt(x, k.format)).join(", ")}). Shown, not scored, until a target is agreed.` : "Baseline target unreliable, not scored."; }
     default: return "";
   }
 }
@@ -503,8 +505,11 @@ function prioHtml() {
     <ol class="prio ${x.title === "Watch" ? "watch" : ""}">${x.items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`).join("");
 }
 
-function hkList(items) {
-  return (items || []).length ? `<ul class="hk">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="muted">Nothing to tidy up.</div>';
+// Housekeeping groups [{title, owner, count, items}], in the order the backend gives; empty groups hidden.
+function hkList(groups) {
+  const gs = (groups || []).filter(g => g && g.count);
+  return gs.length ? gs.map(g => `<div class="hkh">${esc(g.title)} <b>${g.count}</b> <small>${esc(g.owner)}</small></div>
+    <ul class="hk">${g.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("") : '<div class="muted">Nothing to tidy up.</div>';
 }
 
 function viewCoverage() {

@@ -8072,7 +8072,7 @@
  "fb": {
   "source": "rules",
   "period": "November 2026",
-  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57), with 16 of 36 scored KPIs on target, 9 slightly off and 11 off target. Store: Store Sales rose 19.1% to ₹86,69,691 (on target), with Gross Walk-ins up 15.8% and Bills down 16.4%; Conversion Rate % up 21.7% to 82.5%. Social: Ad Spend rose 17.1% to ₹5,86,017 while Leads fell 1.0% to 14,256, and Cost per Lead is ₹35 against a ₹37 target. Support: Chats Attended fell 9.3% to 18,188 while Conversion Rate rose 8.5% to 51.3% (off target). Logistics 40/100, Shipping Cost / Order (Domestic) ₹731 off target (₹620); HR 67/100, Early Resignations 9 off target (7); 22 items are listed under Data housekeeping.",
+  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57), with 16 of 36 scored KPIs on target, 9 slightly off and 11 off target. Store: Store Sales rose 19.1% to ₹86,69,691 (on target), with Gross Walk-ins up 15.8% and Bills down 16.4%; Conversion Rate % up 21.7% to 82.5%. Social: Ad Spend rose 17.1% to ₹5,86,017 while Leads fell 1.0% to 14,256, and Cost per Lead is ₹35 against a ₹37 target. Support: Chats Attended fell 9.3% to 18,188 while Conversion Rate rose 8.5% to 51.3% (off target). Logistics 40/100, Shipping Cost / Order (Domestic) ₹731 off target (₹620); HR 67/100, Early Resignations 9 off target (7); Production Workflow 50/100 (2 KPIs, low confidence) rests on few KPIs and 22 items are listed under Data housekeeping.",
   "top_priorities": [
    "Off track · Amazon · Cancelled Orders · 4 vs target 3 · unchanged from October's 4",
    "Off track · Production Workflow · Avg Turnaround · 12.4 days vs target 9.3 days · up 11.3% from October's 11.1 days",
@@ -8270,8 +8270,15 @@
      "Cancelled Orders 4 vs target 3: what changed since October? Review with Amazon / marketplace lead."
     ],
     "housekeeping": [
-     "Delivered %: latest month not settled yet (orders still open); judged once it settles.",
-     "Delivered Value: latest month not settled yet (orders still open); judged once it settles."
+     {
+      "title": "Not settled yet",
+      "owner": "FYI",
+      "count": 2,
+      "items": [
+       "Delivered %: latest month still open",
+       "Delivered Value: latest month still open"
+      ]
+     }
     ]
    },
    "Logistics": {
@@ -8305,10 +8312,24 @@
      "Avg Turnaround 12.4 days vs target 9.3 days: what changed since October? Review with Production head."
     ],
     "housekeeping": [
-     "Orders Completed: numbers verified; agree a target before it is scored.",
-     "In Progress: numbers verified; agree a target before it is scored.",
-     "Avg Order Delay: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Pending Matter Approvals: to confirm against Power BI before it is scored (output/fetch/verify.md)."
+     {
+      "title": "Agree targets",
+      "owner": "department heads",
+      "count": 2,
+      "items": [
+       "Orders Completed: numbers verified",
+       "In Progress: numbers verified"
+      ]
+     },
+     {
+      "title": "Confirm against Power BI",
+      "owner": "report owner",
+      "count": 2,
+      "items": [
+       "Avg Order Delay",
+       "Pending Matter Approvals"
+      ]
+     }
     ]
    },
    "Store Sales (POS)": {
@@ -8332,14 +8353,35 @@
      "Bills −16.4% while Gross Walk-ins +15.8% (306 vs target 318): how much is footfall and how much is in-store conversion? Review with Store manager."
     ],
     "housekeeping": [
-     "Non Recorded Orders %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Photographer's conversion: no data for November 2026.",
-     "Visited %: no data for November 2026.",
-     "Total Abandoned Carts: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Recovered %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Quantity Difference: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "WhatsApp messages sent: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Distinct Pincode Count: source error in Power BI (The Power BI measure fails when filtered by month (compares Integer with Text)); fix the measure."
+     {
+      "title": "Confirm against Power BI",
+      "owner": "report owner",
+      "count": 5,
+      "items": [
+       "Non Recorded Orders %",
+       "Total Abandoned Carts",
+       "Recovered %",
+       "Quantity Difference",
+       "WhatsApp messages sent"
+      ]
+     },
+     {
+      "title": "No data this month",
+      "owner": "FYI",
+      "count": 2,
+      "items": [
+       "Photographer's conversion",
+       "Visited %"
+      ]
+     },
+     {
+      "title": "Source errors – fix in Power BI",
+      "owner": "report owner",
+      "count": 1,
+      "items": [
+       "Distinct Pincode Count: The Power BI measure fails when filtered by month (compares Integer with Text)"
+      ]
+     }
     ]
    },
    "Customer Support": {
@@ -8356,10 +8398,24 @@
      "Avg Response Time 32.3 min vs target 29.2 min: what changed since October? Review with Support lead."
     ],
     "housekeeping": [
-     "Cancelled Amount: no data for November 2026.",
-     "Net pending amount: no data for November 2026.",
-     "Conversion Rate %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Converted count: to confirm against Power BI before it is scored (output/fetch/verify.md)."
+     {
+      "title": "Confirm against Power BI",
+      "owner": "report owner",
+      "count": 2,
+      "items": [
+       "Conversion Rate %",
+       "Converted count"
+      ]
+     },
+     {
+      "title": "No data this month",
+      "owner": "FYI",
+      "count": 2,
+      "items": [
+       "Cancelled Amount",
+       "Net pending amount"
+      ]
+     }
     ]
    },
    "Sales Calls": {
@@ -8380,7 +8436,14 @@
      "Missed Calls 83 vs target 79: what changed since October? Review with Sales head."
     ],
     "housekeeping": [
-     "Callback %: to confirm against Power BI before it is scored (output/fetch/verify.md)."
+     {
+      "title": "Confirm against Power BI",
+      "owner": "report owner",
+      "count": 1,
+      "items": [
+       "Callback %"
+      ]
+     }
     ]
    },
    "Social Media Ads": {
@@ -8402,8 +8465,22 @@
      "Leads −1.0% while Ad Spend +17.1% (14,256 vs target 14,628): review campaign targeting with Marketing head."
     ],
     "housekeeping": [
-     "Engagement rate: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-     "Influencers cost: no data for November 2026."
+     {
+      "title": "Confirm against Power BI",
+      "owner": "report owner",
+      "count": 1,
+      "items": [
+       "Engagement rate"
+      ]
+     },
+     {
+      "title": "No data this month",
+      "owner": "FYI",
+      "count": 1,
+      "items": [
+       "Influencers cost"
+      ]
+     }
     ]
    },
    "HR": {
@@ -8419,33 +8496,82 @@
      "Early Resignations 9 vs target 7: what changed since October? Review with HR head."
     ],
     "housekeeping": [
-     "Attendance %: no Power BI source yet."
+     {
+      "title": "No Power BI source yet",
+      "owner": "FYI",
+      "count": 1,
+      "items": [
+       "Attendance %"
+      ]
+     }
     ]
    }
   },
   "housekeeping": [
-   "Amazon · Delivered %: latest month not settled yet (orders still open); judged once it settles.",
-   "Amazon · Delivered Value: latest month not settled yet (orders still open); judged once it settles.",
-   "Production Workflow · Orders Completed: numbers verified; agree a target before it is scored.",
-   "Production Workflow · In Progress: numbers verified; agree a target before it is scored.",
-   "Production Workflow · Avg Order Delay: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Production Workflow · Pending Matter Approvals: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · Non Recorded Orders %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · Photographer's conversion: no data for November 2026.",
-   "Store Sales (POS) · Visited %: no data for November 2026.",
-   "Store Sales (POS) · Total Abandoned Carts: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · Recovered %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · Quantity Difference: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · WhatsApp messages sent: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Store Sales (POS) · Distinct Pincode Count: source error in Power BI (The Power BI measure fails when filtered by month (compares Integer with Text)); fix the measure.",
-   "Customer Support · Cancelled Amount: no data for November 2026.",
-   "Customer Support · Net pending amount: no data for November 2026.",
-   "Customer Support · Conversion Rate %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Customer Support · Converted count: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Sales Calls · Callback %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Social Media Ads · Engagement rate: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-   "Social Media Ads · Influencers cost: no data for November 2026.",
-   "HR · Attendance %: no Power BI source yet."
+   {
+    "title": "Agree targets",
+    "owner": "department heads",
+    "count": 2,
+    "items": [
+     "Production Workflow · Orders Completed: numbers verified",
+     "Production Workflow · In Progress: numbers verified"
+    ]
+   },
+   {
+    "title": "Confirm against Power BI",
+    "owner": "report owner",
+    "count": 11,
+    "items": [
+     "Production Workflow · Avg Order Delay",
+     "Production Workflow · Pending Matter Approvals",
+     "Store Sales (POS) · Non Recorded Orders %",
+     "Store Sales (POS) · Total Abandoned Carts",
+     "Store Sales (POS) · Recovered %",
+     "Store Sales (POS) · Quantity Difference",
+     "Store Sales (POS) · WhatsApp messages sent",
+     "Customer Support · Conversion Rate %",
+     "Customer Support · Converted count",
+     "Sales Calls · Callback %",
+     "Social Media Ads · Engagement rate"
+    ]
+   },
+   {
+    "title": "Not settled yet",
+    "owner": "FYI",
+    "count": 2,
+    "items": [
+     "Amazon · Delivered %: latest month still open",
+     "Amazon · Delivered Value: latest month still open"
+    ]
+   },
+   {
+    "title": "No data this month",
+    "owner": "FYI",
+    "count": 5,
+    "items": [
+     "Store Sales (POS) · Photographer's conversion",
+     "Store Sales (POS) · Visited %",
+     "Customer Support · Cancelled Amount",
+     "Customer Support · Net pending amount",
+     "Social Media Ads · Influencers cost"
+    ]
+   },
+   {
+    "title": "Source errors – fix in Power BI",
+    "owner": "report owner",
+    "count": 1,
+    "items": [
+     "Store Sales (POS) · Distinct Pincode Count: The Power BI measure fails when filtered by month (compares Integer with Text)"
+    ]
+   },
+   {
+    "title": "No Power BI source yet",
+    "owner": "FYI",
+    "count": 1,
+    "items": [
+     "HR · Attendance %"
+    ]
+   }
   ]
  }
 }
