@@ -93,3 +93,10 @@ def test_checked_in_sample_is_the_new_shape():
         for b in d["breakdowns"]:
             if "executive" in b["name"].lower():
                 assert all(r[1].startswith("Executive ") for r in b["rows"])
+
+
+def test_sample_notes_hide_real_counts():
+    from koc_review.analysis.sample_data import _scrub
+    assert _scrub("Includes canceled orders (1,285 so far).") == "Includes canceled orders (… so far)."
+    assert _scrub("check it is a fraction (0.05 = 5%).") == "check it is a fraction (0.05 = 5%)."
+    assert "1,285" not in SAMPLE_DATA_FILE.read_text(encoding="utf-8")

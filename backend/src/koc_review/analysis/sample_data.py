@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import random
+import re
 
 from ..config import Config
 from .dashboard import build_dashboard_data
@@ -67,6 +68,8 @@ def _made_up_target(rng: random.Random, k: dict) -> float | None:
         return None
     avg = sum(recent) / len(recent)
     t = avg * rng.uniform(0.85, 1.15)
+    if k["format"] == "number" and _is_int_series(k.get("values")):
+        return float(max(1, round(t)))
     return round(t, 4) if k["format"] == "percent" or abs(t) < 100 else float(round(t, -1))
 
 
@@ -78,6 +81,11 @@ def _anonymize(rows: list) -> list:
     return [[m, names[key], v] for m, key, v in rows]
 
 
+def _scrub(text: str | None) -> str | None:
+    """Notes are written from real data ("1,285 so far"): hide counts of 3+ digits."""
+    return re.sub(r"\d{1,3}(?:,\d{2,3})+|\d{3,}", "…", text) if text else text
+
+
 def make_sample(result: dict, config: Config, seed: int = 7) -> dict:
     rng = random.Random(seed)
     data = copy.deepcopy(build_dashboard_data(result, config, with_feedback=False))
@@ -85,6 +93,7 @@ def make_sample(result: dict, config: Config, seed: int = 7) -> dict:
     for d in data["depts"]:
         for k in d["kpis"]:
             _random_kpi(rng, k)
+            k["note"] = _scrub(k.get("note"))
             k["target"] = _made_up_target(rng, k)
         for b in d["breakdowns"]:
             rows = b["rows"]

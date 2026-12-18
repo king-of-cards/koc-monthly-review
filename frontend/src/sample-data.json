@@ -111,7 +111,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 7.8262,
+     "target": 8.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -261,7 +261,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 3.4747,
+     "target": 3.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -309,7 +309,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 1.013,
+     "target": 1.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -1587,7 +1587,7 @@
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Includes canceled orders (1,285 so far); say if they should be left out.",
+     "note": "Includes canceled orders (… so far); say if they should be left out.",
      "values": [
       null,
       null,
@@ -1724,7 +1724,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 400.0,
+     "target": 404.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2012,7 +2012,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 3.2835,
+     "target": 3.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4798,7 +4798,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 1140.0,
+     "target": 1142.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4948,7 +4948,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 24.3068,
+     "target": 24.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5092,7 +5092,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 74.2035,
+     "target": 74.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5368,7 +5368,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 1870.0,
+     "target": 1871.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5662,7 +5662,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 6697650.0,
+     "target": 6697646.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5710,7 +5710,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 14353940.0,
+     "target": 14353944.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -6045,7 +6045,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 9.5738,
+     "target": 10.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -6093,7 +6093,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "last",
-     "target": 0.0,
+     "target": 1.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -7903,7 +7903,7 @@
  "fb": {
   "source": "rules (no AI key set)",
   "period": "November 2026",
-  "overall_summary": "November 2026: overall health 62/100 (21 of 34 = 62). 17 of 34 scored KPIs are on track, 8 need watching and 9 are off track. 17 KPIs are still to be confirmed against Power BI; 11 have no data for this period; 1 has an error in the source.",
+  "overall_summary": "November 2026: overall health 63/100 (22 of 35 = 63). 18 of 35 scored KPIs are on track, 8 need watching and 9 are off track. 17 KPIs are still to be confirmed against Power BI; 11 have no data for this period; 1 has an error in the source.",
   "top_priorities": [
    "Store Sales (POS) · Net Total Converted Value: ₹19,17,440 vs target ₹24,34,930 (off track).",
    "Store Sales (POS) · Delivered %: 22.9% vs target 27.1% (off track).",
@@ -7911,8 +7911,8 @@
    "Social Media Ads · Cost per Lead: ₹50 vs target ₹43 (off track).",
    "Customer Support · Conversion Rate: 41.5% vs target 52.9% (off track).",
    "Amazon · Delivered Value: ₹6,027 vs target ₹6,760 (off track).",
-   "Amazon · Cancelled Orders: 4 vs target 3.47 (off track).",
-   "Sales Calls · Missed Calls: 28 vs target 24.31 (off track).",
+   "Amazon · Cancelled Orders: 4 vs target 3 (off track).",
+   "Sales Calls · Missed Calls: 28 vs target 24 (off track).",
    "Store Sales (POS) · Bills: 878 vs target 1,010 (off track).",
    "Social Media Ads · Ad Spend: ₹6,06,817 vs target ₹5,99,950 (watch).",
    "Social Media Ads · CTR %: 60.1% vs target 61.2% (watch).",
@@ -7939,7 +7939,7 @@
    {
     "priority": "High",
     "department": "Amazon",
-    "action": "Bring Cancelled Orders back to target (3.47).",
+    "action": "Bring Cancelled Orders back to target (3).",
     "owner": "Amazon / marketplace lead"
    },
    {
@@ -8005,7 +8005,7 @@
    {
     "priority": "High",
     "department": "Sales Calls",
-    "action": "Bring Missed Calls back to target (24.31).",
+    "action": "Bring Missed Calls back to target (24).",
     "owner": "Sales head"
    },
    {
@@ -8043,13 +8043,13 @@
    "Amazon": {
     "summary": "Health 50/100 (2.5 of 5 = 50): 2 on track, 1 watch, 2 off track.",
     "went_well": [
-     "Total Orders on target: 8 vs 7.83.",
+     "Total Orders on target: 8 vs 8.",
      "Delivered % improved 4.7% to 28.2%.",
-     "RTO on target: 1 vs 1.01."
+     "RTO on target: 1 vs 1."
     ],
     "needs_attention": [
      "Delivered % at 28.2% vs target 30.1%.",
-     "Cancelled Orders at 4 vs target 3.47.",
+     "Cancelled Orders at 4 vs target 3.",
      "Delivered Value at ₹6,027 vs target ₹6,760."
     ],
     "recommendations": [
@@ -8098,7 +8098,7 @@
     "went_well": [
      "Bills improved 5.3% to 878.",
      "Avg Bill Value improved 11.3% to ₹40,882.",
-     "Gross Walk-ins on target: 410 vs 400.",
+     "Gross Walk-ins on target: 410 vs 404.",
      "Non Recorded Orders % improved 21.1% to 72.5%.",
      "POS to GMB conv% on target: 66.4% vs 58.7%.",
      "Quantity Difference improved 1.3% to 45,988."
@@ -8152,13 +8152,13 @@
    "Sales Calls": {
     "summary": "Health 75/100 (4.5 of 6 = 75): 4 on track, 1 watch, 1 off track, 1 to confirm.",
     "went_well": [
-     "Total Calls on target: 1,222 vs 1,140.",
+     "Total Calls on target: 1,222 vs 1,142.",
      "Connected % on target: 36.4% vs 34.4%.",
-     "Converted Present in POS Count on target: 76 vs 74.20.",
+     "Converted Present in POS Count on target: 76 vs 74.",
      "Order Value from POS (Unknown) on target: ₹16,64,269 vs ₹16,54,650."
     ],
     "needs_attention": [
-     "Missed Calls at 28 vs target 24.31.",
+     "Missed Calls at 28 vs target 24.",
      "Avg Call Duration at 0.8 min vs target 0.8 min."
     ],
     "recommendations": [
@@ -8170,10 +8170,10 @@
    "Social Media Ads": {
     "summary": "Health 64/100 (4.5 of 7 = 64): 3 on track, 3 watch, 1 off track, 1 to confirm.",
     "went_well": [
-     "Leads on target: 2,492 vs 1,870.",
+     "Leads on target: 2,492 vs 1,871.",
      "Profile Visit Rate improved 27.2% to 49.8%.",
-     "Paid reach on target: 74,97,030 vs 66,97,650.",
-     "Organic reach on target: 1,43,78,328 vs 1,43,53,940."
+     "Paid reach on target: 74,97,030 vs 66,97,646.",
+     "Organic reach on target: 1,43,78,328 vs 1,43,53,944."
     ],
     "needs_attention": [
      "Ad Spend at ₹6,06,817 vs target ₹5,99,950.",
@@ -8191,11 +8191,12 @@
     ]
    },
    "HR": {
-    "summary": "Health 100/100 (3 of 3 = 100): 3 on track, 0 watch, 0 off track.",
+    "summary": "Health 100/100 (4 of 4 = 100): 4 on track, 0 watch, 0 off track.",
     "went_well": [
      "Attrition % on target: 41.2% vs 42.9%.",
      "Retention % on target: 64.3% vs 57.3%.",
-     "Early Resignations on target: 9 vs 9.57."
+     "Early Resignations on target: 9 vs 10.",
+     "On Notice Period on target: 0 vs 1."
     ],
     "needs_attention": [
      "Early Resignations fell 12.5% to 9."
