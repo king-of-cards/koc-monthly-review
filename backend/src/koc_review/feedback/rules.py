@@ -7,24 +7,24 @@ Built only from numbers the dashboard shows. The rules:
   sentence ("Store Sales ₹83,94,938, on target (₹82,92,810); down 32.3% from October's ₹1,23,93,531.").
 - A KPI is in went_well (on target) or needs_attention (watch / off track), never both.
 - Neutral KPIs are never judged: they only appear as "rose / fell X%" in the summary or insights.
-- Data housekeeping (to confirm, no data, source errors, targets still needed, not settled yet,
-  unreliable baselines) is listed only in `housekeeping`, never in went_well / needs_attention /
-  recommendations / priorities / action plan.
+- Data housekeeping (targets to agree, unreliable baselines, to confirm, not settled yet, no data,
+  source errors, no source) is listed only in `housekeeping`, grouped by the action it needs
+  ([{title, owner, count, items}]), never in went_well / needs_attention / recommendations /
+  priorities / action plan / insights. Unreliable baselines are their own state
+  (baseline_unreliable, analysis/period.py), so they are out of every score and count too.
 - Cross-department insights are fixed rules over named KPIs; each fires only when its numbers exist.
 - No invented causes: where the rules can't know why, the recommendation is a question to investigate.
 """
 from __future__ import annotations
 
 import re
-import statistics
 
-from ..analysis.period import based_on, low_confidence, period_value, score_text
+from ..analysis.period import baseline_outlier, based_on, low_confidence, period_value, score_text
 from ..powerbi.fetch import fmt_value
 
 JUDGED = ("good", "watch", "bad")
 STATUS_WORDS = {"good": "on target", "watch": "slightly off target", "bad": "off target"}
 PEAK_MONTHS = 6          # "down from October's 6-month high"
-OUTLIER_X = 2.0          # a baseline month > 2x the median of the other months makes the baseline unreliable
 MOVE_MIN = 0.05          # changes smaller than this (in %) count as unchanged
 
 # Areas for the executive summary, matched on words of the department name.
@@ -144,85 +144,86 @@ class Ctx:
 
 
 # ---------- housekeeping ----------
-_BASIS = re.compile(r"^avg ([A-Z][a-z]{2})(?: (\d{4}))?(?:–([A-Z][a-z]{2}))? (\d{4})$")
-_MON = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+# (key, title, who acts), in the order they are shown; empty groups are left out.
+HK_GROUPS = (
+    ("targets", "Agree targets", "department heads"),
+    ("baselines", "Unreliable baselines – agree a target", "department heads"),
+    ("confirm", "Confirm against Power BI", "report owner"),
+    ("settle", "Not settled yet", "FYI"),
+    ("no_data", "No data this month", "FYI"),
+    ("errors", "Source errors – fix in Power BI", "report owner"),
+    ("no_source", "No Power BI source yet", "FYI"),
+)
 
 
-def baseline_window(k: dict, month_keys: list[str]) -> list[int]:
-    """Month indexes behind a baseline target ('avg Aug–Oct 2026'); [] when unknown."""
-    m = _BASIS.match(k.get("target_basis") or "")
-    if not m or m.group(1) not in _MON or (m.group(3) and m.group(3) not in _MON):
-        return []
-    m1, y1, m2, y2 = m.group(1), m.group(2) or m.group(4), m.group(3) or m.group(1), m.group(4)
-    start, end = f"{y1}-{_MON.index(m1) + 1:02d}", f"{y2}-{_MON.index(m2) + 1:02d}"
-    if start not in month_keys or end not in month_keys:
-        return []
-    return list(range(month_keys.index(start), month_keys.index(end) + 1))
+def baseline_text(k: dict, data: dict) -> str:
+    """'baseline ₹27,750 (avg Aug–Oct 2026): September 2026 was ₹58,678, more than twice …'."""
+    o = baseline_outlier(k, data["month_keys"])
+    head = f"baseline {_v(k, k.get('target'))} ({k.get('target_basis') or 'recent average'})"
+    if not o:
+        return head
+    others = o["others"]
+    rest = " and ".join(_v(k, x) for x in others) if len(others) == 2 else ", ".join(_v(k, x) for x in others)
+    return (f"{head}: {data['months_full'][o['month']]} was {_v(k, o['value'])}, more than twice "
+            f"the other months ({rest})")
 
 
-def baseline_issue(k: dict, data: dict) -> str | None:
-    """Why a baseline target can't be trusted: one month > 2x the median of the other months."""
-    if k.get("target_source") != "baseline" or k.get("target") is None:
-        return None
-    window = [(i, period_value(k, i, i)["value"]) for i in baseline_window(k, data["month_keys"])]
-    window = [(i, v) for i, v in window if v is not None]
-    if len(window) < 3:
-        return None
-    for i, v in window:
-        others = [x for j, x in window if j != i]
-        med = statistics.median(others)
-        if med > 0 and v > OUTLIER_X * med:
-            rest = " and ".join(_v(k, x) for x in others) if len(others) == 2 else f"median {_v(k, med)}"
-            return (f"baseline target {_v(k, k['target'])} ({k['target_basis']}) is unreliable: "
-                    f"{data['months_full'][i]} was {_v(k, v)}, more than twice the other months ({rest}); "
-                    "agree a target instead")
-    return None
-
-
-def housekeeping_reason(k: dict, r: dict, period: str) -> str | None:
+def housekeeping_item(k: dict, r: dict, data: dict) -> tuple[str, str | None] | None:
+    """(group key, detail or None) for a KPI that needs housekeeping; None when it doesn't."""
     s = r["state"]
     if s == "no_source":
-        return "no Power BI source yet"
+        return "no_source", None
     if s == "error":
         msg = str(k.get("error") or "").strip().rstrip(".")
-        return f"source error in Power BI{f' ({msg[:80]})' if msg else ''}; fix the measure"
+        return "errors", msg[:80] or None
     if s == "to_confirm":
-        return ("numbers verified; agree a target before it is scored" if k.get("verified")
-                else "to confirm against Power BI before it is scored (output/fetch/verify.md)")
+        return ("targets", "numbers verified") if k.get("verified") else ("confirm", None)
     if s == "info":
         return None
     if r["value"] is None:
-        return f"no data for {period}"
+        return "no_data", None
     if s == "not_settled":
-        return "latest month not settled yet (orders still open); judged once it settles"
+        return "settle", "latest month still open"
+    if s == "baseline_unreliable":
+        return "baselines", baseline_text(k, data)
     if s == "no_target":
-        return "needs an agreed target before it is scored"
+        return "targets", None
     return None
+
+
+def _groups(items: list[tuple[str, str]]) -> list[dict]:
+    """[(group key, text)] -> [{title, owner, count, items}] in HK_GROUPS order, empty groups left out."""
+    out = []
+    for key, title, owner in HK_GROUPS:
+        xs = [text for g, text in items if g == key]
+        if xs:
+            out.append({"title": title, "owner": owner, "count": len(xs), "items": xs})
+    return out
 
 
 # ---------- build ----------
 def build_feedback(data: dict, res: dict) -> dict:
     ctx = Ctx(data, res)
     rows = []                         # every visible KPI: dict(d, rd, k, r, area, hk, judged)
-    housekeeping, hk_by_dept = [], {}
+    hk_all, hk_by_dept = [], {}       # (group key, text)
     for d, rd in zip(data["depts"], res["depts"]):
-        hk_by_dept[d["name"]] = []
+        mine = hk_by_dept[d["name"]] = []
         if d.get("error"):
-            item = f"the Power BI report could not be read ({str(d['error'])[:80]})"
-            housekeeping.append(f"{d['name']} · {item}.")
-            hk_by_dept[d["name"]].append(item[0].upper() + item[1:] + ".")
+            text = f"the Power BI report could not be read ({str(d['error'])[:80]})"
+            hk_all.append(("errors", f"{d['name']}: {text}"))
+            mine.append(("errors", text[0].upper() + text[1:]))
         for k, r in zip(d["kpis"], rd["kpis"]):
             if k.get("hidden"):
                 continue
-            why = housekeeping_reason(k, r, ctx.period)
-            base_bad = baseline_issue(k, data) if r["state"] in JUDGED else None
-            row = {"d": d, "rd": rd, "k": k, "r": r, "area": _area(d["name"]),
-                   "hk": bool(why), "judged": r["state"] in JUDGED and not why and not base_bad}
-            rows.append(row)
-            for item in (why, base_bad):
-                if item:
-                    housekeeping.append(f"{d['name']} · {k['name']}: {item}.")
-                    hk_by_dept[d["name"]].append(f"{k['name']}: {item}.")
+            hk = housekeeping_item(k, r, data)
+            rows.append({"d": d, "rd": rd, "k": k, "r": r, "area": _area(d["name"]),
+                         "hk": bool(hk), "judged": r["state"] in JUDGED})
+            if hk:
+                group, detail = hk
+                tail = f": {detail}" if detail else ""
+                hk_all.append((group, f"{d['name']} · {k['name']}{tail}"))
+                mine.append((group, f"{k['name']}{tail}"))
+    housekeeping = _groups(hk_all)
 
     def usable(area: str, name: str) -> dict | None:
         """A KPI whose change may be described (insights): not a data problem, has a change."""
@@ -332,14 +333,18 @@ def build_feedback(data: dict, res: dict) -> dict:
                          "action": f"Investigate {k['name']}: {_v(k, r['value'])} vs target {_v(k, r['target'])}.",
                          "owner": d.get("owner") or ""})
         sections[d["name"]] = {"summary": line, "went_well": well, "needs_attention": attention,
-                               "recommendations": recs, "housekeeping": hk_by_dept[d["name"]]}
+                               "recommendations": recs, "housekeeping": _groups(hk_by_dept[d["name"]])}
     plan.sort(key=lambda a: a["priority"] != "High")
 
-    summary = _summary(ctx, rows, stories, sections, len(housekeeping), status_line, gap)
+    summary = _summary(ctx, rows, stories, sections, len(hk_all), status_line, gap)
     return {"source": "rules", "period": ctx.period, "overall_summary": summary,
             "top_priorities": priorities, "priority_groups": groups,
             "cross_department_insights": insights, "action_plan": plan, "sections": sections,
             "housekeeping": housekeeping}
+
+
+def _and(xs: list[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
 def _short(x: dict, to: bool = False) -> str:
@@ -391,24 +396,36 @@ def _summary(ctx: Ctx, rows: list[dict], stories: dict, sections: dict, n_hk: in
             if not mine or score is None:
                 continue
             worst = sorted((x for x in mine if x["r"]["state"] in ("bad", "watch")), key=gap)
+            rd = next(x["rd"] for x in rows if x["d"]["name"] == name)
+            who = f"{name} {score}/100" + (f" ({rd['score']['count']} KPI{'' if rd['score']['count'] == 1 else 's'}, "
+                                           "low confidence)" if low_confidence(rd["score"]) else "")
             if worst:
                 x = worst[0]
-                depts.append(f"{name} {score}/100, {x['k']['name']} {_v(x['k'], x['r']['value'])} "
+                depts.append(f"{who}, {x['k']['name']} {_v(x['k'], x['r']['value'])} "
                              f"{STATUS_WORDS[x['r']['state']]} ({_v(x['k'], x['r']['target'])})")
             else:
-                depts.append(f"{name} {score}/100 with every judged KPI on target")
+                depts.append(f"{who} with every judged KPI on target")
         if depts:
             out.append("; ".join(depts) + ".")
     unscored = [n for n, s in sections.items() if s["summary"].startswith("Not scored")]
     bits = []
+    written = " ".join(out)
+    low = []
+    for rd in res["depts"]:
+        sc = rd["score"]
+        if low_confidence(sc) and f"{rd['name']} {sc['score']}/100" not in written:
+            low.append(f"{rd['name']} {sc['score']}/100 ({sc['count']} KPI{'' if sc['count'] == 1 else 's'}, "
+                       "low confidence)")
+    if low:
+        bits.append(_and(low) + (" rests" if len(low) == 1 else " rest") + " on few KPIs")
     if unscored and scored:
-        names = unscored[0] if len(unscored) == 1 else ", ".join(unscored[:-1]) + " and " + unscored[-1]
+        names = _and(unscored)
         bits.append(f"{names} {'is' if len(unscored) == 1 else 'are'} not scored yet")
     if n_hk:
         bits.append(f"{n_hk} item{'' if n_hk == 1 else 's'} {'is' if n_hk == 1 else 'are'} listed under "
                     "Data housekeeping")
     if bits:
-        clause = " and ".join(bits)
+        clause = _and(bits) if len(bits) < 3 else "; ".join(bits[:-1]) + "; and " + bits[-1]
         if len(out) >= 5:
             out[-1] = out[-1][:-1] + f"; {clause}."
         else:

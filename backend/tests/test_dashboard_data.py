@@ -64,7 +64,8 @@ def test_rules_feedback(fetched, tmp_path):
     assert "nothing is scored yet because no targets are set" in fb["overall_summary"]
     assert set(fb["sections"]) == {"Shop", "Missing"}
     # a source error is housekeeping, not an action
-    assert any("Broken" in h and "source error" in h for h in fb["housekeeping"])
+    errors = next(g for g in fb["housekeeping"] if g["title"] == "Source errors – fix in Power BI")
+    assert any("Broken" in h for h in errors["items"])
     assert not any("Broken" in a["action"] for a in fb["action_plan"])
 
 

@@ -90,6 +90,8 @@ def _flags(k: dict, r: dict) -> list[str]:
                    else "to confirm against Power BI")
     if r["state"] == "not_settled":
         out.append("not settled yet (latest month understated, not scored)")
+    if r["state"] == "baseline_unreliable":
+        out.append("baseline target unreliable (one baseline month over twice the others), not scored")
     if k.get("info"):
         out.append("information only")
     if k.get("error"):
@@ -130,7 +132,7 @@ def build_input(data: dict, res: dict) -> dict:
                 "change_is": None if r["better"] is None or abs(r["better"]) < 0.05 else
                 ("better" if r["better"] > 0 else "worse"),
             }
-            if a == b:
+            if a == b and r["state"] != "baseline_unreliable":
                 item["streak"] = _streak(k, b)
             fl = _flags(k, r)
             if fl:

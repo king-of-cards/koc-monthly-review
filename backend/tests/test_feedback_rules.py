@@ -153,16 +153,16 @@ def housekeeping_kpis():
 def test_housekeeping_lists_every_data_problem_and_nothing_else_mentions_them():
     fb = feedback(*housekeeping_kpis(), kpi("Fine", [100, 120], target=100), kpi("Bad", [100, 50], target=100))
     hk = fb["housekeeping"]
-    assert hk == [
-        "D · Pending: to confirm against Power BI before it is scored (output/fetch/verify.md).",
-        "D · Verified: numbers verified; agree a target before it is scored.",
-        "D · Empty: no data for November 2026.",
-        "D · Broken: source error in Power BI (Integer vs Text); fix the measure.",
-        "D · Sourceless: no Power BI source yet.",
-        "D · NoTarget: needs an agreed target before it is scored.",
-        "D · Unsettled: latest month not settled yet (orders still open); judged once it settles.",
-    ]
-    assert fb["sections"]["D"]["housekeeping"] == [h.removeprefix("D · ") for h in hk]
+    assert [(g["title"], g["owner"], g["count"], g["items"]) for g in hk] == [
+        ("Agree targets", "department heads", 2, ["D · Verified: numbers verified", "D · NoTarget"]),
+        ("Confirm against Power BI", "report owner", 1, ["D · Pending"]),
+        ("Not settled yet", "FYI", 1, ["D · Unsettled: latest month still open"]),
+        ("No data this month", "FYI", 1, ["D · Empty"]),
+        ("Source errors – fix in Power BI", "report owner", 1, ["D · Broken: Integer vs Text"]),
+        ("No Power BI source yet", "FYI", 1, ["D · Sourceless"]),
+    ]   # no unreliable baselines here: that (empty) group is left out
+    assert fb["sections"]["D"]["housekeeping"] == [
+        g | {"items": [i.removeprefix("D · ") for i in g["items"]]} for g in hk]
     names = ("Pending", "Verified", "Empty", "Broken", "Sourceless", "NoTarget", "Unsettled")
     for line in texts(fb):
         assert not any(n in line for n in names), line
@@ -177,12 +177,14 @@ def logistics_international(sep=58_677.6):
 def test_unreliable_baseline_goes_to_housekeeping_only():
     _, _, fb = run(dept("Logistics", logistics_international(), kpi("Avg Delivery Days", [6] * 5 + [6.3, 5.7],
                                                                     "lower", "days", target=5.9)))
-    assert fb["housekeeping"] == [
-        "Logistics · Shipping Cost / Order (International): baseline target ₹27,750 (avg Aug–Oct 2026) is "
-        "unreliable: September 2026 was ₹58,678, more than twice the other months (₹12,163 and ₹20,575); "
-        "agree a target instead."]
+    assert fb["housekeeping"] == [{
+        "title": "Unreliable baselines – agree a target", "owner": "department heads", "count": 1,
+        "items": ["Logistics · Shipping Cost / Order (International): baseline ₹27,750 (avg Aug–Oct 2026): "
+                  "September 2026 was ₹58,678, more than twice the other months (₹12,163 and ₹20,575)"]}]
     for line in texts(fb):
         assert "International" not in line, line
+    # not scored: only Avg Delivery Days counts
+    assert fb["sections"]["Logistics"]["summary"].startswith("Health 100/100 (1 of 1 = 100; based on 1 KPI")
 
 
 @pytest.mark.parametrize("sep,flagged", [(58_677.6, True), (33_000, True), (32_737.6, False), (20_000, False)])
@@ -323,8 +325,11 @@ def test_executive_summary_order_and_length():
     assert sentences[1].startswith("Store: Store Sales fell 32.3%")
     assert sentences[2].startswith("Social: Ad Spend rose 154.3% to ₹2,74,013 while Leads fell 16.8%")
     assert sentences[3].startswith("Support: Chats Attended rose 59.7%")
-    assert sentences[4].startswith("Logistics 100/100 with every judged KPI on target; HR 100/100")
-    assert s.endswith("Sales Calls is not scored yet and 2 items are listed under Data housekeeping.")
+    assert sentences[4].startswith("Logistics 100/100 (1 KPI, low confidence) with every judged KPI on target; "
+                                   "HR 100/100 (1 KPI, low confidence) with every judged KPI on target")
+    # low-confidence departments not written above get a clause; then what's not scored
+    assert s.endswith("; Customer Support 50/100 (2 KPIs, low confidence) rests on few KPIs; "
+                      "Sales Calls is not scored yet; and 2 items are listed under Data housekeeping.")
 
 
 def test_department_line_says_what_the_score_rests_on():
@@ -342,3 +347,24 @@ def test_every_number_in_the_text_comes_from_the_input():
     assert check_numbers(fb, inp) == []
     fb["cross_department_insights"].append("Leads fell 17.9% to 2,589.")
     assert check_numbers(fb, inp) == ["'17.9%' in cross_department_insights[5]"]
+
+
+def test_counts_match_the_lists():
+    data, res, fb = run(*nov_depts(), dept("Amazon", kpi("Cancelled Orders", [1, 1, 1, 4, 3, 10, 4], "lower",
+                                                        target=6, target_source="baseline",
+                                                        target_basis="avg Aug–Oct 2026"),
+                                            kpi("Total Orders", [1, 2, 3, 8, 13, 20, 13], target=14)))
+    for rd in res["depts"]:
+        sec, c = fb["sections"][rd["name"]], rd["counts"]
+        assert c["good"] == len(sec["went_well"]), rd["name"]
+        assert c["watch"] + c["bad"] == len(sec["needs_attention"]), rd["name"]
+    off = next(g for g in fb["priority_groups"] if g["title"] == "Off track")["items"]
+    watch = next(g for g in fb["priority_groups"] if g["title"] == "Watch")["items"]
+    assert res["counts"]["bad"] == len(off) and res["counts"]["watch"] == len(watch)
+    c = res["counts"]
+    assert (f"with {c['good']} of {c['good'] + c['watch'] + c['bad']} scored KPIs on target, "
+            f"{c['watch']} slightly off and {c['bad']} off target.") in fb["overall_summary"]
+    assert c["baseline_unreliable"] == 2       # Logistics International + Amazon Cancelled Orders
+    amazon = fb["sections"]["Amazon"]
+    assert amazon["summary"].startswith("Health 50/100 (0.5 of 1 = 50; based on 1 KPI, low confidence): "
+                                        "0 on track, 1 watch, 0 off track.")
