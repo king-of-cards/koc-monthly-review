@@ -227,3 +227,36 @@ def test_markdown_handles_breakdown_error():
             "name": "B", "page": "P", "source": "s", "by": "T[c]", "error": "boom", "rows": None,
             "warnings": [], "format": "number", "top": 3}]}]}
     assert "- ERROR: boom" in to_markdown(result)
+
+
+def test_verify_checklist_headline_kpis_and_alternative():
+    from koc_review.powerbi.fetch import to_verify_markdown
+
+    def k(name, page, values, **kw):
+        return {"name": name, "page": page, "format": kw.get("format", "number"), "values": values,
+                "error": kw.get("error"), "hidden": kw.get("hidden", False), "unavailable": False,
+                "alternative_to": kw.get("alternative_to", ""), "date_column": kw.get("date_column", "D[Date]"),
+                "date_filter": "in_month", "date_guessed": kw.get("guessed", False),
+                "filters": kw.get("filters", [])}
+    result = {"months": MONTHS, "departments": [{
+        "name": "POS", "report": "POS report", "page_notes": [],
+        "kpis": [k("Store Sales", "Main", [1, 2, 3, 400000], format="currency", guessed=True),
+                 k("Bills", "Main", [1, 2, 3, 532]),
+                 k("AOV", "Main", [1, 2, 3, 900], format="currency"),        # third on the page: left out
+                 k("Store Sales (store orders)", "", [1, 2, 3, 390000], format="currency", hidden=True,
+                   alternative_to="Store Sales"),
+                 k("Walk-ins", "Over view ", [1, 2, 3, None]),
+                 k("Broken", "Alert", None, error="boom", filters=['T[x] = "y"'])],
+        "breakdowns": [{"name": "Sales by branch", "page": "Branches", "format": "currency", "error": None,
+                        "date_column": "O[Created]", "date_guessed": True,
+                        "rows": [{"month": "2026-11", "key": "Nakoda", "value": 6335253.0},
+                                 {"month": "2026-11", "key": "HSR", "value": 1722825.0},
+                                 {"month": "2026-11", "key": "Small", "value": 5.0}]}]}]}
+    md = to_verify_markdown(result)
+    assert "# Check against Power BI — Nov 2026" in md
+    assert "| ☐ | POS report | Main | Store Sales | ₹4,00,000 |  | D[Date] = Nov 2026 (date column guessed) |" in md
+    assert "| ☐ | POS report | Main | Store Sales (store orders) (alternative) | ₹3,90,000 |  |" in md
+    assert "| Bills | 532 |" in md and "AOV" not in md
+    assert "| Walk-ins | no data |" in md                    # missing stays "no data", never 0
+    assert '| Broken | error |  | D[Date] = Nov 2026; T[x] = "y" |' in md
+    assert "Sales by branch: Nakoda | ₹63,35,253 |" in md and "Sales by branch: HSR" in md and "Small" not in md

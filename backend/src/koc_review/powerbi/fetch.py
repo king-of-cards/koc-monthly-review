@@ -189,6 +189,8 @@ def _kpi_record(k: KPI) -> dict:
         "name": k.name, "page": k.page, "format": k.format, "direction": k.direction,
         "combine": k.combine, "scored": k.scored, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "note": k.note,
+        "source_error": k.source_error, "alternative_to": k.alternative_to,
+        "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
     }
@@ -306,6 +308,8 @@ def issues(k: dict) -> list[str]:
     out += k["warnings"]
     if k["date_guessed"] and not any("guessed" in w for w in k["warnings"]):
         out.append("date column guessed")
+    if k.get("source_error"):
+        out.append(f"error in source: {k['source_error']}")
     if k["unavailable"]:
         out.append("no source yet")
     if k["confirm"]:
@@ -331,9 +335,10 @@ def to_markdown(result: dict) -> str:
            "| Department | Page | KPI | " + " | ".join(month_label(m) for m in last3)
            + " | Source | Date column | Issues |",
            "|---|---|---|" + "---:|" * len(last3) + "---|---|---|"]
-    for k in kpis:
+    for k in _with_alternatives_after(kpis):
         vals = (k["values"] or [None] * len(months))[-3:]
-        name = k["name"] + (" _(helper)_" if k["hidden"] else "")
+        name = k["name"] + (f" _(alternative to {k['alternative_to']})_" if k.get("alternative_to")
+                            else " _(helper)_" if k["hidden"] else "")
         date_col = (k["date_column"] or "—") + (" (guessed)" if k["date_guessed"] and k["date_column"] else "")
         out.append(f"| {_cell(k['dept'])} | {_cell(k['page'] or '—')} | {_cell(name)} | "
                    + " | ".join(fmt_value(v, k["format"]) for v in vals)
@@ -371,9 +376,75 @@ def to_markdown(result: dict) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def _with_alternatives_after(kpis: list[dict]) -> list[dict]:
+    """Same order, but each 'alternative_to' KPI right after the KPI it is an alternative to."""
+    alts = [k for k in kpis if k.get("alternative_to")]
+    out = []
+    for k in kpis:
+        if k.get("alternative_to"):
+            continue
+        out.append(k)
+        out += [a for a in alts if a["alternative_to"] == k["name"] and a["dept"] == k["dept"]]
+    return out
+
+
+def _date_hint(k: dict, month: str) -> str:
+    if not k.get("date_column"):
+        return ""
+    when = f"up to the end of {month}" if k.get("date_filter") == "up_to_month_end" else f"= {month}"
+    hint = f"{k['date_column']} {when}"
+    if k.get("filters"):
+        hint += "; " + "; ".join(k["filters"])
+    return hint + (" (date column guessed)" if k.get("date_guessed") else "")
+
+
+def to_verify_markdown(result: dict, per_page: int = 2) -> str:
+    """Checklist for the end month: a headline KPI or two per page, with an empty Power BI column."""
+    months = result["months"]
+    month = month_label(months[-1])
+    out = [f"# Check against Power BI — {month}", "",
+           f"For each row, open the report page in Power BI, set the date filter to **{month}** "
+           "(as in the last column) and write down the value Power BI shows.", "",
+           "| ✓ | Report | Page | KPI | Our value | Power BI value | How we filter |",
+           "|---|---|---|---|---:|---:|---|"]
+    for d in result["departments"]:
+        kpis = [k | {"dept": d["name"]} for k in d["kpis"]]
+        by_page: dict[str, list[dict]] = {}
+        for k in kpis:
+            if k["page"] and not k["hidden"] and not k["unavailable"]:
+                by_page.setdefault(k["page"], []).append(k)
+        alts = {k["alternative_to"]: k for k in kpis if k.get("alternative_to")}
+        pages = list(by_page) + [b["page"] for b in d["breakdowns"] if b["page"] not in by_page]
+        for page in dict.fromkeys(pages):
+            rows = []
+            for k in by_page.get(page, [])[:per_page]:
+                rows.append(k)
+                if k["name"] in alts:
+                    rows.append(alts[k["name"]] | {"page": page})
+            for k in rows:
+                v = None if k["error"] or not k["values"] else k["values"][-1]
+                ours = "error" if k["error"] else fmt_value(v, k["format"]) if v is not None else "no data"
+                label = k["name"] + (" (alternative)" if k.get("alternative_to") else "")
+                out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(label)} | {ours} |  | "
+                           f"{_cell(_date_hint(k, month))} |")
+            if page not in by_page:
+                for b in [b for b in d["breakdowns"] if b["page"] == page][:1]:
+                    latest = sorted((r for r in (b["rows"] or []) if r["month"] == months[-1]
+                                     and r["value"] is not None), key=lambda r: -r["value"])[:per_page]
+                    for r in latest:
+                        out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(b['name'])}: "
+                                   f"{_cell(r['key'])} | {fmt_value(r['value'], b['format'])} |  | "
+                                   f"{_cell(_date_hint({'date_column': b['date_column'], 'date_guessed': b['date_guessed']}, month))} |")
+                    if not latest:
+                        out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(b['name'])} | "
+                                   f"{'error' if b['error'] else 'no data'} |  |  |")
+    return "\n".join(out) + "\n"
+
+
 def save(result: dict, out_dir: Path = FETCH_DIR) -> tuple[Path, Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     j, m = out_dir / f"{result['end']}.json", out_dir / "fetch.md"
     j.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     m.write_text(to_markdown(result), encoding="utf-8")
+    (out_dir / "verify.md").write_text(to_verify_markdown(result), encoding="utf-8")
     return j, m
