@@ -183,3 +183,53 @@ def test_low_confidence_below_three_scored_kpis():
     assert based_on({"points": 1, "count": 1, "score": 100}) == "based on 1 KPI"
     assert based_on({"points": 2, "count": 4, "score": 50}) == "based on 4 KPIs"
     assert based_on({"points": 0, "count": 0, "score": None}) == ""
+
+
+# ---- unreliable baselines ------------------------------------------------------------------
+from koc_review.analysis.period import baseline_outlier, baseline_window  # noqa: E402
+
+KEYS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
+
+
+def intl(sep=58_677.6, **kw):
+    return kpi(name="Intl", dir="lower", values=[12_710, 12_162.6, sep, 20_575, 14_736.7], target=27_750,
+               target_source="baseline", target_basis="avg Aug–Oct 2026", **kw)
+
+
+def test_baseline_window_from_the_basis_text():
+    assert baseline_window(intl(), KEYS) == [1, 2, 3]
+    assert baseline_window(kpi(target_basis="avg Oct 2026"), KEYS) == [3]
+    assert baseline_window(kpi(target_basis="avg Nov 2025–Jan 2026"), ["2025-11", "2025-12", "2026-01"]) == [0, 1, 2]
+    assert baseline_window(kpi(target_basis="avg Jan–Mar 2025"), KEYS) == []          # months not fetched
+    assert baseline_window(kpi(target_basis="agreed via targets sheet 2026-12-01"), KEYS) == []
+
+
+@pytest.mark.parametrize("sep,unreliable", [(58_677.6, True), (32_737.7, True), (32_737.6, False), (15_000, False)])
+def test_baseline_more_than_twice_the_median_of_the_others_is_unreliable(sep, unreliable):
+    assert (baseline_outlier(intl(sep), KEYS) is not None) is unreliable
+
+
+def test_unreliable_baseline_is_shown_with_zero_points_and_left_out_of_every_score():
+    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [
+        intl(), kpi(name="Days", dir="lower", values=[6, 6, 6, 6.3, 5.7], target=5.9)]}]}
+    res = analyze_period(data, 4, 4, "prev")
+    r = res["depts"][0]["kpis"][0]
+    assert r["state"] == "baseline_unreliable" and r["points"] == 0
+    assert r["value"] == 14_736.7 and r["delta_pct"] is not None and r["base_state"] == "baseline_unreliable"
+    assert res["score"] == {"points": 1.0, "count": 1, "score": 100}
+    assert res["counts"]["baseline_unreliable"] == 1 and res["counts"]["good"] == 1
+
+
+def test_agreed_target_is_never_unreliable():
+    k = intl() | {"target_source": "agreed", "target_basis": "agreed via targets sheet 2026-12-01"}
+    assert baseline_outlier(k, KEYS) is None
+    k = intl() | {"target_source": "agreed"}     # same numbers and basis text, but agreed
+    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [k]}]}
+    assert analyze_period(data, 4, 4, "prev")["depts"][0]["kpis"][0]["state"] == "good"
+
+
+def test_unreliable_comes_after_no_data_and_settling():
+    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [
+        intl() | {"values": [12_710, 12_162.6, 58_677.6, 20_575, None]}, intl() | {"settled_to": 3}]}]}
+    ks = analyze_period(data, 4, 4, "prev")["depts"][0]["kpis"]
+    assert [x["state"] for x in ks] == ["no_data", "not_settled"]

@@ -10,6 +10,10 @@
 //            neutral / error / unavailable flag are scored.
 //   settling a KPI with settle_months (data key settled_to = last settled month index) is not
 //            scored while the period reaches past settled_to: "not settled yet", value still shown.
+//   baseline a BASELINE target (target_source baseline, target_basis "avg Aug–Oct 2026") is
+//            unreliable when one month of its window is more than 2x the median of the other
+//            months (needs 3+ months with data): "baseline unreliable, not scored", 0 points, out of
+//            every score and count. Agreed targets are never checked.
 //   score    round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
 //   compare  prev (same length, just before) | ly (12 months earlier) | target | custom range.
 
@@ -19,9 +23,11 @@ export const STATE_LABELS = {
   good: "On track", watch: "Watch", bad: "Off track",
   no_source: "No source yet", error: "Error in source", to_confirm: "To confirm",
   info: "Info only", neutral: "Not scored (neutral)", not_scored: "Not scored",
-  no_data: "No data", not_settled: "Not settled yet", no_target: "No target",
+  no_data: "No data", not_settled: "Not settled yet",
+  baseline_unreliable: "Baseline unreliable, not scored", no_target: "No target",
 };
 export const COMPARE_MODES = ["prev", "ly", "target", "custom"];
+export const OUTLIER_X = 2;
 
 export const jsRound = x => Math.floor(x + 0.5);
 
@@ -67,7 +73,36 @@ export function periodTarget(k, pv) {
   return k.combine === "sum" ? t * pv.have : t;
 }
 
-export function state(k, pv) {
+const BASIS = /^avg ([A-Z][a-z]{2})(?: (\d{4}))?(?:–([A-Z][a-z]{2}))? (\d{4})$/;
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function baselineWindow(k, monthKeys) {
+  const m = BASIS.exec(k.target_basis || "");
+  if (!m || !MON.includes(m[1]) || (m[3] && !MON.includes(m[3]))) return [];
+  const m1 = m[1], y1 = m[2] || m[4], m2 = m[3] || m[1], y2 = m[4];
+  const start = `${y1}-${String(MON.indexOf(m1) + 1).padStart(2, "0")}`, end = `${y2}-${String(MON.indexOf(m2) + 1).padStart(2, "0")}`;
+  const s = monthKeys.indexOf(start), e = monthKeys.indexOf(end);
+  if (s < 0 || e < 0) return [];
+  const out = [];
+  for (let i = s; i <= e; i++) out.push(i);
+  return out;
+}
+
+const median = xs => { const s = [...xs].sort((a, b) => a - b), h = Math.floor(s.length / 2); return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
+export function baselineOutlier(k, monthKeys) {
+  if (k.target_source !== "baseline" || k.target == null) return null;
+  const win = baselineWindow(k, monthKeys).map(i => [i, periodValue(k, i, i).value]).filter(([, v]) => v != null);
+  if (win.length < 3) return null;
+  for (const [i, v] of win) {
+    const others = win.filter(([j]) => j !== i).map(([, x]) => x);
+    const med = median(others);
+    if (med > 0 && v > OUTLIER_X * med) return { month: i, value: v, others };
+  }
+  return null;
+}
+
+export function state(k, pv, unreliable = false) {
   if (k.unavailable) return "no_source";
   if (k.error) return "error";
   if (k.confirm) return "to_confirm";
@@ -76,6 +111,7 @@ export function state(k, pv) {
   if (k.scored === false) return "not_scored";
   if (pv.value == null) return "no_data";
   if (!pv.settled) return "not_settled";
+  if (unreliable) return "baseline_unreliable";
   const t = periodTarget(k, pv);
   if (!t) return "no_target";
   let gap = (pv.value - t) / Math.abs(t) * 100;
@@ -104,31 +140,31 @@ export function compareRange(mode, a, b, custom = null) {
   return null; // target
 }
 
-export function analyzeKpi(k, a, b, mode, custom = null) {
+export function analyzeKpi(k, a, b, mode, custom = null, unreliable = false) {
   const pv = periodValue(k, a, b);
-  const st = state(k, pv);
+  const st = state(k, pv, unreliable);
   const rng = compareRange(mode, a, b, custom);
   let base, baseState;
   if (mode === "target") { base = periodTarget(k, pv); baseState = null; }
   else if (rng == null) { base = null; baseState = null; }
   else {
     const bpv = periodValue(k, rng[0], rng[1]);
-    base = bpv.value; baseState = state(k, bpv);
+    base = bpv.value; baseState = state(k, bpv, unreliable);
   }
   const p = pct(pv.value, base);
   return {
     name: k.name, value: pv.value, have: pv.have, n: pv.n,
     target: periodTarget(k, pv), base, delta_pct: p, better: better(k.dir, p),
-    state: st, points: st in POINTS ? POINTS[st] : null, base_state: baseState,
+    state: st, points: st === "baseline_unreliable" ? 0 : st in POINTS ? POINTS[st] : null, base_state: baseState,
   };
 }
 
 const countStates = states => Object.fromEntries(Object.keys(STATE_LABELS).map(s => [s, states.filter(x => x === s).length]));
 
 export function analyzePeriod(data, a, b, mode = "prev", custom = null) {
-  const depts = [], allStates = [], allBase = [];
+  const depts = [], allStates = [], allBase = [], keys = data.month_keys || [];
   for (const d of data.depts) {
-    const ks = d.kpis.map(k => analyzeKpi(k, a, b, mode, custom));
+    const ks = d.kpis.map(k => analyzeKpi(k, a, b, mode, custom, baselineOutlier(k, keys) != null));
     const states = ks.map(x => x.state);
     const baseStates = ks.map(x => x.base_state).filter(x => x != null);
     const sc = score(states);

@@ -14,12 +14,18 @@ Rules
              neutral / error / unavailable flag are scored.
   settling   a KPI with settle_months (data key settled_to = last settled month index) is not
              scored while the period reaches past settled_to: "not settled yet", value still shown.
+  baseline   a BASELINE target (target_source baseline, target_basis "avg Aug–Oct 2026") is
+             unreliable when one month of its window is more than 2x the median of the other
+             months (needs 3+ months with data): "baseline unreliable, not scored", 0 points, out of
+             every score and count. Agreed targets are never checked.
   score      round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
   compare    prev (same length, just before) | ly (12 months earlier) | target | custom range.
 """
 from __future__ import annotations
 
 import math
+import re
+import statistics
 from typing import Any
 
 POINTS = {"good": 1.0, "watch": 0.5, "bad": 0.0}
@@ -29,10 +35,12 @@ STATE_LABELS = {
     "good": "On track", "watch": "Watch", "bad": "Off track",
     "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
     "info": "Info only", "neutral": "Not scored (neutral)", "not_scored": "Not scored",
-    "no_data": "No data", "not_settled": "Not settled yet", "no_target": "No target",
+    "no_data": "No data", "not_settled": "Not settled yet",
+    "baseline_unreliable": "Baseline unreliable, not scored", "no_target": "No target",
 }
 COMPARE_MODES = ("prev", "ly", "target", "custom")
 LOW_CONFIDENCE_MIN = 3   # a department score on fewer scored KPIs is "low confidence" (still counted)
+OUTLIER_X = 2.0          # a baseline month > 2x the median of the other months makes the baseline unreliable
 
 
 def js_round(x: float) -> int:
@@ -93,7 +101,39 @@ def period_target(k: dict, pv: dict) -> float | None:
     return t * pv["have"] if k["combine"] == "sum" else t
 
 
-def state(k: dict, pv: dict) -> str:
+_BASIS = re.compile(r"^avg ([A-Z][a-z]{2})(?: (\d{4}))?(?:–([A-Z][a-z]{2}))? (\d{4})$")
+_MON = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def baseline_window(k: dict, month_keys: list[str]) -> list[int]:
+    """Month indexes behind a baseline target ('avg Aug–Oct 2026', 'avg Nov 2025–Jan 2026'); [] if unknown."""
+    m = _BASIS.match(k.get("target_basis") or "")
+    if not m or m.group(1) not in _MON or (m.group(3) and m.group(3) not in _MON):
+        return []
+    m1, y1, m2, y2 = m.group(1), m.group(2) or m.group(4), m.group(3) or m.group(1), m.group(4)
+    start, end = f"{y1}-{_MON.index(m1) + 1:02d}", f"{y2}-{_MON.index(m2) + 1:02d}"
+    if start not in month_keys or end not in month_keys:
+        return []
+    return list(range(month_keys.index(start), month_keys.index(end) + 1))
+
+
+def baseline_outlier(k: dict, month_keys: list[str]) -> dict | None:
+    """{month, value, others} when a baseline target is unreliable, else None (agreed targets: None)."""
+    if k.get("target_source") != "baseline" or k.get("target") is None:
+        return None
+    window = [(i, period_value(k, i, i)["value"]) for i in baseline_window(k, month_keys)]
+    window = [(i, v) for i, v in window if v is not None]
+    if len(window) < 3:
+        return None
+    for i, v in window:
+        others = [x for j, x in window if j != i]
+        med = statistics.median(others)
+        if med > 0 and v > OUTLIER_X * med:
+            return {"month": i, "value": v, "others": others}
+    return None
+
+
+def state(k: dict, pv: dict, unreliable: bool = False) -> str:
     if k.get("unavailable"):
         return "no_source"
     if k.get("error"):
@@ -110,6 +150,8 @@ def state(k: dict, pv: dict) -> str:
         return "no_data"
     if not pv["settled"]:
         return "not_settled"
+    if unreliable:
+        return "baseline_unreliable"
     t = period_target(k, pv)
     if not t:
         return "no_target"
@@ -159,9 +201,10 @@ def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = No
     return None  # target
 
 
-def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | None = None) -> dict:
+def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | None = None,
+                unreliable: bool = False) -> dict:
     pv = period_value(k, a, b)
-    st = state(k, pv)
+    st = state(k, pv, unreliable)
     rng = compare_range(mode, a, b, custom)
     if mode == "target":
         base, base_state = period_target(k, pv), None
@@ -169,19 +212,20 @@ def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | No
         base, base_state = None, None
     else:
         bpv = period_value(k, rng[0], rng[1])
-        base, base_state = bpv["value"], state(k, bpv)
+        base, base_state = bpv["value"], state(k, bpv, unreliable)
     p = pct(pv["value"], base)
     return {"name": k["name"], "value": pv["value"], "have": pv["have"], "n": pv["n"],
             "target": period_target(k, pv), "base": base, "delta_pct": p, "better": better(k["dir"], p),
-            "state": st, "points": POINTS.get(st), "base_state": base_state}
+            "state": st, "points": 0.0 if st == "baseline_unreliable" else POINTS.get(st), "base_state": base_state}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
                    custom: tuple[int, int] | None = None) -> dict:
     """Every department and KPI for months a..b, compared by mode."""
     depts, all_states, all_base = [], [], []
+    keys = data.get("month_keys") or []
     for d in data["depts"]:
-        ks = [analyze_kpi(k, a, b, mode, custom) for k in d["kpis"]]
+        ks = [analyze_kpi(k, a, b, mode, custom, baseline_outlier(k, keys) is not None) for k in d["kpis"]]
         states = [x["state"] for x in ks]
         base_states = [x["base_state"] for x in ks if x["base_state"] is not None]
         sc = score(states)

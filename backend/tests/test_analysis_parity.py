@@ -50,3 +50,38 @@ def test_js_and_python_agree_on_the_sample(tmp_path):
         py = json.loads(json.dumps(py))  # tuples -> lists, like the JS side
         same(py, got["res"])
         assert score_text(py["score"]) == got["text"]
+
+
+def run_js(tmp_path, data, cases):
+    (tmp_path / "data.json").write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
+    out = subprocess.run([NODE, str(RUNNER), str(JS), str(tmp_path / "data.json"), str(tmp_path / "cases.json")],
+                         capture_output=True, text=True, encoding="utf-8", check=True)
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_js_and_python_agree_on_unreliable_baselines(tmp_path):
+    def k(name, values, **kw):
+        return {"name": name, "combine": "sum", "dir": "higher", "warn": 10, "scored": True, "values": values,
+                "target": 100, "target_source": "baseline", "target_basis": "avg Sep–Nov 2025", **kw}
+    keys = ["2025-08", "2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02"]
+    data = {"month_keys": keys, "depts": [{"name": "D", "kpis": [
+        k("outlier", [1, 50, 300, 60, 80, 90, 100]),                                  # Oct > 2x median
+        k("exactly 2x", [1, 50, 120, 70, 80, 90, 100]),                               # 120 = 2 x 60: fine
+        k("agreed", [1, 50, 300, 60, 80, 90, 100], target_source="agreed"),           # never checked
+        k("cross year", [1, 1, 1, 50, 300, 60, 100], target_basis="avg Nov 2025–Jan 2026"),
+        k("two months", [1, 1, 1, 50, 300, 60, 100], target_basis="avg Dec 2025–Jan 2026"),
+        k("gap", [1, 50, None, 300, 80, 90, 100]),                                    # only 2 months with data
+        k("ratio", None, combine="ratio", num=[1, 5, 60, 6, 8, 9, 10], den=[10] * 7),
+        k("lower", [1, 50, 300, 60, 80, 90, 70], dir="lower"),
+        k("unsettled", [1, 50, 300, 60, 80, 90, 100], settled_to=5),
+    ]}]}
+    cases = [[6, 6, "prev", None], [4, 6, "prev", None], [6, 6, "target", None], [0, 0, "prev", None]]
+    js = run_js(tmp_path, data, cases)
+    for (a, b, mode, custom), got in zip(cases, js):
+        py = json.loads(json.dumps(analyze_period(data, a, b, mode, custom)))
+        same(py, got["res"])
+    states = [x["state"] for x in js[0]["res"]["depts"][0]["kpis"]]
+    assert states == ["baseline_unreliable", "good", "good", "baseline_unreliable", "good", "good",
+                      "baseline_unreliable", "baseline_unreliable", "not_settled"]
