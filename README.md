@@ -67,7 +67,14 @@ python -m koc_review fetch --months 25 --end 2026-11   # -> output/fetch/2026-11
 python -m koc_review analyze --from 2026-09 --to 2026-11 --compare prev   # prev | ly | target | custom
 python -m koc_review render     # -> output/reports/2026-11-dashboard.html (latest fetch)
 python -m koc_review make-sample   # rebuild frontend/src/sample-data.json, numbers randomised
+python -m koc_review targets --baseline --end 2026-10   # baseline targets = avg of the 3 months up to --end
+python -m koc_review targets --sheet   # -> output/targets/KOC_KPI_Targets.xlsx for department heads
+python -m koc_review targets --import filled.xlsx   # agreed targets + margins back into kpis.yaml
 ```
+
+Baseline targets (`target_source: baseline`) are a stand-in until department heads agree real ones.
+Ratio KPIs are recomputed from summed numerators/denominators; a KPI with fewer than 2 months of
+data in the window is skipped. Re-running `--baseline` never overwrites a `target_source: agreed` target.
 
 `verify.md` is a checklist of one or two headline KPIs per page with an empty "Power BI value"
 column, for checking our numbers against the reports by hand.
