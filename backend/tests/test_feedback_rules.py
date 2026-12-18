@@ -82,3 +82,22 @@ def test_error_kpi_gets_a_fix_action_but_no_judgement():
     assert fb["sections"]["D"]["needs_attention"] == []
     assert fb["action_plan"] == [{"priority": "Low", "department": "D",
                                   "action": "Fix the Power BI source for Pincodes.", "owner": "Owner"}]
+
+
+def test_not_settled_kpis_are_not_judged():
+    k = kpi("Delivered %", [100, 40], target=100, settled_to=0)
+    fb = feedback(k)
+    sec = fb["sections"]["D"]
+    assert sec["needs_attention"] == [] and sec["went_well"] == []
+    assert not any("Delivered %" in x for x in fb["cross_department_insights"])
+    assert eligible(k, {"state": "not_settled"}) is False
+
+
+def test_verified_kpis_marked_confirm_ask_for_a_target_not_a_check():
+    fb = feedback(kpi("In Progress", [10, 60], "lower", confirm=True, verified=True),
+                  kpi("Pending", [1, 2], confirm=True))
+    assert "1 KPI is still to be confirmed against Power BI" in fb["overall_summary"]
+    assert "1 waits for an agreed target before scoring" in fb["overall_summary"]
+    recs = fb["sections"]["D"]["recommendations"]
+    assert "Agree a target for In Progress with Owner before it is scored." in recs
+    assert "Confirm Pending against Power BI before it is scored." in recs

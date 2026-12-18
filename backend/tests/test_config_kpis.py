@@ -202,7 +202,9 @@ def test_nov_2026_verification_against_power_bi():
     for dept, names in verified.items():
         for n in names:
             k = cfg[dept].kpi(n)
-            assert k.verified and not k.confirm and not k.date_guessed, (dept, n)
+            assert k.verified and not k.date_guessed, (dept, n)
+            # confirm on a verified KPI = right number, waiting for an agreed target
+            assert not k.confirm or k.ask_target, (dept, n)
     # exactly these 34, no others (the dashboard's coverage page counts the same flag)
     all_verified = {(d.name, k.name) for d in cfg.values() for k in d.kpis if k.verified}
     assert all_verified == {(d, n) for d, names in verified.items() for n in names}
@@ -240,7 +242,10 @@ def test_nov_2026_verification_against_power_bi():
 def test_verified_rules(tmp_path):
     k = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, date_guessed: true}\n").kpis[0]
     assert k.verified and not k.date_guessed
-    with pytest.raises(ValueError, match="verified KPI can't also be to-confirm"):
-        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, confirm: true}\n")
+    # verified + confirm: number checked, waiting for an agreed target (not scored)
+    c = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, confirm: true}\n").kpis[0]
+    assert c.verified and c.confirm and not c.scored
+    with pytest.raises(ValueError, match="verified KPI can't also be unavailable or in error"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, source_error: x}\n")
     s = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, date_filter: snapshot, combine: last}\n").kpis[0]
     assert s.date_column is None and s.date_filter == "snapshot"

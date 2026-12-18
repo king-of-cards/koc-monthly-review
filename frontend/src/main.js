@@ -166,11 +166,12 @@ function whyNot(k, r) { // one line on why a KPI isn't scored
   switch (r.state) {
     case "no_source": return "No Power BI source yet" + (k.note ? `: ${k.note}` : ".");
     case "error": return `Error in source: ${k.error}`;
-    case "to_confirm": return "To confirm against Power BI before it is scored.";
+    case "to_confirm": return k.verified ? "Verified against Power BI, but not scored until an agreed target is set." : "To confirm against Power BI before it is scored.";
     case "info": return "Shown for information, not scored.";
     case "neutral": return "Neither higher nor lower is better, so it isn't scored.";
     case "not_scored": return "Not scored by config.";
     case "no_data": return "No data in this period.";
+    case "not_settled": return `Not settled yet: ${D.months_full[k.settled_to + 1]} is scored once it is ${k.settle} month${k.settle > 1 ? "s" : ""} old (statuses are as of today, so recent months are understated).`;
     case "no_target": return "No target set yet (config/kpis.yaml).";
     default: return "";
   }
@@ -187,7 +188,7 @@ function partial(d) { // the source's first month is partial: is it inside the s
   return `${D.months_full[i]} is a partial month: data starts ${dt.getDate()} ${dt.toLocaleString("en-GB", { month: "short" })} ${dt.getFullYear()}`;
 }
 const pbadge = d => partial(d) ? `<span class="pbadge" title="${esc(partial(d))}">partial month</span>` : "";
-const judgeable = (k, st) => !(k.confirm || k.info || k.unavailable || k.error) && !["to_confirm", "info", "no_source", "error"].includes(st);
+const judgeable = (k, st) => !(k.confirm || k.info || k.unavailable || k.error) && !["to_confirm", "info", "no_source", "error", "not_settled"].includes(st);
 const haveText = r => r.n > 1 && r.value != null && r.have < r.n ? ` · ${r.have} of ${r.n} months have data` : "";
 
 // ---------- tooltip ----------
@@ -300,10 +301,11 @@ function howScore(scope) {
     <div class="hw-b">
       <ul>
         <li>Each scored KPI earns points: <b>On track 1</b> · <b>Watch ½</b> · <b>Off track 0</b>.</li>
-        <li><b>On track</b> = target met. <b>Watch</b> = short of target by no more than the KPI's margin (usually 10%). <b>Off track</b> = further off.</li>
+        <li><b>On track</b> = target met. <b>Watch</b> = short of target by no more than the KPI's margin (usually 10%; shown on each card as "Watch within …%"). <b>Off track</b> = further off.</li>
         <li>Score = points ÷ scored KPIs × 100, e.g. 4.5 of 6 = 75. ≥ 75 healthy, ≥ 50 needs attention, below at risk.</li>
         <li>For a period of several months, monthly values combine per KPI: counts and amounts add up, rates are recomputed from their totals, averages are averaged, balances take the last month. Months without data are skipped, never counted as 0. Monthly targets of summed KPIs are multiplied by the months that have data.</li>
         <li>Shown but <b>never scored</b>: to confirm, info only, neutral, no source, error in source, no target, no data.</li>
+        <li><b>Not settled yet</b>: some statuses (e.g. Amazon delivered) are as of today, so the latest month is understated while orders are still in transit. Those KPIs are scored only once the month is old enough.</li>
         <li><b>Baseline targets</b> = last 3 months' average until department heads agree real targets. They are marked <span class="tbadge">baseline</span>; agreed ones <span class="tbadge agreed">agreed</span>.</li>
       </ul>
       ${working}${parts}
@@ -421,7 +423,7 @@ function kpiCard(d, di, k, ki, r) {
   return `<div class="card kc ${r.state === "to_confirm" ? "is-conf" : ""}">
     <div class="kh"><span class="kn">${esc(k.name)} ${vbadge(k)}</span><span class="kpills">${pbadge(d)}${pill(r.state)}</span></div>
     <div class="kv">${fmtv(r.value, k.format)}</div>
-    <div class="kt2">${r.target != null ? `Target ${esc(fmt(r.target, k.format))}${k.combine === "sum" && r.n > 1 ? ` (${esc(fmt(k.target, k.format))} × ${r.have} months)` : ""}${tbadge(k)}` : "No target set"} · ${k.dir === "neutral" ? "neutral" : k.dir === "higher" ? "higher is better" : "lower is better"}${haveText(r)}${k.snapshot ? " · current snapshot (all dates)" : ""}</div>
+    <div class="kt2">${r.target != null ? `Target ${esc(fmt(r.target, k.format))}${k.combine === "sum" && r.n > 1 ? ` (${esc(fmt(k.target, k.format))} × ${r.have} months)` : ""}${tbadge(k)}${k.dir !== "neutral" ? ` · Watch within ${esc(+(k.warn ?? 10))}%` : ""}` : "No target set"} · ${k.dir === "neutral" ? "neutral" : k.dir === "higher" ? "higher is better" : "lower is better"}${haveText(r)}${k.snapshot ? " · current snapshot (all dates)" : ""}</div>
     <div class="chips">${chip(k, r, esc(cmpShort()))}${pts}</div>
     ${!isScored(r.state) ? `<div class="why">${esc(whyNot(k, r))}</div>` : ""}
     ${k.note && r.state !== "no_source" ? `<div class="why">${esc(k.note)}</div>` : ""}

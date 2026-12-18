@@ -5,7 +5,8 @@ and data problems (no data, errors, KPIs to confirm). Nothing is capped: every i
 
 Wording: a change states the number's actual direction ("rose" / "fell") and, separately, whether
 that is better or worse for the KPI ("Ad Spend rose 154.3% to ₹2,74,013 (worse)"). Neutral KPIs
-get no better/worse. KPIs that are to confirm, info only, hidden, unavailable or in error are left
+get no better/worse. KPIs that are to confirm, info only, hidden, unavailable, in error or not
+settled yet (settle_months) are left
 out of went well / needs attention / insights / movers (they only appear as "confirm" or "fix the
 source" items).
 """
@@ -19,7 +20,7 @@ def _v(k: dict, v: float | None) -> str:
     return fmt_value(v, k["format"]) if v is not None else "no data"
 
 
-SKIPPED_STATES = ("to_confirm", "info", "no_source", "error")
+SKIPPED_STATES = ("to_confirm", "info", "no_source", "error", "not_settled")
 
 
 def eligible(k: dict, r: dict) -> bool:
@@ -66,9 +67,16 @@ def build_feedback(data: dict, res: dict) -> dict:
     else:
         summary = (f"{period}: {total} KPIs from {len(data['depts'])} Power BI reports. No targets are set yet, "
                    "so nothing is scored; changes are shown against the previous period.")
+    # to confirm: against Power BI, or (verified numbers) waiting for an agreed target
+    conf = [(k, r) for d, rd in zip(data["depts"], res["depts"]) for k, r in zip(d["kpis"], rd["kpis"])
+            if r["state"] == "to_confirm"]
+    conf_pbi = sum(1 for k, _ in conf if not k.get("verified"))
+    conf_target = len(conf) - conf_pbi
     extra = []
-    if c["to_confirm"]:
-        extra.append(f"{c['to_confirm']} {'KPI is' if c['to_confirm'] == 1 else 'KPIs are'} still to be confirmed against Power BI")
+    if conf_pbi:
+        extra.append(f"{conf_pbi} {'KPI is' if conf_pbi == 1 else 'KPIs are'} still to be confirmed against Power BI")
+    if conf_target:
+        extra.append(f"{conf_target} {'waits' if conf_target == 1 else 'wait'} for an agreed target before scoring")
     no_data = sum(1 for d in res["depts"] for r in d["kpis"]
                   if r["value"] is None and r["state"] not in ("error", "no_source"))
     if no_data:
@@ -95,9 +103,12 @@ def build_feedback(data: dict, res: dict) -> dict:
                   f"({STATE_LABELS[r['state']].lower()})." for d, k, r in bad]
     if not priorities:
         priorities.append("Set monthly targets in config/kpis.yaml so KPIs can be scored.")
-    if c["to_confirm"]:
-        priorities.append(f"Check the {c['to_confirm']} KPIs marked 'to confirm' against Power BI "
+    if conf_pbi:
+        priorities.append(f"Check the {conf_pbi} KPIs marked 'to confirm' against Power BI "
                           "(output/fetch/verify.md).")
+    if conf_target:
+        priorities.append(f"Agree targets for the {conf_target} verified KPIs waiting for one "
+                          "(output/targets/KOC_KPI_Targets.xlsx).")
 
     insights = []
     if ups:
@@ -124,7 +135,8 @@ def build_feedback(data: dict, res: dict) -> dict:
                 plan.append({"priority": "Low", "department": d["name"],
                              "action": f"Fix the Power BI source for {k['name']}.", "owner": d["owner"]})
             if r["state"] == "to_confirm":
-                recs.append(f"Confirm {k['name']} against Power BI before it is scored.")
+                recs.append(f"Agree a target for {k['name']} with {d['owner'] or 'the owner'} before it is scored."
+                            if k.get("verified") else f"Confirm {k['name']} against Power BI before it is scored.")
             if not eligible(k, r):
                 continue
             if r["state"] == "good":
