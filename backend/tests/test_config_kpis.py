@@ -34,8 +34,8 @@ def test_real_config_shape():
 def test_prototype_kpis_come_first():
     first = {d.name: [k.name for k in d.kpis if not k.hidden][:3] for d in load_config().departments}
     assert first["Logistics"] == ["Shipments", "Avg Delivery Days", "RTO %"]
-    assert first["Production Workflow"] == ["Orders Completed", "Avg Turnaround", "Pending at Month End"]
-    assert first["Store Sales (POS)"] == ["Store Sales", "Bills", "Avg Bill Value"]
+    assert first["Production Workflow"] == ["Total Orders", "Orders Completed", "In Progress"]
+    assert first["Store Sales (POS)"] == ["Store Sales", "Bills", "AOV"]
     assert first["Sales Calls"] == ["Total Calls", "Connected %", "Missed Calls"]
     assert first["Social Media Ads"] == ["Ad Spend", "Leads", "Cost per Lead"]
     assert first["HR"] == ["Headcount", "Attrition %", "Attendance %"]
@@ -181,20 +181,55 @@ def test_confirm_and_source_error_are_never_scored(tmp_path):
         cfg_from(tmp_path, "kpis:\n- {name: A, measure: M, hidden: true, alternative_to: Z}\n")
 
 
-def test_provisional_kpis_are_to_confirm_and_unscored():
+def test_nov_2026_verification_against_power_bi():
     cfg = {d.name: d for d in load_config().departments}
-    expected = {
-        "Store Sales (POS)": ["Store Sales", "Non Recorded Orders %", "Total Abandoned Carts", "Recovered %",
-                              "WhatsApp messages sent", "Quantity Difference", "Distinct Pincode Count"],
-        "Logistics": ["Shipping Cost / Order"], "Production Workflow": ["Avg Order Delay"],
-        "Customer Support": ["Resolved %", "Conversion Rate %", "Converted count"],
-        "Sales Calls": ["Callback %"], "Social Media Ads": ["Engagement rate"],
+    verified = {
+        "Amazon": ["Total Orders", "Delivered %", "Delivered Value"],
+        "Logistics": ["Shipments", "Profit", "Shipping Cost / Order", "Shipping Cost / Order (Domestic)",
+                      "Shipping Cost / Order (International)"],
+        "Production Workflow": ["Total Orders", "Orders Completed", "In Progress", "Cancelled"],
+        "Store Sales (POS)": ["Store Sales", "Bills", "Gross Walk-ins", "Conversion Rate %"],
+        "Customer Support": ["Chats Attended", "Avg Response Time", "Conversion Rate", "Net Conversion"],
+        "Sales Calls": ["Total Calls", "Missed Calls", "Unique Unknown Numbers", "Connected %"],
+        "Social Media Ads": ["Ad Spend", "Leads", "Paid reach", "Organic reach"],
+        "HR": ["Headcount", "Attrition %", "Retention %", "New Joiners", "On Notice Period"],
     }
-    for dept, names in expected.items():
+    for dept, names in verified.items():
         for n in names:
             k = cfg[dept].kpi(n)
-            assert k.confirm and not k.scored, (dept, n)
-    assert cfg["Store Sales (POS)"].kpi("Distinct Pincode Count").source_error
-    alt = cfg["Store Sales (POS)"].kpi("Store Sales (store orders)")
-    assert alt.hidden and alt.alternative_to == "Store Sales" and alt.column.table == "spin_interaction_outcome"
-    assert cfg["Store Sales (POS)"].kpi("Total Abandoned Carts").date_column == "Abandoned Cart[Created At]"
+            assert k.verified and not k.confirm and not k.date_guessed, (dept, n)
+    still = {
+        "Store Sales (POS)": ["Total Abandoned Carts", "Recovered %", "Non Recorded Orders %",
+                              "Quantity Difference", "WhatsApp messages sent", "AOV"],
+        "Sales Calls": ["Callback %"],
+        "Production Workflow": ["Avg Order Delay", "Pending Matter Approvals"],
+    }
+    for dept, names in still.items():
+        for n in names:
+            k = cfg[dept].kpi(n)
+            assert k.confirm and not k.verified and not k.scored, (dept, n)
+    pos = cfg["Store Sales (POS)"]
+    assert pos.kpi("Store Sales").column.table == "spin_interaction_outcome"
+    assert all(k.name != "Store Sales (store orders)" for k in pos.kpis)
+    assert all("grand_total" not in str(k.column) for k in pos.kpis)
+    assert all("grand_total" not in str(b.column) for b in pos.breakdowns)
+    assert pos.kpi("AOV").ratio.denominator == ["Converted Customers"]
+    assert pos.kpi("Distinct Pincode Count").source_error
+    assert all(k.name not in ("Resolved %", "Unattended Chats") for k in cfg["Customer Support"].kpis)
+    pw = cfg["Production Workflow"]
+    assert pw.kpi("Orders Completed").date_column == "order_line_items[Created date only]"
+    pma = pw.kpi("Pending Matter Approvals")
+    assert pma.date_filter == "snapshot" and pma.date_column is None
+    assert any(f.op == "not_in" and f.value == ["CANCELLED", "COMPLETED"] for f in pma.filters)
+    assert cfg["Logistics"].kpi("Shipping Cost / Order").info_only
+    assert cfg["Sales Calls"].data_starts == "2026-11-27"
+    assert cfg["HR"].kpi("Headcount").filters[0].value == "Active Employee"
+
+
+def test_verified_rules(tmp_path):
+    k = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, date_guessed: true}\n").kpis[0]
+    assert k.verified and not k.date_guessed
+    with pytest.raises(ValueError, match="verified KPI can't also be to-confirm"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, confirm: true}\n")
+    s = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, date_filter: snapshot, combine: last}\n").kpis[0]
+    assert s.date_column is None and s.date_filter == "snapshot"
