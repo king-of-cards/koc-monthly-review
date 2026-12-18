@@ -3,6 +3,8 @@
   python -m koc_review check            validate config/kpis.yaml
   python -m koc_review sample           render the dashboard from the demo sample data
   python -m koc_review analyze --sample status table per department from the demo data
+  python -m koc_review login            sign in to Power BI (device code, cached afterwards)
+  python -m koc_review discover         reports, pages, measures -> output/discovery/
 
 (`koc-review ...` works too where pip's .exe launchers aren't blocked.)
 """
@@ -52,6 +54,55 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_login(_: argparse.Namespace) -> int:
+    from .powerbi.auth import AuthError, login
+    from .settings import load_powerbi_settings
+
+    try:
+        result = login(load_powerbi_settings())
+    except AuthError as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"Logged in as {result.account}" + (" (saved login)" if result.from_cache else ""))
+    return 0
+
+
+def cmd_discover(_: argparse.Namespace) -> int:
+    from .powerbi.auth import AuthError, get_token
+    from .powerbi.client import PowerBIClient, PowerBIError
+    from .powerbi.discover import discover, save
+    from .settings import load_powerbi_settings
+
+    settings = load_powerbi_settings()
+    if not settings.workspace_id:
+        print("Missing in .env: POWERBI_WORKSPACE_ID", file=sys.stderr)
+        return 1
+    client = PowerBIClient(lambda: get_token(settings))
+    try:
+        result = discover(client, settings.workspace_id, load_config())
+    except (AuthError, PowerBIError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    json_path, md_path = save(result)
+
+    failed = 0
+    for r in result["reports"]:
+        mark = "ERR" if r["errors"] else "OK "
+        failed += bool(r["errors"])
+        print(f"{mark} {r['department']:<20} {r['report_name']:<36} "
+              f"{len(r['pages']):>2} pages {len(r['measures']):>3} measures {len(r['tables']):>2} tables")
+        for e in r["errors"]:
+            print(f"      ! {e}")
+        for n in r.get("notes", []):
+            print(f"      note: {n}")
+    for e in result["workspace_errors"]:
+        print(f"Workspace: ! {e}")
+    print(f"Not configured: {', '.join(result['not_configured']) or 'none'}")
+    print(f"Excluded:       {', '.join(result['excluded']) or 'none'}")
+    print(f"\nSaved {json_path}\n      {md_path}")
+    return 1 if failed or result["workspace_errors"] else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="koc-review")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -62,6 +113,9 @@ def main(argv: list[str] | None = None) -> int:
     a = sub.add_parser("analyze", help="compare, rate and score every KPI")
     a.add_argument("--sample", action="store_true", help="use the demo data in frontend/src/sample-data.json")
     a.set_defaults(fn=cmd_analyze)
+    sub.add_parser("login", help="sign in to Power BI (device code)").set_defaults(fn=cmd_login)
+    sub.add_parser("discover", help="list reports, pages, datasets and measures in the workspace"
+                   ).set_defaults(fn=cmd_discover)
     args = p.parse_args(argv)
     return args.fn(args)
 

@@ -54,6 +54,20 @@ python -m koc_review analyze --sample   # status table per department (Steps 2-4
 python -m pytest
 ```
 
+### Power BI (read-only)
+
+Needs `POWERBI_TENANT_ID`, `POWERBI_CLIENT_ID` and `POWERBI_WORKSPACE_ID` in `.env`.
+
+```bash
+python -m koc_review login      # device code: open the URL, enter the code; cached in backend/.token_cache.json
+python -m koc_review discover   # -> backend/output/discovery/discovery.json + discovery.md
+```
+
+The client only sends GET requests and `POST datasets/{id}/executeQueries` (DAX reads);
+anything else is refused in code. Discovery lists every page and measure of the 8 configured
+reports so the `measure:` fields in `kpis.yaml` can be filled in. Reports in
+`settings.excluded_reports` are skipped; other workspace reports are listed as "not configured".
+
 The `python -m` forms work everywhere, including Windows machines where Application Control
 blocks pip's `.exe` launchers; where launchers aren't blocked, `koc-review check` / `koc-review sample` also work.
 
