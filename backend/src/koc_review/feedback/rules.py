@@ -2,6 +2,12 @@
 
 Built only from numbers the dashboard shows: statuses vs target, change vs the compare period,
 and data problems (no data, errors, KPIs to confirm). Nothing is capped: every item is listed.
+
+Wording: a change states the number's actual direction ("rose" / "fell") and, separately, whether
+that is better or worse for the KPI ("Ad Spend rose 154.3% to ₹2,74,013 (worse)"). Neutral KPIs
+get no better/worse. KPIs that are to confirm, info only, hidden, unavailable or in error are left
+out of went well / needs attention / insights / movers (they only appear as "confirm" or "fix the
+source" items).
 """
 from __future__ import annotations
 
@@ -13,11 +19,35 @@ def _v(k: dict, v: float | None) -> str:
     return fmt_value(v, k["format"]) if v is not None else "no data"
 
 
+SKIPPED_STATES = ("to_confirm", "info", "no_source", "error")
+
+
+def eligible(k: dict, r: dict) -> bool:
+    """May this KPI be judged in the feedback (went well, needs attention, insights, movers)?"""
+    return not (k.get("confirm") or k.get("info") or k.get("hidden") or k.get("unavailable")
+                or k.get("error")) and r["state"] not in SKIPPED_STATES
+
+
+def describe_change(k: dict, r: dict) -> str | None:
+    """'Ad Spend rose 154.3% to ₹2,74,013 (worse)'; None when there is nothing to compare."""
+    p = r["delta_pct"]
+    if p is None or r["value"] is None:
+        return None
+    if p == 0:
+        text = f"{k['name']} was unchanged at {_v(k, r['value'])}"
+    else:
+        text = f"{k['name']} {'rose' if p > 0 else 'fell'} {abs(p):.1f}% to {_v(k, r['value'])}"
+    b = r["better"]
+    if b is None or b == 0:  # neutral KPI (or no change): no good/bad words
+        return text
+    return f"{text} ({'better' if b > 0 else 'worse'})"
+
+
 def _movers(data: dict, res: dict) -> list[tuple[float, dict, dict, dict]]:
     out = []
     for d, rd in zip(data["depts"], res["depts"]):
         for k, r in zip(d["kpis"], rd["kpis"]):
-            if r["better"] is not None and r["state"] not in ("error", "no_source"):
+            if r["better"] is not None and eligible(k, r):
                 out.append((r["better"], d, k, r))
     return out
 
@@ -52,9 +82,12 @@ def build_feedback(data: dict, res: dict) -> dict:
     ups = [m for m in movers if m[0] > 0.05]
     downs = [m for m in reversed(movers) if m[0] < -0.05]
 
+    cmp_label = {"prev": "the previous period", "ly": "the same period last year",
+                 "custom": "the comparison period", "target": "target"}.get(res.get("compare", "prev"), "the previous period")
+
     def mv(m: tuple) -> str:
         _, d, k, r = m
-        return f"{d['name']} · {k['name']} ({_v(k, r['value'])}, {r['delta_pct']:+.1f}% vs previous period)"
+        return f"{d['name']} · {describe_change(k, r)}"
 
     bad = sorted(((d, k, r) for d, rd in zip(data["depts"], res["depts"]) for k, r in zip(d["kpis"], rd["kpis"])
                   if r["state"] in ("bad", "watch")), key=lambda x: (x[2]["state"] != "bad", x[2]["better"] or 0))
@@ -68,12 +101,11 @@ def build_feedback(data: dict, res: dict) -> dict:
 
     insights = []
     if ups:
-        insights.append("Biggest improvement vs previous period: " + mv(ups[0]) + ".")
+        insights.append(f"Biggest improvement vs {cmp_label}: " + mv(ups[0]) + ".")
     if downs:
-        insights.append("Biggest decline vs previous period: " + mv(downs[0]) + ".")
+        insights.append(f"Biggest decline vs {cmp_label}: " + mv(downs[0]) + ".")
     no_data = [f"{d['name']} · {k['name']}" for d, rd in zip(data["depts"], res["depts"])
-               for k, r in zip(d["kpis"], rd["kpis"]) if r["state"] == "no_data"
-               or (r["value"] is None and r["state"] in ("to_confirm", "info", "neutral"))]
+               for k, r in zip(d["kpis"], rd["kpis"]) if r["value"] is None and eligible(k, r)]
     if no_data:
         insights.append(f"No data this period ({len(no_data)}): " + ", ".join(no_data) + ".")
 
@@ -88,10 +120,17 @@ def build_feedback(data: dict, res: dict) -> dict:
             line = f"Not scored yet (no targets){to_confirm}."
         well, attention, recs = [], [], []
         for k, r in zip(d["kpis"], rd["kpis"]):
+            if r["state"] == "error":
+                plan.append({"priority": "Low", "department": d["name"],
+                             "action": f"Fix the Power BI source for {k['name']}.", "owner": d["owner"]})
+            if r["state"] == "to_confirm":
+                recs.append(f"Confirm {k['name']} against Power BI before it is scored.")
+            if not eligible(k, r):
+                continue
             if r["state"] == "good":
                 well.append(f"{k['name']} on target: {_v(k, r['value'])} vs {_v(k, r['target'])}.")
             elif r["better"] is not None and r["better"] > 0.05:
-                well.append(f"{k['name']} improved {abs(r['delta_pct']):.1f}% to {_v(k, r['value'])}.")
+                well.append(describe_change(k, r) + ".")
             if r["state"] in ("bad", "watch"):
                 attention.append(f"{k['name']} at {_v(k, r['value'])} vs target {_v(k, r['target'])}.")
                 recs.append(f"Agree a plan for {k['name']} with {d['owner'] or 'the owner'} and review it weekly.")
@@ -99,15 +138,9 @@ def build_feedback(data: dict, res: dict) -> dict:
                              "action": f"Bring {k['name']} back to target ({_v(k, r['target'])}).",
                              "owner": d["owner"]})
             elif r["better"] is not None and r["better"] < -0.05:
-                attention.append(f"{k['name']} fell {abs(r['delta_pct']):.1f}% to {_v(k, r['value'])}.")
-            if r["state"] == "error":
-                attention.append(f"{k['name']}: error in the Power BI source.")
-                plan.append({"priority": "Low", "department": d["name"],
-                             "action": f"Fix the Power BI source for {k['name']}.", "owner": d["owner"]})
-            elif r["state"] == "no_data":
+                attention.append(describe_change(k, r) + ".")
+            if r["value"] is None:
                 attention.append(f"{k['name']}: no data for {period}.")
-            if r["state"] == "to_confirm":
-                recs.append(f"Confirm {k['name']} against Power BI before it is scored.")
         sections[d["name"]] = {"summary": line, "went_well": well, "needs_attention": attention,
                                "recommendations": recs}
     return {"source": "rules (no AI key set)", "period": period, "overall_summary": summary,

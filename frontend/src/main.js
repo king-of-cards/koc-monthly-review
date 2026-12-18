@@ -184,6 +184,7 @@ function partial(d) { // the source's first month is partial: is it inside the s
   return `${D.months_full[i]} is a partial month: data starts ${dt.getDate()} ${dt.toLocaleString("en-GB", { month: "short" })} ${dt.getFullYear()}`;
 }
 const pbadge = d => partial(d) ? `<span class="pbadge" title="${esc(partial(d))}">partial month</span>` : "";
+const judgeable = (k, st) => !(k.confirm || k.info || k.unavailable || k.error) && !["to_confirm", "info", "no_source", "error"].includes(st);
 const haveText = r => r.n > 1 && r.value != null && r.have < r.n ? ` · ${r.have} of ${r.n} months have data` : "";
 
 // ---------- tooltip ----------
@@ -340,7 +341,8 @@ function viewOverview() {
     </div>`;
   }).join("");
 
-  const mv = filtered(true).filter(x => x.r.better != null && S.cmp !== "target").sort((a, b) => b.r.better - a.r.better);
+  // same rule as the backend feedback: to-confirm, info-only, unavailable and error KPIs are never judged
+  const mv = filtered(true).filter(x => x.r.better != null && S.cmp !== "target" && judgeable(x.k, x.st)).sort((a, b) => b.r.better - a.r.better);
   const mrow = x => `<div class="mv" data-go="d${x.di}"><div><div>${esc(x.k.name)}</div><div class="d">${esc(x.d.name)}</div></div>${chip(x.k, x.r)}</div>`;
   const up = mv.filter(x => x.r.better > 0), down = mv.filter(x => x.r.better < 0).reverse();
   const plan = (FB.action_plan || []).filter(a => !a.department || S.depts.has(a.department));
