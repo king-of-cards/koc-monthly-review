@@ -14,7 +14,11 @@
 #   direction:    higher | lower | neutral
 #   combine:      how months add up to a period: sum (counts, amounts) | average (days, times,
 #                 rates we can't rebuild) | ratio (sum of numerator / sum of denominator) | last (snapshots)
-#   target:       null for now (null = shown, not scored)
+#   target:       monthly target (null = shown, not scored); for summed KPIs it scales with the months
+#   target_source: baseline (average of recent months: python -m koc_review targets --baseline)
+#                 | agreed (from the targets sheet: targets --import; never overwritten by a baseline)
+#   target_basis: where the target came from, e.g. "avg Aug–Oct 2026"
+#   warn_pct:     allowed margin for Watch, in % of the target (default settings.default_warn_pct)
 #   scored:       default true unless neutral / info_only / hidden / unavailable
 #   info_only:    shown for context, never scored
 #   unavailable:  no source yet (shown as "no data")
@@ -54,15 +58,24 @@ departments:
     page: Amazon Orders Dashboard
     measure: Total Orders
     verified: true                            # Nov 2026: 13
+    target: 14
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Delivered %
     page: Amazon Orders Dashboard
     format: percent
     ratio: {numerator: Delivered Orders, denominator: Total Orders}
     verified: true                            # Nov 2026: 6 / 13 = 46.2%
+    target: 0.561
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Cancelled Orders
     page: Amazon Orders Dashboard
     measure: Total Cancelled Orders 1
     direction: lower
+    target: 6
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: RTO
     page: Amazon Orders Dashboard
     measure: RTO
@@ -72,6 +85,9 @@ departments:
     measure: Total Delivered Amount
     format: currency
     verified: true                            # Nov 2026: 13,222
+    target: 14070
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Delivered Orders
     measure: Total Delivered Orders
     hidden: true
@@ -94,6 +110,9 @@ departments:
     format: days
     direction: lower
     combine: average
+    target: 5.9
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: RTO %
     page: Page 1
     format: percent
@@ -114,17 +133,26 @@ departments:
     direction: lower
     ratio: {numerator: Shipping Cost Domestic, denominator: Shipments Domestic}
     verified: true                            # Nov 2026: 30,739 / 72 = 427 (total minus international)
+    target: 390
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Shipping Cost / Order (International)
     page: Page 1
     format: currency
     direction: lower
     ratio: {numerator: Shipping Cost International, denominator: Shipments International}
     verified: true                            # Nov 2026: 44,210 / 3 = 14,737
+    target: 27750
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Profit
     page: Page 1
     measure: Profit
     format: currency
     verified: true                            # Nov 2026: 88,393
+    target: 81360
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: RTO Shipments
     column: {table: RTO shipment, agg: count_rows}
     date_column: "RTO shipment[Booking date]"
@@ -176,6 +204,9 @@ departments:
     filter: [{column: "wf_workflow_instances[status]", value: COMPLETED}]
     verified: true                            # Nov 2026: 776
     note: "Counts workflows (one per line item), so it can be higher than Total Orders. Status is today's."
+    target: 831
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: In Progress
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
@@ -183,18 +214,27 @@ departments:
     direction: lower
     verified: true                            # Nov 2026: 60
     note: "Workflows for orders created in the month that are still in progress today."
+    target: 13
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Cancelled
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: CANCELLED}]
     direction: lower
     verified: true                            # Nov 2026: 97
+    target: 106
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Avg Turnaround
     page: Main Dashboard
     column: {table: wf_step_movements, column: "Order Created Time Difference (Days)", agg: average}
     format: days
     direction: lower
     combine: average
+    target: 2.7
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Avg Order Delay
     page: Delay in order placed
     column: {table: order_line_items, column: Day Difference, agg: average}
@@ -231,16 +271,25 @@ departments:
     column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}
     format: currency
     verified: true                            # Nov 2026: 8,394,938 ("Total order value" card)
+    target: 8292810
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Bills
     page: Main Dashboard
     measure: Total order count
     verified: true                            # Nov 2026: 532
+    target: 564
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: AOV
     page: Main Dashboard
     format: currency
     ratio: {numerator: Store Sales, denominator: Converted Customers}
     verified: true                            # Nov 2026: 16,959
     note: "Power BI's AOV card = Store Sales / converted customers (495 in Nov 2026), not / Bills (532)."
+    target: 16320
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Converted Customers
     measure: Converted (customers)
     hidden: true
@@ -249,12 +298,18 @@ departments:
     page: "Over view "
     measure: Gross walkins
     verified: true                            # Nov 2026: 1,132
+    target: 1465
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Conversion Rate %
     page: "Over view "
     measure: Conversion Rate %
     format: percent
     combine: average
     verified: true                            # Nov 2026: 43.7%
+    target: 0.34
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Alert report
   - name: Non Recorded Orders %
     page: Alert report
@@ -273,12 +328,18 @@ departments:
     combine: average
     date_column: "Date Dimension kwik engage[Date]"   # Kwik Engage[Campaign date] -> this
     date_guessed: false
+    target: 0.732
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Net Total Converted Value
     page: Kwik Engage Analytics
     measure: Net Total Converted Value
     format: currency
     date_column: "Date Dimension kwik engage[Date]"
     date_guessed: false
+    target: 2582650
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # GMB
   - name: POS to GMB conv%
     page: GMB
@@ -287,17 +348,26 @@ departments:
     combine: average
     date_column: "Date Dimension GMB[Date]"           # GMB[Date] -> this
     date_guessed: false
+    target: 0.219
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Photographer's details
   - name: "Photographer's conversion"
     page: Photographer's details
     measure: Phototographer's conversion
     date_column: "Photographer's Master data[Date]"
+    target: 2
+    target_source: "baseline"
+    target_basis: "avg Aug–Sep 2026"
   - name: Visited %
     page: Photographer's details
     measure: Visited %
     format: percent
     combine: average
     date_column: "Photographer's Master data[Date]"
+    target: 0.774
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Abandoned Cart Analysis
   - name: Total Abandoned Carts
     page: Abandoned Cart Analysis
@@ -376,18 +446,27 @@ departments:
     direction: lower
     combine: average
     verified: true                            # Nov 2026: 13.2
+    target: 24
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Conversion Rate
     page: Online
     measure: Conversion Rate (%)
     format: percent
     combine: average
     verified: true                            # Nov 2026: 0.72%
+    target: 0.01
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Website
   - name: Net Conversion
     page: Website
     measure: Net Conversion
     format: currency
     verified: true                            # Nov 2026: 101,124
+    target: 73740
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Cancelled Amount
     page: Website
     measure: Cancelled Amount
@@ -398,6 +477,9 @@ departments:
     measure: Net pending amount
     format: currency
     direction: lower
+    target: 3420
+    target_source: "baseline"
+    target_basis: "avg Aug–Sep 2026"
   # Online spinwheel
   - name: Conversion Rate %
     page: Online spinwheel
@@ -485,21 +567,33 @@ departments:
     format: currency
     direction: lower
     verified: true                            # Nov 2026: 274,013
+    target: 153640
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Leads
     page: Main Dashboard
     column: {table: Master, column: Messages, agg: sum}
     verified: true                            # Nov 2026: 2,589 (Messages)
+    target: 3156
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Cost per Lead
     page: Main Dashboard
     format: currency
     direction: lower
     ratio: {numerator: Ad Spend, denominator: Leads}
+    target: 50
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Analytics
   - name: CTR %
     page: Analytics
     measure: CTR %
     format: percent
     combine: average
+    target: 0.023
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Engagement rate
     page: Analytics
     measure: Engagement rate
@@ -513,21 +607,33 @@ departments:
     measure: Profile Visit Rate
     format: percent
     combine: average
+    target: 0.031
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Reach vs Ads Spend
   - name: Paid reach
     page: Reach vs Ads Spend
     measure: Paid reach
     verified: true                            # Nov 2026: paid + organic = 17,472,592
+    target: 7478035
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Organic reach
     page: Reach vs Ads Spend
     measure: Organic reach
     verified: true
+    target: 585544
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Influencer's data
   - name: Influencers cost
     page: Influencer's data
     measure: Influencers cost
     format: currency
     direction: lower
+    target: 13170
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
 
 # ---------------------------------------------------------------- HR
 - name: HR
@@ -553,6 +659,9 @@ departments:
     direction: lower
     combine: average
     verified: true                            # Nov 2026: 8.14%
+    target: 0.099
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   - name: Attendance %
     page: Main Dashboard
     format: percent
@@ -565,6 +674,9 @@ departments:
     format: percent
     combine: average
     verified: true                            # Nov 2026: 91.86%
+    target: 0.901
+    target_source: "baseline"
+    target_basis: "avg Aug–Oct 2026"
   # Risk & Hiring Intelligence
   - name: New Joiners
     page: Risk & Hiring Intelligence
