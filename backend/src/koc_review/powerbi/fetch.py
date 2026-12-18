@@ -171,6 +171,20 @@ def _warnings(values: Series, months: list[str]) -> list[str]:
     return out
 
 
+def blank_leading_zeros(values: Series) -> tuple[Series, int]:
+    """Percentage measures often return 0 instead of blank before their data starts (POS to GMB
+    conv% is 0.0% for the 18 months before the GMB table begins). Zeros before the first real
+    value become None; zeros after it are kept. Returns (values, how many were blanked)."""
+    out, n = list(values), 0
+    for i, v in enumerate(out):
+        if v is None:
+            continue
+        if v != 0:
+            break
+        out[i], n = None, n + 1
+    return out, n
+
+
 def _sum(series: list[Series], i: int) -> float | None:
     vals = [s[i] for s in series]
     return None if any(v is None for v in vals) else sum(vals)  # type: ignore[arg-type]
@@ -217,7 +231,13 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
             else:
                 rows = client.execute_query(ws, dataset_id, kpi_query(k, months), dataset_name)
                 rec["values"] = _series(rows, months)
+                blanked = 0
+                if k.format == "percent":  # counts and amounts keep their zeros: they can be real
+                    rec["values"], blanked = blank_leading_zeros(rec["values"])
                 rec["warnings"] = _warnings(rec["values"], months)
+                if blanked:
+                    rec["warnings"].append(f"{blanked} leading 0% month(s) before the first real value "
+                                           "treated as no data")
         except PowerBIError as e:
             rec["error"] = str(e)
         except Exception as e:  # noqa: BLE001 - one KPI must not stop the others

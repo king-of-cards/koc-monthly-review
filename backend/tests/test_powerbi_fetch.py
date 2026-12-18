@@ -287,3 +287,27 @@ def test_snapshot_kpi_is_recorded_for_the_last_month_only():
     recs, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
     assert recs[0]["values"] == [None, None, 30.0] and recs[0]["warnings"] == []
     assert len(calls) == 1 and "{2026, 9}" not in calls[0]
+
+
+def test_blank_leading_zeros():
+    from koc_review.powerbi.fetch import blank_leading_zeros
+    assert blank_leading_zeros([None, 0.0, 0.0, 0.16, 0.0, 0.2]) == ([None, None, None, 0.16, 0.0, 0.2], 2)
+    assert blank_leading_zeros([None, None]) == ([None, None], 0)
+    assert blank_leading_zeros([0.0, 0.0]) == ([None, None], 2)
+
+
+def test_only_percent_kpis_lose_their_leading_zeros():
+    from koc_review.config import Department
+    from koc_review.powerbi.fetch import fetch_department
+    pct = KPI(name="GMB conv%", page="P", measure="Conv", format="percent", combine="average",
+              date_column="D[Date]")
+    cnt = KPI(name="On Notice", page="P", measure="Notice", date_column="D[Date]")
+
+    class C:
+        def execute_query(self, ws, ds, dax, name):
+            return [{"Y": 2026, "M": m, "Value": v} for m, v in ((9, 0), (10, 0), (11, 0.16 if "Conv" in dax else 1))]
+    recs, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[pct, cnt]),
+                               ["2026-09", "2026-10", "2026-11"])
+    assert recs[0]["values"] == [None, None, 0.16]
+    assert "2 leading 0% month(s) before the first real value treated as no data" in recs[0]["warnings"]
+    assert recs[1]["values"] == [0.0, 0.0, 1.0]   # a zero count can be real
