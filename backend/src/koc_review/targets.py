@@ -34,6 +34,18 @@ def scorable(k: KPI) -> bool:
                                    or k.source_error or k.direction == "neutral")
 
 
+def wants_target(k: KPI) -> bool:
+    """KPIs the targets sheet asks a target for: the scorable ones, plus any with ask_target
+    (e.g. Ad Spend needs a monthly budget before it can be scored)."""
+    return scorable(k) or (bool(k.ask_target) and not k.hidden)
+
+
+def not_scored_why(k: KPI) -> str:
+    return ("to confirm" if k.confirm else "info only" if k.info_only else "error in source"
+            if k.source_error else "no source yet" if k.unavailable else "neutral"
+            if k.direction == "neutral" else "not scored")
+
+
 def _round_half_up(x: float, step: float) -> float:
     return math.floor(x / step + 0.5) * step
 
@@ -130,8 +142,10 @@ def _scalar(text: str) -> str:
 
 
 def _yaml_value(v: Any) -> str:
-    if isinstance(v, bool) or v is None:
+    if v is None:
         raise ValueError(f"unexpected value {v!r}")
+    if isinstance(v, bool):
+        return "true" if v else "false"
     if isinstance(v, (int, float)):
         if isinstance(v, float) and v.is_integer():
             v = int(v)
@@ -165,7 +179,10 @@ def set_kpi_fields(text: str, dept: str, kpi: str, fields: dict[str, Any]) -> st
 
 
 def apply_baselines(text: str, config: Config, baselines: list[Baseline]) -> tuple[str, list[Baseline], list[Baseline]]:
-    """Write baseline targets; returns (text, written, kept_agreed)."""
+    """Write baseline targets; returns (text, written, kept_agreed).
+
+    Only target / target_source / target_basis are written: warn_pct (set by hand or agreed on the
+    sheet) is never touched, and an agreed target is never replaced."""
     written, kept = [], []
     kpis = {(d.name, k.name): k for d in config.departments for k in d.kpis}
     for b in baselines:
@@ -179,6 +196,19 @@ def apply_baselines(text: str, config: Config, baselines: list[Baseline]) -> tup
                                                     "target_basis": b.basis})
         written.append(b)
     return text, written, kept
+
+
+def clear_stale_baselines(text: str, config: Config) -> tuple[str, list[str]]:
+    """Remove baseline targets from KPIs that are no longer scorable (marked to confirm, made
+    neutral or info only...). Agreed targets stay. Returns (text, ['Dept / KPI', ...])."""
+    removed = []
+    for d in config.departments:
+        for k in d.kpis:
+            if k.target_source == "baseline" and not scorable(k):
+                text = set_kpi_fields(text, d.name, k.name,
+                                      {"target": None, "target_source": None, "target_basis": None})
+                removed.append(f"{d.name} / {k.name}")
+    return text, removed
 
 
 # ---------- the targets sheet ----------
@@ -229,6 +259,8 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
         ("'Baseline target' is the average of recent months, used until an agreed target is set.", False),
         ("Leave 'Agreed target' empty to keep the baseline. Don't change the KPI names or the tab layout.", False),
         ("KPIs under 'For information' are shown on the dashboard but not scored, so they need no target.", False),
+        ("A few KPIs aren't scored yet but still ask for a number (see Notes): e.g. Ad Spend asks for the monthly ad "
+         "budget. They are scored once that number is agreed.", False),
         ("", False),
         (f"Last 3 months shown: {', '.join(_month_label(m) + ' ' + m[:4] for m in months)}. "
          f"Generated {date.today().isoformat()}.", False),
@@ -255,8 +287,8 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
             cell.alignment = Alignment(wrap_text=True, vertical="center")
         recs = by_dept.get(d.name, {})
         shown = [k for k in d.kpis if not k.hidden]
-        scored_ks = [k for k in shown if scorable(k)]
-        info_ks = [k for k in shown if not scorable(k)]
+        scored_ks = [k for k in shown if wants_target(k)]
+        info_ks = [k for k in shown if not wants_target(k)]
 
         def row(r: int, k: KPI, scored: bool) -> None:
             vals = (recs.get(k.name) or {}).get("values") or []
@@ -266,10 +298,10 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
             baseline = k.target if k.target_source == "baseline" else None
             agreed = k.target if k.target_source == "agreed" else None
             note = k.note
-            if not scored:
-                why = ("to confirm" if k.confirm else "info only" if k.info_only else "error in source"
-                       if k.source_error else "no source yet" if k.unavailable else "neutral")
-                note = f"Not scored ({why}). {note}".strip()
+            if k.ask_target and not scorable(k):
+                note = f"PLEASE PROVIDE: {k.ask_target}. Not scored until then ({not_scored_why(k)}). {note}".strip()
+            elif not scored:
+                note = f"Not scored ({not_scored_why(k)}). {note}".strip()
             data += [baseline, agreed, k.warn_pct if scored else None, d.owner, note]
             for c, v in enumerate(data, 1):
                 cell = ws.cell(r, c, v)
@@ -368,9 +400,9 @@ def read_sheet(path: Path, config: Config) -> tuple[list[Imported], list[str]]:
                 continue
             raw_t, raw_m = ws.cell(r, heads["Agreed target"]).value, ws.cell(r, heads["Allowed margin % for Watch"]).value
             target = margin = None
-            if info_section or not scorable(k):
+            if info_section or not wants_target(k):
                 if raw_t not in (None, ""):
-                    problems.append(f"{where}: not scored (to confirm / info / neutral), target ignored")
+                    problems.append(f"{where}: not scored ({not_scored_why(k)}), target ignored")
                 continue
             if raw_t not in (None, ""):
                 try:

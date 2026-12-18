@@ -144,7 +144,10 @@ def cmd_targets(args: argparse.Namespace) -> int:
         for it in items:
             parts = ([f"target {it.target:g}"] if it.target is not None else []) + \
                     ([f"margin {it.warn_pct:g}%"] if it.warn_pct is not None else [])
-            print(f"  {it.dept} / {it.kpi}: {', '.join(parts)}")
+            k = next(d for d in cfg.departments if d.name == it.dept).kpi(it.kpi)
+            later = "" if T.scorable(k) else \
+                f"  (saved; still not scored: {T.not_scored_why(k)} - switch it on in kpis.yaml)"
+            print(f"  {it.dept} / {it.kpi}: {', '.join(parts)}{later}")
         print(f"Imported {len(items)} KPI(s) into {CONFIG_FILE} (target_source: agreed)")
         for p in problems:
             print(f"  ! {p}")
@@ -168,6 +171,7 @@ def cmd_targets(args: argparse.Namespace) -> int:
         print(e, file=sys.stderr)
         return 2
     text, written, kept = T.apply_baselines(CONFIG_FILE.read_text(encoding="utf-8"), cfg, bases)
+    text, removed = T.clear_stale_baselines(text, cfg)
     CONFIG_FILE.write_text(text, encoding="utf-8")
     load_config()
     from .powerbi.fetch import fmt_value
@@ -177,6 +181,8 @@ def cmd_targets(args: argparse.Namespace) -> int:
     print(f"Baseline targets written for {len(written)} KPI(s) into {CONFIG_FILE}")
     for b in kept:
         print(f"  kept agreed target: {b.dept} / {b.kpi}")
+    for name in removed:
+        print(f"  removed baseline target (no longer scored): {name}")
     skipped = [b for b in bases if b.skipped]
     if skipped:
         print(f"Skipped {len(skipped)} KPI(s):")

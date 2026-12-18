@@ -271,6 +271,72 @@ def test_sheet_round_trip(cfg, result, tmp_path):
     assert ("Shop", "Total Orders") in {(b.dept, b.kpi) for b in kept}
 
 
+def test_baseline_skips_confirm_kpis_and_keeps_a_hand_set_warn_pct(cfg, result):
+    config, path = cfg
+    text = T.set_kpi_fields(path.read_text(encoding="utf-8"), "Shop", "Total Orders", {"warn_pct": 25})
+    # a verified number that waits for an agreed target (confirm) gets no baseline either
+    text = T.set_kpi_fields(text, "Shop", "Delay", {"verified": True, "confirm": True})
+    path.write_text(text, encoding="utf-8")
+    config = load_config(path)
+    bases = T.compute_baselines(config, result, "2026-10")
+    assert {k for _, k in by_name(bases)} == {"Total Orders", "Delivered %", "Pending", "Sales"}
+    text, written, _ = T.apply_baselines(text, config, bases)
+    path.write_text(text, encoding="utf-8")
+    k = load_config(path).departments[0].kpis[0]
+    assert (k.target, k.target_source, k.warn_pct) == (110, "baseline", 25)
+    assert text.count("    warn_pct:") == 1
+
+
+def test_stale_baselines_are_removed_from_kpis_no_longer_scored(cfg, result):
+    config, path = cfg
+    text, _, _ = T.apply_baselines(path.read_text(encoding="utf-8"), config,
+                                   T.compute_baselines(config, result, "2026-10"))
+    # later Total Orders is made neutral and Sales (agreed) is marked to confirm
+    text = T.set_kpi_fields(text, "Shop", "Total Orders", {"direction": "neutral"})
+    text = T.set_kpi_fields(text, "Shop", "Sales", {"confirm": True})
+    path.write_text(text, encoding="utf-8")
+    text, removed = T.clear_stale_baselines(text, load_config(path))
+    assert removed == ["Shop / Total Orders"]                     # the agreed Sales target stays
+    path.write_text(text, encoding="utf-8")
+    new = {k.name: k for k in load_config(path).departments[0].kpis}
+    assert new["Total Orders"].target is None and new["Total Orders"].target_source == ""
+    assert new["Sales"].target == 5000 and new["Pending"].target_source == "baseline"
+
+
+def test_sheet_asks_for_a_target_on_unscored_kpis_with_ask_target(cfg, result, tmp_path):
+    from openpyxl import load_workbook
+
+    config, path = cfg
+    text = T.set_kpi_fields(path.read_text(encoding="utf-8"), "Shop", "Walk-ins",
+                            {"ask_target": "the monthly budget (₹)", "note": "Judge against the budget."})
+    text = T.set_kpi_fields(text, "Shop", "Returns", {"info_only": True})
+    path.write_text(text, encoding="utf-8")
+    config = load_config(path)
+    out = T.write_sheet(config, result, tmp_path / "t.xlsx")
+    wb = load_workbook(out)
+    ws = wb["Shop"]
+    rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
+    r = rows["Walk-ins"]
+    assert r < rows[T.INFO_MARKER] < rows["Returns"]              # asked for, above "For information"
+    assert ws.cell(r, 9).fill.fgColor.rgb.endswith("FFF59D")
+    assert ws.cell(r, 12).value.startswith("PLEASE PROVIDE: the monthly budget (₹). Not scored until then (neutral)")
+    assert ws.cell(rows["Returns"], 12).value == "Not scored (to confirm)."
+
+    ws.cell(r, 9).value = 150000
+    ws.cell(rows["Returns"], 9).value = 3                         # not asked for: ignored, reported
+    wb.save(out)
+    items, problems = T.read_sheet(out, config)
+    # (Sales comes back too: its agreed target is prefilled on the sheet)
+    assert [(i.kpi, i.target) for i in items] == [("Sales", 5000), ("Walk-ins", 150000)]
+    assert any("Shop / Returns" in p and "not scored (to confirm)" in p for p in problems)
+    text = T.apply_import(text, config, items, today=date(2026, 12, 18))
+    path.write_text(text, encoding="utf-8")
+    w = next(k for k in load_config(path).departments[0].kpis if k.name == "Walk-ins")
+    assert (w.target, w.target_source) == (150000, "agreed") and not w.scored   # saved, still unscored
+    # an agreed target on an unscored KPI is not a stale baseline: it stays
+    assert T.clear_stale_baselines(text, load_config(path))[1] == []
+
+
 @pytest.mark.parametrize("raw,fmt,expected", [
     (45, "percent", 0.45), ("45%", "percent", 0.45), (0.45, "percent", 0.45), ("12.5 %", "percent", 0.125),
     ("₹1,20,000", "currency", 120000), (" 7 ", "number", 7),
