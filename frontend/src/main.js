@@ -377,7 +377,7 @@ function viewOverview() {
   <div class="grid g4 mt">${statCard("good", "On track")}${statCard("watch", "Watch")}${statCard("bad", "Off track")}${statCard("other", "Not scored")}</div>
   ${howScore({ rows, score: sc, label: "Overall", open: false, parts: depts.map(x => [x.d.name, x.a.score]) })}
   <div class="grid g21 mt">
-    <div class="card"><h3 class="ct">🎯 Top priorities <small>${esc(FB.period || "")}</small></h3><ol class="prio">${(FB.top_priorities || []).map(x => `<li>${esc(x)}</li>`).join("") || '<li class="muted">None.</li>'}</ol></div>
+    <div class="card"><h3 class="ct">🎯 Top priorities <small>${esc(FB.period || "")}</small></h3>${prioHtml()}</div>
     <div class="card"><h3 class="ct">🔗 Cross-department insights <small>${esc(FB.period || "")}</small></h3><ul class="ins">${(FB.cross_department_insights || []).map(x => `<li>${esc(x)}</li>`).join("") || '<li class="muted">None this period.</li>'}</ul></div>
   </div>
   <h3 class="ct" style="margin:28px 0 12px">Department health <small>weakest first · click a card for details</small></h3>
@@ -490,7 +490,21 @@ function viewDept(di) {
     <div class="card fbc bad"><h4>⚠️ Needs attention</h4><ul>${ulist(f.needs_attention)}</ul></div>
     <div class="card fbc rec"><h4>🎯 Recommendations</h4><ul>${ulist(f.recommendations)}</ul></div>
   </div>
-  ${acts.length ? `<div class="card mt"><h3 class="ct">Action plan for ${esc(d.name)}</h3><table class="ap"><thead><tr><th>Priority</th><th>Action</th><th>Owner</th></tr></thead><tbody>${acts.map(x => `<tr><td><span class="prio-tag ${esc(x.priority)}">${esc(x.priority)}</span></td><td>${esc(x.action)}</td><td class="muted">${esc(x.owner)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
+  ${acts.length ? `<div class="card mt"><h3 class="ct">Action plan for ${esc(d.name)}</h3><table class="ap"><thead><tr><th>Priority</th><th>Action</th><th>Owner</th></tr></thead><tbody>${acts.map(x => `<tr><td><span class="prio-tag ${esc(x.priority)}">${esc(x.priority)}</span></td><td>${esc(x.action)}</td><td class="muted">${esc(x.owner)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+  ${(f.housekeeping || []).length ? `<div class="card mt"><h3 class="ct">🧹 Data housekeeping <small>not scored or not judged until fixed</small></h3>${hkList(f.housekeeping)}</div>` : ""}`;
+}
+
+// Priorities: grouped Off track / Watch when the feedback has groups (rules), else the flat list (AI).
+function prioHtml() {
+  const g = FB.priority_groups;
+  if (!g) return `<ol class="prio">${(FB.top_priorities || []).map(x => `<li>${esc(x)}</li>`).join("") || '<li class="muted">None.</li>'}</ol>`;
+  if (!g.length) return '<div class="muted">None: every scored KPI is on target.</div>';
+  return g.map(x => `<div class="pgh ${x.title === "Watch" ? "watch" : "bad"}">${esc(x.title)} <small>${x.items.length}</small></div>
+    <ol class="prio ${x.title === "Watch" ? "watch" : ""}">${x.items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`).join("");
+}
+
+function hkList(items) {
+  return (items || []).length ? `<ul class="hk">${items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="muted">Nothing to tidy up.</div>';
 }
 
 function viewCoverage() {
@@ -554,7 +568,7 @@ function viewReport() {
       <div class="kb"><div class="l">Off track</div><div class="v" style="color:var(--bad)">${c.bad}</div><div class="l">need action · ${c.other} not scored</div></div>
     </div>
     <h2><span class="no">02</span>Top priorities</h2>
-    <ol class="prio">${(FB.top_priorities || []).map(x => `<li>${esc(x)}</li>`).join("") || '<li class="muted">None.</li>'}</ol>
+    ${prioHtml()}
     <h2><span class="no">03</span>Department scorecard</h2>
     <table class="rt"><thead><tr><th>Department</th><th>Health</th><th>Working</th><th class="num">On track</th><th class="num">Watch</th><th class="num">Off track</th><th class="num">Not scored</th><th>Verdict</th></tr></thead><tbody>${sct}</tbody></table>
     <h2><span class="no">04</span>Cross-department insights</h2>
@@ -563,6 +577,8 @@ function viewReport() {
     <table class="rt"><thead><tr><th>#</th><th>Priority</th><th>Department</th><th>Action</th><th>Owner</th></tr></thead><tbody>${plan || '<tr><td colspan="5" class="muted">No actions this period.</td></tr>'}</tbody></table>
     <h2><span class="no">06</span>Department feedback</h2>
     ${secs}
+    <h2><span class="no">07</span>Data housekeeping <small class="muted">not scored or not judged until fixed</small></h2>
+    ${hkList(FB.housekeeping)}
     <div class="rfoot">All figures come straight from Power BI; missing months are shown as "no data", never 0.
       Points: on track 1 (target met) · watch ½ (within the KPI's margin) · off track 0. Health = points ÷ scored KPIs × 100.
       A department score based on fewer than 3 KPIs is marked Low confidence (shown grey, still counted in the overall score).

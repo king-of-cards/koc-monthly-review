@@ -8072,319 +8072,380 @@
  "fb": {
   "source": "rules",
   "period": "November 2026",
-  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57). 16 of 36 scored KPIs are on track, 9 need watching and 11 are off track. 11 KPIs are still to be confirmed against Power BI; 2 wait for an agreed target before scoring; 11 have no data for this period; 1 has an error in the source.",
+  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57), with 16 of 36 scored KPIs on target, 9 slightly off and 11 off target. Store: Store Sales rose 19.1% to ₹86,69,691 (on target), with Gross Walk-ins up 15.8% and Bills down 16.4%; Conversion Rate % up 21.7% to 82.5%. Social: Ad Spend rose 17.1% to ₹5,86,017 while Leads fell 1.0% to 14,256, and Cost per Lead is ₹35 against a ₹37 target. Support: Chats Attended fell 9.3% to 18,188 while Conversion Rate rose 8.5% to 51.3% (off target). Logistics 40/100, Shipping Cost / Order (Domestic) ₹731 off target (₹620); HR 67/100, Early Resignations 9 off target (7); 22 items are listed under Data housekeeping.",
   "top_priorities": [
-   "Store Sales (POS) · POS to GMB conv%: 17.8% vs target 24.5% (off track).",
-   "Logistics · Shipping Cost / Order (Domestic): ₹731 vs target ₹620 (off track).",
-   "Social Media Ads · Profile Visit Rate: 52.2% vs target 65.3% (off track).",
-   "HR · Early Resignations: 9 vs target 7 (off track).",
-   "Logistics · Avg Delivery Days: 18.1 days vs target 16.4 days (off track).",
-   "Production Workflow · Avg Turnaround: 12.4 days vs target 9.3 days (off track).",
-   "Social Media Ads · CTR %: 31.2% vs target 36.3% (off track).",
-   "Amazon · Cancelled Orders: 4 vs target 3 (off track).",
-   "Sales Calls · Connected %: 12.9% vs target 14.8% (off track).",
-   "Customer Support · Avg Response Time: 32.3 min vs target 29.2 min (off track).",
-   "Customer Support · Conversion Rate: 51.3% vs target 58.6% (off track).",
-   "Store Sales (POS) · Bills: 306 vs target 318 (watch).",
-   "Logistics · Profit: ₹1,07,232 vs target ₹1,10,280 (watch).",
-   "Social Media Ads · Organic reach: 30,48,523 vs target 31,49,827 (watch).",
-   "Social Media Ads · Leads: 14,256 vs target 14,628 (watch).",
-   "Logistics · RTO %: 81.0% vs target 76.6% (watch).",
-   "Sales Calls · Missed Calls: 83 vs target 79 (watch).",
-   "Sales Calls · Order Value from POS (Unknown): ₹4,16,346 vs target ₹4,44,020 (watch).",
-   "Store Sales (POS) · AOV: ₹27,176 vs target ₹28,990 (watch).",
-   "Store Sales (POS) · Net Total Converted Value: ₹39,75,815 vs target ₹41,69,740 (watch).",
-   "Check the 11 KPIs marked 'to confirm' against Power BI (output/fetch/verify.md).",
-   "Agree targets for the 2 verified KPIs waiting for one (output/targets/KOC_KPI_Targets.xlsx)."
+   "Off track · Amazon · Cancelled Orders · 4 vs target 3 · unchanged from October's 4",
+   "Off track · Production Workflow · Avg Turnaround · 12.4 days vs target 9.3 days · up 11.3% from October's 11.1 days",
+   "Off track · HR · Early Resignations · 9 vs target 7 · up 12.5% from October's 8",
+   "Off track · Store Sales (POS) · POS to GMB conv% · 17.8% vs target 24.5% · down 26.1% from October's 24.1%",
+   "Off track · Social Media Ads · Profile Visit Rate · 52.2% vs target 65.3% · down 14.6% from October's 6-month high of 61.1%",
+   "Off track · Logistics · Shipping Cost / Order (Domestic) · ₹731 vs target ₹620 · up 23.4% from October's ₹592",
+   "Off track · Social Media Ads · CTR % · 31.2% vs target 36.3% · down 10.4% from October's 34.8%",
+   "Off track · Sales Calls · Connected % · 12.9% vs target 14.8%",
+   "Off track · Customer Support · Conversion Rate · 51.3% vs target 58.6% · up 8.5% from October's 47.3%",
+   "Off track · Customer Support · Avg Response Time · 32.3 min vs target 29.2 min · down 2.3% from October's 33.0 min",
+   "Off track · Logistics · Avg Delivery Days · 18.1 days vs target 16.4 days · up 12.4% from October's 16.1 days",
+   "Watch · Store Sales (POS) · AOV · ₹27,176 vs target ₹28,990 · up 1.8% from October's ₹26,697",
+   "Watch · Sales Calls · Order Value from POS (Unknown) · ₹4,16,346 vs target ₹4,44,020",
+   "Watch · Logistics · RTO % · 81.0% vs target 76.6%",
+   "Watch · Sales Calls · Missed Calls · 83 vs target 79",
+   "Watch · Store Sales (POS) · Net Total Converted Value · ₹39,75,815 vs target ₹41,69,740 · up 2.1% from October's ₹38,92,624",
+   "Watch · Store Sales (POS) · Bills · 306 vs target 318 · down 16.4% from October's 6-month high of 366",
+   "Watch · Social Media Ads · Organic reach · 30,48,523 vs target 31,49,827 · down 5.3% from October's 32,20,685",
+   "Watch · Logistics · Profit · ₹1,07,232 vs target ₹1,10,280 · down 8.0% from October's ₹1,16,523",
+   "Watch · Social Media Ads · Leads · 14,256 vs target 14,628 · down 1.0% from October's 14,394"
+  ],
+  "priority_groups": [
+   {
+    "title": "Off track",
+    "items": [
+     "Amazon · Cancelled Orders · 4 vs target 3 · unchanged from October's 4",
+     "Production Workflow · Avg Turnaround · 12.4 days vs target 9.3 days · up 11.3% from October's 11.1 days",
+     "HR · Early Resignations · 9 vs target 7 · up 12.5% from October's 8",
+     "Store Sales (POS) · POS to GMB conv% · 17.8% vs target 24.5% · down 26.1% from October's 24.1%",
+     "Social Media Ads · Profile Visit Rate · 52.2% vs target 65.3% · down 14.6% from October's 6-month high of 61.1%",
+     "Logistics · Shipping Cost / Order (Domestic) · ₹731 vs target ₹620 · up 23.4% from October's ₹592",
+     "Social Media Ads · CTR % · 31.2% vs target 36.3% · down 10.4% from October's 34.8%",
+     "Sales Calls · Connected % · 12.9% vs target 14.8%",
+     "Customer Support · Conversion Rate · 51.3% vs target 58.6% · up 8.5% from October's 47.3%",
+     "Customer Support · Avg Response Time · 32.3 min vs target 29.2 min · down 2.3% from October's 33.0 min",
+     "Logistics · Avg Delivery Days · 18.1 days vs target 16.4 days · up 12.4% from October's 16.1 days"
+    ]
+   },
+   {
+    "title": "Watch",
+    "items": [
+     "Store Sales (POS) · AOV · ₹27,176 vs target ₹28,990 · up 1.8% from October's ₹26,697",
+     "Sales Calls · Order Value from POS (Unknown) · ₹4,16,346 vs target ₹4,44,020",
+     "Logistics · RTO % · 81.0% vs target 76.6%",
+     "Sales Calls · Missed Calls · 83 vs target 79",
+     "Store Sales (POS) · Net Total Converted Value · ₹39,75,815 vs target ₹41,69,740 · up 2.1% from October's ₹38,92,624",
+     "Store Sales (POS) · Bills · 306 vs target 318 · down 16.4% from October's 6-month high of 366",
+     "Social Media Ads · Organic reach · 30,48,523 vs target 31,49,827 · down 5.3% from October's 32,20,685",
+     "Logistics · Profit · ₹1,07,232 vs target ₹1,10,280 · down 8.0% from October's ₹1,16,523",
+     "Social Media Ads · Leads · 14,256 vs target 14,628 · down 1.0% from October's 14,394"
+    ]
+   }
   ],
   "cross_department_insights": [
-   "Biggest improvement vs the previous period: Store Sales (POS) · Conversion Rate % rose 21.7% to 82.5% (better).",
-   "Biggest decline vs the previous period: Store Sales (POS) · POS to GMB conv% fell 26.1% to 17.8% (worse).",
-   "No data this period (5): Store Sales (POS) · Photographer's conversion, Store Sales (POS) · Visited %, Customer Support · Cancelled Amount, Customer Support · Net pending amount, Social Media Ads · Influencers cost."
+   "Spend vs results (change vs October): Ad Spend rose 17.1% to ₹5,86,017 while Leads fell 1.0% to 14,256; Cost per Lead fell 11.4% to ₹35.",
+   "Reach vs leads (change vs October): Paid reach rose 18.5% to 1,18,97,458 while Leads fell 1.0% to 14,256.",
+   "Store funnel (change vs October): Gross Walk-ins rose 15.8% to 2,460, Bills fell 16.4% from October's 6-month high to 306 and Store Sales rose 19.1% to ₹86,69,691; Conversion Rate % rose 21.7% to 82.5%.",
+   "Support load vs outcome (change vs October): Chats Attended fell 9.3% to 18,188; Conversion Rate rose 8.5% to 51.3% and Avg Response Time fell 2.3% to 32.3 min.",
+   "Largest drop among scored KPIs (change vs October): Store Sales (POS) · POS to GMB conv% fell 26.1% to 17.8%."
   ],
   "action_plan": [
    {
     "priority": "High",
     "department": "Amazon",
-    "action": "Bring Cancelled Orders back to target (3).",
+    "action": "Investigate Cancelled Orders: 4 vs target 3.",
     "owner": "Amazon / marketplace lead"
    },
    {
     "priority": "High",
     "department": "Logistics",
-    "action": "Bring Avg Delivery Days back to target (16.4 days).",
-    "owner": "Logistics head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Logistics",
-    "action": "Bring RTO % back to target (76.6%).",
+    "action": "Investigate Shipping Cost / Order (Domestic): ₹731 vs target ₹620.",
     "owner": "Logistics head"
    },
    {
     "priority": "High",
     "department": "Logistics",
-    "action": "Bring Shipping Cost / Order (Domestic) back to target (₹620).",
-    "owner": "Logistics head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Logistics",
-    "action": "Bring Profit back to target (₹1,10,280).",
+    "action": "Investigate Avg Delivery Days: 18.1 days vs target 16.4 days.",
     "owner": "Logistics head"
    },
    {
     "priority": "High",
     "department": "Production Workflow",
-    "action": "Bring Avg Turnaround back to target (9.3 days).",
+    "action": "Investigate Avg Turnaround: 12.4 days vs target 9.3 days.",
     "owner": "Production head"
    },
    {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Bring Bills back to target (318).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Bring AOV back to target (₹28,990).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Bring Net Total Converted Value back to target (₹41,69,740).",
-    "owner": "Store manager"
-   },
-   {
     "priority": "High",
     "department": "Store Sales (POS)",
-    "action": "Bring POS to GMB conv% back to target (24.5%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Low",
-    "department": "Store Sales (POS)",
-    "action": "Fix the Power BI source for Distinct Pincode Count.",
+    "action": "Investigate POS to GMB conv%: 17.8% vs target 24.5%.",
     "owner": "Store manager"
    },
    {
     "priority": "High",
     "department": "Customer Support",
-    "action": "Bring Avg Response Time back to target (29.2 min).",
+    "action": "Investigate Conversion Rate: 51.3% vs target 58.6%.",
     "owner": "Support lead"
    },
    {
     "priority": "High",
     "department": "Customer Support",
-    "action": "Bring Conversion Rate back to target (58.6%).",
+    "action": "Investigate Avg Response Time: 32.3 min vs target 29.2 min.",
     "owner": "Support lead"
    },
    {
     "priority": "High",
     "department": "Sales Calls",
-    "action": "Bring Connected % back to target (14.8%).",
+    "action": "Investigate Connected %: 12.9% vs target 14.8%.",
     "owner": "Sales head"
    },
    {
-    "priority": "Medium",
-    "department": "Sales Calls",
-    "action": "Bring Missed Calls back to target (79).",
-    "owner": "Sales head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Sales Calls",
-    "action": "Bring Order Value from POS (Unknown) back to target (₹4,44,020).",
-    "owner": "Sales head"
-   },
-   {
-    "priority": "Medium",
+    "priority": "High",
     "department": "Social Media Ads",
-    "action": "Bring Leads back to target (14,628).",
+    "action": "Investigate Profile Visit Rate: 52.2% vs target 65.3%.",
     "owner": "Marketing head"
    },
    {
     "priority": "High",
     "department": "Social Media Ads",
-    "action": "Bring CTR % back to target (36.3%).",
-    "owner": "Marketing head"
-   },
-   {
-    "priority": "High",
-    "department": "Social Media Ads",
-    "action": "Bring Profile Visit Rate back to target (65.3%).",
-    "owner": "Marketing head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Social Media Ads",
-    "action": "Bring Organic reach back to target (31,49,827).",
+    "action": "Investigate CTR %: 31.2% vs target 36.3%.",
     "owner": "Marketing head"
    },
    {
     "priority": "High",
     "department": "HR",
-    "action": "Bring Early Resignations back to target (7).",
+    "action": "Investigate Early Resignations: 9 vs target 7.",
     "owner": "HR head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Logistics",
+    "action": "Investigate RTO %: 81.0% vs target 76.6%.",
+    "owner": "Logistics head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Logistics",
+    "action": "Investigate Profit: ₹1,07,232 vs target ₹1,10,280.",
+    "owner": "Logistics head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Store Sales (POS)",
+    "action": "Investigate AOV: ₹27,176 vs target ₹28,990.",
+    "owner": "Store manager"
+   },
+   {
+    "priority": "Medium",
+    "department": "Store Sales (POS)",
+    "action": "Investigate Net Total Converted Value: ₹39,75,815 vs target ₹41,69,740.",
+    "owner": "Store manager"
+   },
+   {
+    "priority": "Medium",
+    "department": "Store Sales (POS)",
+    "action": "Investigate Bills: 306 vs target 318.",
+    "owner": "Store manager"
+   },
+   {
+    "priority": "Medium",
+    "department": "Sales Calls",
+    "action": "Investigate Order Value from POS (Unknown): ₹4,16,346 vs target ₹4,44,020.",
+    "owner": "Sales head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Sales Calls",
+    "action": "Investigate Missed Calls: 83 vs target 79.",
+    "owner": "Sales head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Social Media Ads",
+    "action": "Investigate Organic reach: 30,48,523 vs target 31,49,827.",
+    "owner": "Marketing head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Social Media Ads",
+    "action": "Investigate Leads: 14,256 vs target 14,628.",
+    "owner": "Marketing head"
    }
   ],
   "sections": {
    "Amazon": {
     "summary": "Health 67/100 (2 of 3 = 67; based on 3 KPIs): 2 on track, 0 watch, 1 off track.",
     "went_well": [
-     "Total Orders on target: 8 vs 8.",
-     "RTO on target: 1 vs 1."
+     "Total Orders 8, on target (8); up 14.3% from October's 7.",
+     "RTO 1, on target (1)."
     ],
     "needs_attention": [
-     "Cancelled Orders at 4 vs target 3."
+     "Cancelled Orders 4, off target (3); unchanged from October's 4."
     ],
     "recommendations": [
-     "Agree a plan for Cancelled Orders with Amazon / marketplace lead and review it weekly."
+     "Cancelled Orders 4 vs target 3: what changed since October? Review with Amazon / marketplace lead."
+    ],
+    "housekeeping": [
+     "Delivered %: latest month not settled yet (orders still open); judged once it settles.",
+     "Delivered Value: latest month not settled yet (orders still open); judged once it settles."
     ]
    },
    "Logistics": {
     "summary": "Health 40/100 (2 of 5 = 40; based on 5 KPIs): 1 on track, 2 watch, 2 off track.",
     "went_well": [
-     "Shipping Cost / Order (International) on target: ₹35,811 vs ₹37,660."
+     "Shipping Cost / Order (International) ₹35,811, on target (₹37,660); up 2.0% from October's ₹35,094."
     ],
     "needs_attention": [
-     "Avg Delivery Days at 18.1 days vs target 16.4 days.",
-     "RTO % at 81.0% vs target 76.6%.",
-     "Shipping Cost / Order (Domestic) at ₹731 vs target ₹620.",
-     "Shipping Cost / Order (International) rose 2.0% to ₹35,811 (worse).",
-     "Profit at ₹1,07,232 vs target ₹1,10,280."
+     "Shipping Cost / Order (Domestic) ₹731, off target (₹620); up 23.4% from October's ₹592.",
+     "Avg Delivery Days 18.1 days, off target (16.4 days); up 12.4% from October's 16.1 days.",
+     "RTO % 81.0%, slightly off target (76.6%).",
+     "Profit ₹1,07,232, slightly off target (₹1,10,280); down 8.0% from October's ₹1,16,523."
     ],
     "recommendations": [
-     "Agree a plan for Avg Delivery Days with Logistics head and review it weekly.",
-     "Agree a plan for RTO % with Logistics head and review it weekly.",
-     "Agree a plan for Shipping Cost / Order (Domestic) with Logistics head and review it weekly.",
-     "Agree a plan for Profit with Logistics head and review it weekly."
-    ]
+     "Shipping Cost / Order (Domestic) ₹731 vs target ₹620: what changed since October? Review with Logistics head.",
+     "Avg Delivery Days 18.1 days vs target 16.4 days: what changed since October? Review with Logistics head.",
+     "RTO % 81.0% vs target 76.6%: what changed since October? Review with Logistics head.",
+     "Profit ₹1,07,232 vs target ₹1,10,280: what changed since October? Review with Logistics head."
+    ],
+    "housekeeping": []
    },
    "Production Workflow": {
-    "summary": "Health 50/100 (1 of 2 = 50; based on 2 KPIs, low confidence): 1 on track, 0 watch, 1 off track, 4 to confirm.",
+    "summary": "Health 50/100 (1 of 2 = 50; based on 2 KPIs, low confidence): 1 on track, 0 watch, 1 off track.",
     "went_well": [
-     "Cancelled on target: 291 vs 335."
+     "Cancelled 291, on target (335); up 5.4% from October's 276."
     ],
     "needs_attention": [
-     "Cancelled rose 5.4% to 291 (worse).",
-     "Avg Turnaround at 12.4 days vs target 9.3 days."
+     "Avg Turnaround 12.4 days, off target (9.3 days); up 11.3% from October's 11.1 days."
     ],
     "recommendations": [
-     "Agree a target for Orders Completed with Production head before it is scored.",
-     "Agree a target for In Progress with Production head before it is scored.",
-     "Agree a plan for Avg Turnaround with Production head and review it weekly.",
-     "Confirm Avg Order Delay against Power BI before it is scored.",
-     "Confirm Pending Matter Approvals against Power BI before it is scored."
+     "Avg Turnaround 12.4 days vs target 9.3 days: what changed since October? Review with Production head."
+    ],
+    "housekeeping": [
+     "Orders Completed: numbers verified; agree a target before it is scored.",
+     "In Progress: numbers verified; agree a target before it is scored.",
+     "Avg Order Delay: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Pending Matter Approvals: to confirm against Power BI before it is scored (output/fetch/verify.md)."
     ]
    },
    "Store Sales (POS)": {
-    "summary": "Health 69/100 (5.5 of 8 = 69; based on 8 KPIs): 4 on track, 3 watch, 1 off track, 5 to confirm.",
+    "summary": "Health 69/100 (5.5 of 8 = 69; based on 8 KPIs): 4 on track, 3 watch, 1 off track.",
     "went_well": [
-     "Store Sales on target: ₹86,69,691 vs ₹82,75,830.",
-     "AOV rose 1.8% to ₹27,176 (better).",
-     "Gross Walk-ins on target: 2,460 vs 2,317.",
-     "Conversion Rate % on target: 82.5% vs 70.1%.",
-     "Delivered % on target: 17.3% vs 15.1%.",
-     "Net Total Converted Value rose 2.1% to ₹39,75,815 (better)."
+     "Store Sales ₹86,69,691, on target (₹82,75,830); up 19.1% from October's ₹72,79,003.",
+     "Gross Walk-ins 2,460, on target (2,317); up 15.8% from October's 2,125.",
+     "Conversion Rate % 82.5%, on target (70.1%); up 21.7% from October's 67.8%.",
+     "Delivered % 17.3%, on target (15.1%); down 5.7% from October's 6-month high of 18.3%."
     ],
     "needs_attention": [
-     "Bills at 306 vs target 318.",
-     "AOV at ₹27,176 vs target ₹28,990.",
-     "Delivered % fell 5.7% to 17.3% (worse).",
-     "Net Total Converted Value at ₹39,75,815 vs target ₹41,69,740.",
-     "POS to GMB conv% at 17.8% vs target 24.5%.",
-     "Photographer's conversion: no data for November 2026.",
-     "Visited %: no data for November 2026."
+     "POS to GMB conv% 17.8%, off target (24.5%); down 26.1% from October's 24.1%.",
+     "AOV ₹27,176, slightly off target (₹28,990); up 1.8% from October's ₹26,697.",
+     "Net Total Converted Value ₹39,75,815, slightly off target (₹41,69,740); up 2.1% from October's ₹38,92,624.",
+     "Bills 306, slightly off target (318); down 16.4% from October's 6-month high of 366."
     ],
     "recommendations": [
-     "Agree a plan for Bills with Store manager and review it weekly.",
-     "Agree a plan for AOV with Store manager and review it weekly.",
-     "Confirm Non Recorded Orders % against Power BI before it is scored.",
-     "Agree a plan for Net Total Converted Value with Store manager and review it weekly.",
-     "Agree a plan for POS to GMB conv% with Store manager and review it weekly.",
-     "Confirm Total Abandoned Carts against Power BI before it is scored.",
-     "Confirm Recovered % against Power BI before it is scored.",
-     "Confirm Quantity Difference against Power BI before it is scored.",
-     "Confirm WhatsApp messages sent against Power BI before it is scored."
+     "POS to GMB conv% 17.8% vs target 24.5%: what changed since October? Review with Store manager.",
+     "AOV ₹27,176 vs target ₹28,990: what changed since October? Review with Store manager.",
+     "Net Total Converted Value ₹39,75,815 vs target ₹41,69,740: what changed since October? Review with Store manager.",
+     "Bills −16.4% while Gross Walk-ins +15.8% (306 vs target 318): how much is footfall and how much is in-store conversion? Review with Store manager."
+    ],
+    "housekeeping": [
+     "Non Recorded Orders %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Photographer's conversion: no data for November 2026.",
+     "Visited %: no data for November 2026.",
+     "Total Abandoned Carts: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Recovered %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Quantity Difference: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "WhatsApp messages sent: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Distinct Pincode Count: source error in Power BI (The Power BI measure fails when filtered by month (compares Integer with Text)); fix the measure."
     ]
    },
    "Customer Support": {
-    "summary": "Health 33/100 (1 of 3 = 33; based on 3 KPIs): 1 on track, 0 watch, 2 off track, 2 to confirm.",
+    "summary": "Health 33/100 (1 of 3 = 33; based on 3 KPIs): 1 on track, 0 watch, 2 off track.",
     "went_well": [
-     "Avg Response Time fell 2.3% to 32.3 min (better).",
-     "Conversion Rate rose 8.5% to 51.3% (better).",
-     "Net Conversion on target: ₹53,737 vs ₹53,000."
+     "Net Conversion ₹53,737, on target (₹53,000); down 8.5% from October's ₹58,709."
     ],
     "needs_attention": [
-     "Avg Response Time at 32.3 min vs target 29.2 min.",
-     "Conversion Rate at 51.3% vs target 58.6%.",
-     "Net Conversion fell 8.5% to ₹53,737 (worse).",
-     "Cancelled Amount: no data for November 2026.",
-     "Net pending amount: no data for November 2026."
+     "Conversion Rate 51.3%, off target (58.6%); up 8.5% from October's 47.3%.",
+     "Avg Response Time 32.3 min, off target (29.2 min); down 2.3% from October's 33.0 min."
     ],
     "recommendations": [
-     "Agree a plan for Avg Response Time with Support lead and review it weekly.",
-     "Agree a plan for Conversion Rate with Support lead and review it weekly.",
-     "Confirm Conversion Rate % against Power BI before it is scored.",
-     "Confirm Converted count against Power BI before it is scored."
+     "Conversion Rate +8.5% while Chats Attended −9.3% (51.3% vs target 58.6%): is the chat volume affecting follow-up? Review with Support lead.",
+     "Avg Response Time 32.3 min vs target 29.2 min: what changed since October? Review with Support lead."
+    ],
+    "housekeeping": [
+     "Cancelled Amount: no data for November 2026.",
+     "Net pending amount: no data for November 2026.",
+     "Conversion Rate %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Converted count: to confirm against Power BI before it is scored (output/fetch/verify.md)."
     ]
    },
    "Sales Calls": {
-    "summary": "Health 67/100 (4 of 6 = 67; based on 6 KPIs): 3 on track, 2 watch, 1 off track, 1 to confirm.",
+    "summary": "Health 67/100 (4 of 6 = 67; based on 6 KPIs): 3 on track, 2 watch, 1 off track.",
     "went_well": [
-     "Total Calls on target: 534 vs 507.",
-     "Avg Call Duration on target: 0.6 min vs 0.6 min.",
-     "Converted Present in POS Count on target: 99 vs 96."
+     "Total Calls 534, on target (507).",
+     "Avg Call Duration 0.6 min, on target (0.6 min).",
+     "Converted Present in POS Count 99, on target (96)."
     ],
     "needs_attention": [
-     "Connected % at 12.9% vs target 14.8%.",
-     "Missed Calls at 83 vs target 79.",
-     "Order Value from POS (Unknown) at ₹4,16,346 vs target ₹4,44,020."
+     "Connected % 12.9%, off target (14.8%).",
+     "Order Value from POS (Unknown) ₹4,16,346, slightly off target (₹4,44,020).",
+     "Missed Calls 83, slightly off target (79)."
     ],
     "recommendations": [
-     "Agree a plan for Connected % with Sales head and review it weekly.",
-     "Agree a plan for Missed Calls with Sales head and review it weekly.",
-     "Agree a plan for Order Value from POS (Unknown) with Sales head and review it weekly.",
-     "Confirm Callback % against Power BI before it is scored."
+     "Connected % 12.9% vs target 14.8%: what changed since October? Review with Sales head.",
+     "Order Value from POS (Unknown) ₹4,16,346 vs target ₹4,44,020: what changed since October? Review with Sales head.",
+     "Missed Calls 83 vs target 79: what changed since October? Review with Sales head."
+    ],
+    "housekeeping": [
+     "Callback %: to confirm against Power BI before it is scored (output/fetch/verify.md)."
     ]
    },
    "Social Media Ads": {
-    "summary": "Health 50/100 (3 of 6 = 50; based on 6 KPIs): 2 on track, 2 watch, 2 off track, 1 to confirm.",
+    "summary": "Health 50/100 (3 of 6 = 50; based on 6 KPIs): 2 on track, 2 watch, 2 off track.",
     "went_well": [
-     "Cost per Lead on target: ₹35 vs ₹37.",
-     "Paid reach on target: 1,18,97,458 vs 1,01,81,593."
+     "Cost per Lead ₹35, on target (₹37); down 11.4% from October's ₹39.",
+     "Paid reach 1,18,97,458, on target (1,01,81,593); up 18.5% from October's 1,00,41,799."
     ],
     "needs_attention": [
-     "Leads at 14,256 vs target 14,628.",
-     "CTR % at 31.2% vs target 36.3%.",
-     "Profile Visit Rate at 52.2% vs target 65.3%.",
-     "Organic reach at 30,48,523 vs target 31,49,827.",
-     "Influencers cost: no data for November 2026."
+     "Profile Visit Rate 52.2%, off target (65.3%); down 14.6% from October's 6-month high of 61.1%.",
+     "CTR % 31.2%, off target (36.3%); down 10.4% from October's 34.8%.",
+     "Organic reach 30,48,523, slightly off target (31,49,827); down 5.3% from October's 32,20,685.",
+     "Leads 14,256, slightly off target (14,628); down 1.0% from October's 14,394."
     ],
     "recommendations": [
-     "Agree a plan for Leads with Marketing head and review it weekly.",
-     "Agree a plan for CTR % with Marketing head and review it weekly.",
-     "Confirm Engagement rate against Power BI before it is scored.",
-     "Agree a plan for Profile Visit Rate with Marketing head and review it weekly.",
-     "Agree a plan for Organic reach with Marketing head and review it weekly."
+     "Profile Visit Rate −14.6% while Paid reach +18.5% (52.2% vs target 65.3%): review which posts and ads bring profile visits with Marketing head.",
+     "CTR % −10.4% while Paid reach +18.5% (31.2% vs target 36.3%): review the ad creatives and audiences with Marketing head.",
+     "Organic reach 30,48,523 vs target 31,49,827: what changed since October? Review with Marketing head.",
+     "Leads −1.0% while Ad Spend +17.1% (14,256 vs target 14,628): review campaign targeting with Marketing head."
+    ],
+    "housekeeping": [
+     "Engagement rate: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+     "Influencers cost: no data for November 2026."
     ]
    },
    "HR": {
     "summary": "Health 67/100 (2 of 3 = 67; based on 3 KPIs): 2 on track, 0 watch, 1 off track.",
     "went_well": [
-     "Attrition % on target: 24.8% vs 30.1%.",
-     "On Notice Period on target: 0 vs 1."
+     "Attrition % 24.8%, on target (30.1%); down 3.0% from October's 25.6%.",
+     "On Notice Period 0, on target (1)."
     ],
     "needs_attention": [
-     "Early Resignations at 9 vs target 7."
+     "Early Resignations 9, off target (7); up 12.5% from October's 8."
     ],
     "recommendations": [
-     "Agree a plan for Early Resignations with HR head and review it weekly."
+     "Early Resignations 9 vs target 7: what changed since October? Review with HR head."
+    ],
+    "housekeeping": [
+     "Attendance %: no Power BI source yet."
     ]
    }
-  }
+  },
+  "housekeeping": [
+   "Amazon · Delivered %: latest month not settled yet (orders still open); judged once it settles.",
+   "Amazon · Delivered Value: latest month not settled yet (orders still open); judged once it settles.",
+   "Production Workflow · Orders Completed: numbers verified; agree a target before it is scored.",
+   "Production Workflow · In Progress: numbers verified; agree a target before it is scored.",
+   "Production Workflow · Avg Order Delay: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Production Workflow · Pending Matter Approvals: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · Non Recorded Orders %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · Photographer's conversion: no data for November 2026.",
+   "Store Sales (POS) · Visited %: no data for November 2026.",
+   "Store Sales (POS) · Total Abandoned Carts: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · Recovered %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · Quantity Difference: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · WhatsApp messages sent: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Store Sales (POS) · Distinct Pincode Count: source error in Power BI (The Power BI measure fails when filtered by month (compares Integer with Text)); fix the measure.",
+   "Customer Support · Cancelled Amount: no data for November 2026.",
+   "Customer Support · Net pending amount: no data for November 2026.",
+   "Customer Support · Conversion Rate %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Customer Support · Converted count: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Sales Calls · Callback %: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Social Media Ads · Engagement rate: to confirm against Power BI before it is scored (output/fetch/verify.md).",
+   "Social Media Ads · Influencers cost: no data for November 2026.",
+   "HR · Attendance %: no Power BI source yet."
+  ]
  }
 }
