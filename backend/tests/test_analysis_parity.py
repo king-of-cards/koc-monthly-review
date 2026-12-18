@@ -1,0 +1,52 @@
+"""frontend/src/analysis.js must give the same answers as analysis/period.py (needs node)."""
+import json
+import math
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from koc_review.analysis.period import analyze_period, score_text
+from koc_review.paths import REPO_DIR, SAMPLE_DATA_FILE
+
+NODE = shutil.which("node")
+JS = REPO_DIR / "frontend" / "src" / "analysis.js"
+RUNNER = Path(__file__).parent / "js" / "parity.mjs"
+
+
+def same(a, b, path="$"):
+    if isinstance(a, float) or isinstance(b, float):
+        assert a is not None and b is not None and math.isclose(a, b, rel_tol=1e-12, abs_tol=1e-12), path
+    elif isinstance(a, dict):
+        assert set(a) == set(b), path
+        for k in a:
+            same(a[k], b[k], f"{path}.{k}")
+    elif isinstance(a, (list, tuple)):
+        assert len(a) == len(b), path
+        for i, (x, y) in enumerate(zip(a, b)):
+            same(x, y, f"{path}[{i}]")
+    else:
+        assert a == b, f"{path}: {a!r} != {b!r}"
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_js_and_python_agree_on_the_sample(tmp_path):
+    data = json.loads(SAMPLE_DATA_FILE.read_text(encoding="utf-8"))
+    last = data["default"]["to"]
+    cases = [
+        [last, last, "prev", None], [last - 2, last, "prev", None], [last - 2, last, "ly", None],
+        [last, last, "ly", None], [0, last, "target", None], [last - 5, last, "prev", None],
+        [last, last, "custom", [last - 3, last - 1]], [0, 0, "prev", None],
+    ]
+    cases_file = tmp_path / "cases.json"
+    cases_file.write_text(json.dumps(cases), encoding="utf-8")
+    out = subprocess.run([NODE, str(RUNNER), str(JS), str(SAMPLE_DATA_FILE), str(cases_file)],
+                         capture_output=True, text=True, encoding="utf-8", check=True)
+    js = json.loads(out.stdout)
+    assert len(js) == len(cases)
+    for (a, b, mode, custom), got in zip(cases, js):
+        py = analyze_period(data, a, b, mode, tuple(custom) if custom else None)
+        py = json.loads(json.dumps(py))  # tuples -> lists, like the JS side
+        same(py, got["res"])
+        assert score_text(py["score"]) == got["text"]

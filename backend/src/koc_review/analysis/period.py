@@ -99,7 +99,7 @@ def state(k: dict, pv: dict) -> str:
         return "info"
     if k["dir"] == "neutral":
         return "neutral"
-    if not k.get("scored", True):
+    if k.get("scored") is False:
         return "not_scored"
     if pv["value"] is None:
         return "no_data"
@@ -111,7 +111,8 @@ def state(k: dict, pv: dict) -> str:
         gap = -gap
     if gap >= 0:
         return "good"
-    return "watch" if gap >= -k.get("warn", 10) else "bad"
+    warn = k.get("warn")
+    return "watch" if gap >= -(10 if warn is None else warn) else "bad"
 
 
 def score(states: list[str]) -> dict:

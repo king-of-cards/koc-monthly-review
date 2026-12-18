@@ -1,0 +1,142 @@
+// Period analysis: a line-by-line port of backend/src/koc_review/analysis/period.py.
+// Keep the two in step; backend/tests/test_analysis_parity.py runs both on the sample data.
+//
+//   value    months combine by the KPI's rule: sum | average | ratio (sum num / sum den) | last.
+//            Months without data are skipped, never counted as 0; no months -> null ("no data").
+//   target   monthly target; for summed KPIs it is multiplied by the months that have data.
+//   status   gap = (value - target) / |target| * 100, negated if lower is better:
+//            gap >= 0 good; gap >= -warn watch; else bad.
+//   points   good 1, watch 0.5, bad 0. Only KPIs with a target, data, and no to-confirm / info /
+//            neutral / error / unavailable flag are scored.
+//   score    round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
+//   compare  prev (same length, just before) | ly (12 months earlier) | target | custom range.
+
+export const POINTS = { good: 1, watch: 0.5, bad: 0 };
+export const SCORED_STATES = ["good", "watch", "bad"];
+export const STATE_LABELS = {
+  good: "On track", watch: "Watch", bad: "Off track",
+  no_source: "No source yet", error: "Error in source", to_confirm: "To confirm",
+  info: "Info only", neutral: "Not scored (neutral)", not_scored: "Not scored",
+  no_data: "No data", no_target: "No target",
+};
+export const COMPARE_MODES = ["prev", "ly", "target", "custom"];
+
+export const jsRound = x => Math.floor(x + 0.5);
+
+export function pct(a, b) {
+  if (a == null || b == null || b === 0) return null;
+  return (a - b) / Math.abs(b) * 100;
+}
+
+export function better(direction, p) {
+  if (p == null || direction === "neutral") return null;
+  return direction === "higher" ? p : -p;
+}
+
+const at = (series, i) => (series != null && i >= 0 && i < series.length) ? (series[i] ?? null) : null;
+const sum = xs => xs.reduce((s, x) => s + x, 0);
+
+export function periodValue(k, a, b) {
+  const n = b - a + 1;
+  if (k.combine === "ratio") {
+    const nums = [], dens = [];
+    for (let i = a; i <= b; i++) {
+      const x = at(k.num, i), y = at(k.den, i);
+      if (x != null && y != null) { nums.push(x); dens.push(y); }
+    }
+    const total = sum(dens);
+    const value = dens.length && total ? sum(nums) / total : null;
+    return { value, have: nums.length, n };
+  }
+  const vals = [];
+  for (let i = a; i <= b; i++) { const v = at(k.values, i); if (v != null) vals.push(v); }
+  if (!vals.length) return { value: null, have: 0, n };
+  let value;
+  if (k.combine === "sum") value = sum(vals);
+  else if (k.combine === "average") value = sum(vals) / vals.length;
+  else value = vals[vals.length - 1]; // last
+  return { value, have: vals.length, n };
+}
+
+export function periodTarget(k, pv) {
+  const t = k.target;
+  if (t == null) return null;
+  return k.combine === "sum" ? t * pv.have : t;
+}
+
+export function state(k, pv) {
+  if (k.unavailable) return "no_source";
+  if (k.error) return "error";
+  if (k.confirm) return "to_confirm";
+  if (k.info) return "info";
+  if (k.dir === "neutral") return "neutral";
+  if (k.scored === false) return "not_scored";
+  if (pv.value == null) return "no_data";
+  const t = periodTarget(k, pv);
+  if (!t) return "no_target";
+  let gap = (pv.value - t) / Math.abs(t) * 100;
+  if (k.dir === "lower") gap = -gap;
+  if (gap >= 0) return "good";
+  const warn = k.warn == null ? 10 : k.warn;
+  return gap >= -warn ? "watch" : "bad";
+}
+
+export function score(states) {
+  const scored = states.filter(s => SCORED_STATES.includes(s));
+  const pts = sum(scored.map(s => POINTS[s]));
+  return { points: pts, count: scored.length, score: scored.length ? jsRound(100 * pts / scored.length) : null };
+}
+
+export function scoreText(sc) {
+  if (sc.score == null) return "nothing scored";
+  return `${+sc.points.toFixed(2)} of ${sc.count} = ${sc.score}`;
+}
+
+export function compareRange(mode, a, b, custom = null) {
+  const n = b - a + 1;
+  if (mode === "prev") return [a - n, b - n];
+  if (mode === "ly") return [a - 12, b - 12];
+  if (mode === "custom") return custom;
+  return null; // target
+}
+
+export function analyzeKpi(k, a, b, mode, custom = null) {
+  const pv = periodValue(k, a, b);
+  const st = state(k, pv);
+  const rng = compareRange(mode, a, b, custom);
+  let base, baseState;
+  if (mode === "target") { base = periodTarget(k, pv); baseState = null; }
+  else if (rng == null) { base = null; baseState = null; }
+  else {
+    const bpv = periodValue(k, rng[0], rng[1]);
+    base = bpv.value; baseState = state(k, bpv);
+  }
+  const p = pct(pv.value, base);
+  return {
+    name: k.name, value: pv.value, have: pv.have, n: pv.n,
+    target: periodTarget(k, pv), base, delta_pct: p, better: better(k.dir, p),
+    state: st, points: st in POINTS ? POINTS[st] : null, base_state: baseState,
+  };
+}
+
+const countStates = states => Object.fromEntries(Object.keys(STATE_LABELS).map(s => [s, states.filter(x => x === s).length]));
+
+export function analyzePeriod(data, a, b, mode = "prev", custom = null) {
+  const depts = [], allStates = [], allBase = [];
+  for (const d of data.depts) {
+    const ks = d.kpis.map(k => analyzeKpi(k, a, b, mode, custom));
+    const states = ks.map(x => x.state);
+    const baseStates = ks.map(x => x.base_state).filter(x => x != null);
+    const sc = score(states);
+    const bsc = mode !== "target" && baseStates.length ? score(baseStates) : null;
+    depts.push({ name: d.name, kpis: ks, score: sc, base_score: bsc, counts: countStates(states) });
+    allStates.push(...states);
+    allBase.push(...baseStates);
+  }
+  return {
+    from: a, to: b, compare: mode, compare_range: compareRange(mode, a, b, custom),
+    depts, score: score(allStates),
+    base_score: mode !== "target" && allBase.length ? score(allBase) : null,
+    counts: countStates(allStates),
+  };
+}
