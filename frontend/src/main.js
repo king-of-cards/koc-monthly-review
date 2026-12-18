@@ -175,6 +175,9 @@ function whyNot(k, r) { // one line on why a KPI isn't scored
     default: return "";
   }
 }
+const tbadge = k => k.target_source === "baseline" && k.target != null
+  ? ` <span class="tbadge" title="Baseline target: ${esc(k.target_basis || "recent average")}, until an agreed target is set">baseline</span>`
+  : k.target_source === "agreed" && k.target != null ? ` <span class="tbadge agreed" title="${esc(k.target_basis || "agreed target")}">agreed</span>` : "";
 const vbadge = k => k.verified ? `<span class="vbadge" title="Checked against Power BI by hand">✓ Verified</span>` : "";
 function partial(d) { // the source's first month is partial: is it inside the selection?
   if (!d.data_starts) return null;
@@ -301,6 +304,7 @@ function howScore(scope) {
         <li>Score = points ÷ scored KPIs × 100, e.g. 4.5 of 6 = 75. ≥ 75 healthy, ≥ 50 needs attention, below at risk.</li>
         <li>For a period of several months, monthly values combine per KPI: counts and amounts add up, rates are recomputed from their totals, averages are averaged, balances take the last month. Months without data are skipped, never counted as 0. Monthly targets of summed KPIs are multiplied by the months that have data.</li>
         <li>Shown but <b>never scored</b>: to confirm, info only, neutral, no source, error in source, no target, no data.</li>
+        <li><b>Baseline targets</b> = last 3 months' average until department heads agree real targets. They are marked <span class="tbadge">baseline</span>; agreed ones <span class="tbadge agreed">agreed</span>.</li>
       </ul>
       ${working}${parts}
       ${ns ? `<p class="muted hw-ns">Not scored here: ${esc(ns)}.</p>` : ""}
@@ -388,7 +392,7 @@ function kpiTable(limit, onlyDept) {
   const cmpHead = S.cmp === "target" ? "Target" : "Compared to";
   return `<div class="tw"><table class="kt"><thead><tr>${onlyDept == null ? th("dept", "Department") : ""}${th("page", "Page")}${th("kpi", "KPI")}${th("val", "Value", "num")}<th class="num">Target</th><th class="num">${cmpHead}</th>${th("delta", "Change", "num")}<th>Trend</th>${th("st", "Status")}${th("pts", "Points", "num")}</tr></thead><tbody>` +
     rows.map(x => `<tr data-go="d${x.di}" title="${esc((x.k.src || {}).detail || "")}">${onlyDept == null ? `<td class="muted">${esc(x.d.name)}</td>` : ""}<td class="muted">${esc(x.k.page)}</td><td><b style="font-weight:600">${esc(x.k.name)}</b> ${vbadge(x.k)} ${pbadge(x.d)}</td>
-      <td class="num">${fmtv(x.r.value, x.k.format)}</td><td class="num muted">${esc(fmt(x.r.target, x.k.format))}</td>
+      <td class="num">${fmtv(x.r.value, x.k.format)}</td><td class="num muted">${esc(fmt(x.r.target, x.k.format))}${x.r.target != null ? tbadge(x.k) : ""}</td>
       <td class="num muted">${S.cmp === "target" ? esc(fmt(x.r.base, x.k.format)) : fmtv(x.r.base, x.k.format)}</td>
       <td class="num">${chip(x.k, x.r)}</td><td>${spark(x.k, S.to, 6)}</td><td>${pill(x.st)}</td><td class="num muted">${x.r.points == null ? "—" : x.r.points}</td></tr>`).join("") +
     `</tbody></table></div>` + (limit && total > limit ? `<div class="muted" style="font-size:12.5px;margin-top:10px">Showing ${limit} of ${total} · <a class="link" data-go="table">see all</a></div>` : "");
@@ -417,7 +421,7 @@ function kpiCard(d, di, k, ki, r) {
   return `<div class="card kc ${r.state === "to_confirm" ? "is-conf" : ""}">
     <div class="kh"><span class="kn">${esc(k.name)} ${vbadge(k)}</span><span class="kpills">${pbadge(d)}${pill(r.state)}</span></div>
     <div class="kv">${fmtv(r.value, k.format)}</div>
-    <div class="kt2">${r.target != null ? `Target ${esc(fmt(r.target, k.format))}${k.combine === "sum" && r.n > 1 ? ` (${esc(fmt(k.target, k.format))} × ${r.have} months)` : ""}` : "No target set"} · ${k.dir === "neutral" ? "neutral" : k.dir === "higher" ? "higher is better" : "lower is better"}${haveText(r)}${k.snapshot ? " · current snapshot (all dates)" : ""}</div>
+    <div class="kt2">${r.target != null ? `Target ${esc(fmt(r.target, k.format))}${k.combine === "sum" && r.n > 1 ? ` (${esc(fmt(k.target, k.format))} × ${r.have} months)` : ""}${tbadge(k)}` : "No target set"} · ${k.dir === "neutral" ? "neutral" : k.dir === "higher" ? "higher is better" : "lower is better"}${haveText(r)}${k.snapshot ? " · current snapshot (all dates)" : ""}</div>
     <div class="chips">${chip(k, r, esc(cmpShort()))}${pts}</div>
     ${!isScored(r.state) ? `<div class="why">${esc(whyNot(k, r))}</div>` : ""}
     ${k.note && r.state !== "no_source" ? `<div class="why">${esc(k.note)}</div>` : ""}
@@ -511,7 +515,7 @@ function viewReport() {
   const secs = D.depts.map((d, di) => {
     const f = deptFb(d), s = R.depts[di].score;
     const kt = d.kpis.map((k, ki) => { const r = R.depts[di].kpis[ki];
-      return `<tr><td>${esc(k.name)} ${vbadge(k)}<div class="muted" style="font-size:11px">${esc(k.page)}</div></td><td class="num">${fmtv(r.value, k.format)}</td><td class="num muted">${esc(fmt(r.target, k.format))}</td><td class="num">${chip(k, r)}</td><td>${pill(r.state)}</td><td class="num muted">${r.points ?? "—"}</td></tr>`; }).join("");
+      return `<tr><td>${esc(k.name)} ${vbadge(k)}<div class="muted" style="font-size:11px">${esc(k.page)}</div></td><td class="num">${fmtv(r.value, k.format)}</td><td class="num muted">${esc(fmt(r.target, k.format))}${r.target != null ? tbadge(k) : ""}</td><td class="num">${chip(k, r)}</td><td>${pill(r.state)}</td><td class="num muted">${r.points ?? "—"}</td></tr>`; }).join("");
     return `<div class="rsec"><h3>${esc(d.name)} <span class="pill ${hcls(s.score)}"><i></i>${s.score ?? "—"}/100</span> <small class="muted">${esc(scoreText(s))}</small> ${pbadge(d)}</h3>
       ${f.summary ? `<div class="rs">${esc(f.summary)}</div>` : ""}
       <table class="rt"><thead><tr><th>KPI</th><th class="num">Value</th><th class="num">Target</th><th class="num">${esc(cmpShort())}</th><th>Status</th><th class="num">Points</th></tr></thead><tbody>${kt}</tbody></table>
@@ -544,7 +548,8 @@ function viewReport() {
     ${secs}
     <div class="rfoot">All figures come straight from Power BI; missing months are shown as "no data", never 0.
       Points: on track 1 (target met) · watch ½ (within the KPI's margin) · off track 0. Health = points ÷ scored KPIs × 100.
-      KPIs to confirm, info only, neutral, without a source, target or data are shown but not scored.</div>
+      KPIs to confirm, info only, neutral, without a source, target or data are shown but not scored.
+      Baseline targets = last 3 months' average until department heads agree real targets.</div>
   </article>`;
 }
 

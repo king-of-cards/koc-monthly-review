@@ -309,3 +309,6 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .pbadge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--watch);background:var(--watch-bg);
   padding:1px 7px;border-radius:99px;white-space:nowrap;vertical-align:1px}
 .kpills{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.tbadge{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
+  box-shadow:inset 0 0 0 1px var(--line);padding:0 6px;border-radius:99px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.tbadge.agreed{color:var(--series);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--series) 40%,transparent)}

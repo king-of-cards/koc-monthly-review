@@ -9,7 +9,7 @@ Shape (version 2):
   depts[]  name, report, owner,
            pages[] {name, note, confirm}               every configured page, in order
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
-           kpis[]  name, page, format, dir, combine, target, warn, scored, confirm, verified, snapshot, info,
+           kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, snapshot, info,
                    unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
            breakdowns[] name, page, format, combine, top, src, error, rows [[month, key, value]]
@@ -51,6 +51,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
             kpis.append({
                 "name": k.name, "page": k.page, "format": k.format, "dir": k.direction,
                 "combine": k.combine, "target": k.target, "warn": k.warn_pct, "scored": k.scored,
+                "target_source": k.target_source or None, "target_basis": k.target_basis or None,
                 "confirm": bool(r.get("confirm", k.confirm)), "verified": bool(r.get("verified", k.verified)),
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
