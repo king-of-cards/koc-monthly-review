@@ -5,6 +5,7 @@
   python -m koc_review analyze --sample status table per department from the demo data
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
+  python -m koc_review fetch --months 25 --end 2026-11   monthly KPI values -> output/fetch/
 
 (`koc-review ...` works too where pip's .exe launchers aren't blocked.)
 """
@@ -121,6 +122,39 @@ def cmd_discover(_: argparse.Namespace) -> int:
     return 1 if failed or result["workspace_errors"] else 0
 
 
+def cmd_fetch(args: argparse.Namespace) -> int:
+    from .powerbi.auth import AuthError, get_token
+    from .powerbi.client import PowerBIClient, PowerBIError
+    from .powerbi.fetch import fetch, last_full_month, month_label, save
+    from .settings import load_powerbi_settings
+
+    settings = load_powerbi_settings()
+    if not settings.workspace_id:
+        print("Missing in .env: POWERBI_WORKSPACE_ID", file=sys.stderr)
+        return 1
+    end = args.end or last_full_month()
+    client = PowerBIClient(lambda: get_token(settings))
+    try:
+        result = fetch(client, settings.workspace_id, load_config(), end, args.months)
+    except (AuthError, PowerBIError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    json_path, md_path = save(result)
+
+    errors = 0
+    for d in result["departments"]:
+        ks = [k for k in d["kpis"] if not k["hidden"]]
+        bad = [k for k in d["kpis"] if k["error"]] + [b for b in d["breakdowns"] if b["error"]]
+        empty = [k for k in ks if not k["error"] and any(w.startswith(("no data", "blank in")) for w in k["warnings"])]
+        errors += len(bad)
+        print(f"{'ERR' if bad else 'OK '} {d['name']:<20} {len(ks):>2} KPIs  {len(bad)} errors  {len(empty)} blank")
+        for x in bad:
+            print(f"      ! {x['name']}: {x['error']}")
+    print(f"\n{month_label(result['months'][0])} - {month_label(result['months'][-1])}"
+          f"\nSaved {json_path}\n      {md_path}")
+    return 1 if errors else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="koc-review")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -134,6 +168,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("login", help="sign in to Power BI (device code)").set_defaults(fn=cmd_login)
     sub.add_parser("discover", help="list reports, pages, datasets and measures in the workspace"
                    ).set_defaults(fn=cmd_discover)
+    f = sub.add_parser("fetch", help="pull monthly KPI values from Power BI (read-only)")
+    f.add_argument("--months", type=int, default=25, help="how many months, ending at --end (default 25)")
+    f.add_argument("--end", help="last month, YYYY-MM (default: last full month)")
+    f.set_defaults(fn=cmd_fetch)
     args = p.parse_args(argv)
     return args.fn(args)
 
