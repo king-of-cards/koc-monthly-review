@@ -198,6 +198,10 @@ def test_nov_2026_verification_against_power_bi():
         for n in names:
             k = cfg[dept].kpi(n)
             assert k.verified and not k.confirm and not k.date_guessed, (dept, n)
+    # exactly these 34, no others (the dashboard's coverage page counts the same flag)
+    all_verified = {(d.name, k.name) for d in cfg.values() for k in d.kpis if k.verified}
+    assert all_verified == {(d, n) for d, names in verified.items() for n in names}
+    assert len(all_verified) == 34
     still = {
         "Store Sales (POS)": ["Total Abandoned Carts", "Recovered %", "Non Recorded Orders %",
                               "Quantity Difference", "WhatsApp messages sent"],

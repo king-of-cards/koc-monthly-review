@@ -36,6 +36,7 @@ def cmd_check(_: argparse.Namespace) -> int:
     breakdowns = sum(len(d.breakdowns) for d in cfg.departments)
     print(f"OK: {len(cfg.departments)} departments, {pages} pages, {len(shown)} KPIs "
           f"({sum(k.scored for k in shown)} scorable), {breakdowns} breakdowns")
+    print(f"  {sum(k.verified for k in shown)} verified against Power BI")
     no_target = sum(1 for k in shown if k.scored and k.target is None)
     if no_target:
         print(f"  {no_target} scorable KPI(s) without a target yet (shown, not scored)")

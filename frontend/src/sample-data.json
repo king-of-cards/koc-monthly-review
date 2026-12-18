@@ -1808,7 +1808,7 @@
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Power BI's 'Not approved' card shows 30; no count tried so far gives 30 (see the fetch notes).",
+     "note": "Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36 workflows / 32 orders active at the Matter Approval step.",
      "values": [
       null,
       null,
@@ -2030,11 +2030,11 @@
      "format": "currency",
      "dir": "higher",
      "combine": "ratio",
-     "target": null,
+     "target": 22560.0,
      "warn": 10,
-     "scored": false,
-     "confirm": true,
-     "verified": false,
+     "scored": true,
+     "confirm": false,
+     "verified": true,
      "snapshot": false,
      "info": false,
      "unavailable": false,
@@ -2134,7 +2134,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 825.0,
+     "target": 2088.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2163,13 +2163,13 @@
       null,
       null,
       null,
-      801.0,
-      809.0,
-      694.0,
-      760.0,
-      779.0,
-      725.0,
-      658.0
+      1550.0,
+      1908.0,
+      1971.0,
+      1644.0,
+      1674.0,
+      1938.0,
+      2494.0
      ],
      "src": {
       "detail": "measure [Gross walkins]",
@@ -2184,7 +2184,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.4914,
+     "target": 0.6367,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2213,13 +2213,13 @@
       null,
       null,
       null,
-      0.5435,
-      0.4719,
-      0.4085,
-      0.415,
-      0.4386,
-      0.5338,
-      0.4963
+      0.5223,
+      0.4521,
+      0.4593,
+      0.4854,
+      0.5908,
+      0.5493,
+      0.5675
      ],
      "src": {
       "detail": "measure [Conversion Rate %]",
@@ -2263,13 +2263,13 @@
       null,
       null,
       null,
-      0.6199,
-      0.6476,
-      0.7714,
-      0.588,
-      0.5823,
-      0.6847,
-      0.6124
+      0.1714,
+      0.2042,
+      0.1556,
+      0.1541,
+      0.1813,
+      0.1621,
+      0.1814
      ],
      "src": {
       "detail": "measure [Non Recorded Orders %]",
@@ -2284,7 +2284,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.3818,
+     "target": 0.2387,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2313,13 +2313,13 @@
       null,
       null,
       null,
-      0.3114,
-      0.3617,
-      0.3625,
-      0.3086,
-      0.3674,
-      0.3465,
-      0.2989
+      0.2656,
+      0.2661,
+      0.2266,
+      0.2697,
+      0.2544,
+      0.2194,
+      0.3019
      ],
      "src": {
       "detail": "measure [Delivered %]",
@@ -2334,7 +2334,7 @@
      "format": "currency",
      "dir": "higher",
      "combine": "sum",
-     "target": 1456700.0,
+     "target": 1034290.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2363,13 +2363,13 @@
       null,
       null,
       null,
-      1552954.7317,
-      1320163.4377,
-      1391846.405,
-      1885158.8361,
-      1410772.4174,
-      1606261.5596,
-      1825770.9557
+      1146383.9367,
+      1230888.5175,
+      1041024.9501,
+      1013260.3314,
+      1106131.9941,
+      1129771.5542,
+      1055165.6205
      ],
      "src": {
       "detail": "measure [Net Total Converted Value]",
@@ -2384,7 +2384,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.304,
+     "target": 0.3109,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2395,31 +2395,31 @@
      "error": null,
      "note": "",
      "values": [
-      0.2913,
-      0.2594,
-      0.3659,
-      0.3524,
-      0.3438,
-      0.2541,
-      0.3602,
-      0.3476,
-      0.3122,
-      0.3472,
-      0.3106,
-      0.2819,
-      0.2666,
-      0.2827,
-      0.2582,
-      0.2957,
-      0.3482,
-      0.3413,
-      0.3603,
-      0.3434,
-      0.2869,
-      0.3234,
-      0.3085,
-      0.3531,
-      0.3195
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0.2542,
+      0.3585,
+      0.3453,
+      0.3369,
+      0.2489,
+      0.3529,
+      0.3406
      ],
      "src": {
       "detail": "measure [POS to GMB conv%]",
@@ -2434,7 +2434,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 9.0,
+     "target": 7.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2466,8 +2466,8 @@
       null,
       null,
       null,
-      8.0,
-      9.0,
+      4.0,
+      6.0,
       null,
       null
      ],
@@ -2484,7 +2484,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.1441,
+     "target": 0.3687,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -2515,10 +2515,10 @@
       null,
       null,
       null,
-      0.1798,
-      0.1325,
-      0.1252,
-      0.1302,
+      0.2956,
+      0.3838,
+      0.3472,
+      0.3554,
       null
      ],
      "src": {
@@ -2717,13 +2717,13 @@
       null,
       null,
       null,
-      161425.0,
-      155376.0,
-      148824.0,
-      156725.0,
-      143319.0,
-      143371.0,
-      142106.0
+      319681.0,
+      382964.0,
+      337046.0,
+      398055.0,
+      388507.0,
+      413055.0,
+      435158.0
      ],
      "src": {
       "detail": "SUM(spin_interaction_outcome[Quantity Difference])",
@@ -2824,402 +2824,402 @@
       [
        18,
        "Sahakar Nagar",
-       395463.5211
+       694793.8764
       ],
       [
        18,
        "Chamrajpet",
-       529796.9753
+       810803.2787
       ],
       [
        18,
        "Mysore",
-       707920.8485
+       482732.3393
       ],
       [
        18,
        "Jayanagar",
-       360527.8179
+       455596.0937
       ],
       [
        18,
        "Bommasandra",
-       509777.468
+       779180.428
       ],
       [
        18,
        "HSR Layout",
-       376251.0949
+       399289.8149
       ],
       [
        18,
        "Hyderabad - Kondhapur",
-       501451.7683
+       803129.9291
       ],
       [
        18,
        "Hoodi(Whitefield)",
-       631508.2906
+       376906.9648
       ],
       [
        18,
        "Visakhapatnam",
-       751534.4297
+       757995.6033
       ],
       [
        18,
        "Hubballi",
-       645164.0874
+       389206.4194
       ],
       [
        19,
        "Sahakar Nagar",
-       493215.2035
+       717290.4849
       ],
       [
        19,
        "Chamrajpet",
-       430434.2547
+       660575.2815
       ],
       [
        19,
        "Jayanagar",
-       337956.732
+       372822.1153
       ],
       [
        19,
        "Bommasandra",
-       482726.5053
+       614061.9222
       ],
       [
        19,
        "HSR Layout",
-       387717.0179
+       358436.6415
       ],
       [
        19,
        "Mysore",
-       884965.6002
+       566153.719
       ],
       [
        19,
        "Visakhapatnam",
-       941324.1058
+       1003366.9049
       ],
       [
        19,
        "Hubballi",
-       463102.5343
+       403196.0224
       ],
       [
        19,
        "Hyderabad - Kondhapur",
-       405306.7905
+       870302.5556
       ],
       [
        19,
        "Hoodi(Whitefield)",
-       873738.1417
+       372759.0328
       ],
       [
        19,
        "Chitradurga",
-       585369.4708
+       449085.506
       ],
       [
        20,
        "Sahakar Nagar",
-       436890.789
+       556557.3753
       ],
       [
        20,
        "Chamrajpet",
-       533531.2809
+       623178.9618
       ],
       [
        20,
        "Jayanagar",
-       444976.8822
+       447246.9976
       ],
       [
        20,
        "Bommasandra",
-       576529.9821
+       710554.0646
       ],
       [
        20,
        "HSR Layout",
-       426911.4365
+       403297.9782
       ],
       [
        20,
        "Mysore",
-       759971.8434
+       540214.0061
       ],
       [
        20,
        "Chitradurga",
-       477093.1097
+       466614.0848
       ],
       [
        20,
        "Visakhapatnam",
-       994963.4098
+       823056.2395
       ],
       [
        20,
        "Hubballi",
-       568575.0822
+       464898.4629
       ],
       [
        20,
        "Hyderabad - Kondhapur",
-       408486.675
+       693954.6851
       ],
       [
        20,
        "Hoodi(Whitefield)",
-       787675.9175
+       440907.0866
       ],
       [
        21,
        "Sahakar Nagar",
-       482740.6741
+       681072.6415
       ],
       [
        21,
        "Chamrajpet",
-       427861.1136
+       821005.0792
       ],
       [
        21,
        "Jayanagar",
-       445639.5343
+       393227.8479
       ],
       [
        21,
        "Bommasandra",
-       503241.2596
+       746867.7872
       ],
       [
        21,
        "HSR Layout",
-       329394.226
+       396143.4275
       ],
       [
        21,
        "Mysore",
-       709973.8023
+       562920.8227
       ],
       [
        21,
        "Hubballi",
-       635813.6419
+       380506.3017
       ],
       [
        21,
        "Hyderabad - Kondhapur",
-       354131.5308
+       764525.1541
       ],
       [
        21,
        "Hoodi(Whitefield)",
-       763478.8545
+       368843.2808
       ],
       [
        21,
        "Visakhapatnam",
-       898346.033
+       992464.6423
       ],
       [
        21,
        "Chitradurga",
-       643363.0
+       451896.0
       ],
       [
        22,
        "Sahakar Nagar",
-       434940.8484
+       602532.0894
       ],
       [
        22,
        "Chamrajpet",
-       433158.2362
+       911397.5734
       ],
       [
        22,
        "Jayanagar",
-       383772.7196
+       407563.0006
       ],
       [
        22,
        "Bommasandra",
-       428973.9401
+       790491.5116
       ],
       [
        22,
        "HSR Layout",
-       380679.0021
+       412456.8189
       ],
       [
        22,
        "Mysore",
-       747270.548
+       534166.3594
       ],
       [
        22,
        "Visakhapatnam",
-       719948.2219
+       920354.4847
       ],
       [
        22,
        "Hubballi",
-       523370.4939
+       446323.7027
       ],
       [
        22,
        "Hyderabad - Kondhapur",
-       396443.1882
+       785230.7156
       ],
       [
        22,
        "Hoodi(Whitefield)",
-       668350.8862
+       451301.0974
       ],
       [
        22,
        "Chitradurga",
-       668593.9226
+       456981.0605
       ],
       [
        22,
        "Banjara Hills Hyderabad",
-       557278.2805
+       602931.3224
       ],
       [
        23,
        "Sahakar Nagar",
-       431623.1634
+       752807.6379
       ],
       [
        23,
        "Chamrajpet",
-       417324.0563
+       630129.9693
       ],
       [
        23,
        "Jayanagar",
-       450675.0
+       384540.0
       ],
       [
        23,
        "HSR Layout",
-       399052.267
+       395980.0468
       ],
       [
        23,
        "Mysore",
-       731377.8013
+       559829.8561
       ],
       [
        23,
        "Chitradurga",
-       535144.9972
+       385616.6684
       ],
       [
        23,
        "Visakhapatnam",
-       1007965.9465
+       928542.4526
       ],
       [
        23,
        "Hubballi",
-       533652.5766
+       427352.1992
       ],
       [
        23,
        "Banjara Hills Hyderabad",
-       639995.4064
+       611395.908
       ],
       [
        23,
        "Hyderabad - Kondhapur",
-       477618.6192
+       688800.5928
       ],
       [
        23,
        "Hoodi(Whitefield)",
-       856511.505
+       425067.0463
       ],
       [
        23,
        "Bommasandra",
-       480262.1389
+       748578.8957
       ],
       [
        24,
        "Sahakar Nagar",
-       437783.9426
+       646257.0662
       ],
       [
        24,
        "Chamrajpet",
-       392510.7512
+       908102.2269
       ],
       [
        24,
        "Jayanagar",
-       365922.4123
+       422856.3198
       ],
       [
        24,
        "Bommasandra",
-       465239.0745
+       800263.2689
       ],
       [
        24,
        "HSR Layout",
-       392480.1496
+       375638.9458
       ],
       [
        24,
        "Mysore",
-       873736.9716
+       440926.6083
       ],
       [
        24,
        "Chitradurga",
-       666045.6643
+       400868.0994
       ],
       [
        24,
        "Visakhapatnam",
-       735594.6074
+       767981.9269
       ],
       [
        24,
        "Hubballi",
-       628293.1308
+       381096.1836
       ],
       [
        24,
        "Banjara Hills Hyderabad",
-       537560.1848
+       477048.0331
       ],
       [
        24,
        "Hyderabad - Kondhapur",
-       443811.1352
+       847540.3848
       ],
       [
        24,
        "Hoodi(Whitefield)",
-       604368.5094
+       343678.9629
       ],
       [
        24,
        null,
-       942860.0
+       486160.0
       ]
      ]
     },
@@ -3239,1277 +3239,1277 @@
       [
        18,
        "Executive 1",
-       0.1285
+       0.4126
       ],
       [
        18,
        "Executive 2",
-       0.2405
+       0.5199
       ],
       [
        18,
        "Executive 3",
-       0.4854
+       0.5482
       ],
       [
        18,
        "Executive 4",
-       0.3846
+       0.5072
       ],
       [
        18,
        "Executive 5",
-       0.5417
+       0.0563
       ],
       [
        18,
        "Executive 6",
-       0.1586
+       0.1875
       ],
       [
        18,
        "Executive 7",
-       0.4581
+       0.1785
       ],
       [
        18,
        "Executive 8",
-       0.3553
+       0.134
       ],
       [
        18,
        "Executive 9",
-       0.1266
+       0.1424
       ],
       [
        18,
        "Executive 10",
-       0.3069
+       0.4797
       ],
       [
        18,
        "Executive 11",
-       0.324
+       0.4834
       ],
       [
        18,
        "Executive 12",
-       0.0536
+       0.431
       ],
       [
        18,
        "Executive 13",
-       0.3594
+       0.2912
       ],
       [
        18,
        "Executive 14",
-       0.2562
+       0.1955
       ],
       [
        18,
        "Executive 15",
-       0.0915
+       0.3212
       ],
       [
        18,
        "Executive 16",
-       0.0657
+       0.1294
       ],
       [
        18,
        "Executive 17",
-       0.5623
+       0.3467
       ],
       [
        18,
        "Executive 18",
-       0.3308
+       0.5124
       ],
       [
        18,
        "Executive 19",
-       0.0686
+       0.4159
       ],
       [
        18,
        "Executive 20",
-       0.2362
+       0.2803
       ],
       [
        18,
        "Executive 21",
-       0.311
+       0.4004
       ],
       [
        18,
        "Executive 22",
-       0.1659
+       0.3853
       ],
       [
        19,
        "Executive 9",
-       0.3547
+       0.2318
       ],
       [
        19,
        "Executive 1",
-       0.5053
+       0.3166
       ],
       [
        19,
        "Executive 2",
-       0.1994
+       0.445
       ],
       [
        19,
        "Executive 10",
-       0.41
+       0.5239
       ],
       [
        19,
        "Executive 18",
-       0.2244
+       0.339
       ],
       [
        19,
        "Executive 22",
-       0.3992
+       0.2894
       ],
       [
        19,
        "Executive 15",
-       0.4475
+       0.5047
       ],
       [
        19,
        "Executive 4",
-       0.0773
+       0.2721
       ],
       [
        19,
        "Executive 11",
-       0.1545
+       0.3285
       ],
       [
        19,
        "Executive 21",
-       0.4119
+       0.4856
       ],
       [
        19,
        "Executive 19",
-       0.3865
+       0.2146
       ],
       [
        19,
        "Executive 23",
-       0.433
+       0.4813
       ],
       [
        19,
        "Executive 14",
-       0.1669
+       0.5371
       ],
       [
        19,
        "Executive 13",
-       0.4695
+       0.2152
       ],
       [
        19,
        "Executive 20",
-       0.0703
+       0.5568
       ],
       [
        19,
        "Executive 3",
-       0.4106
+       0.484
       ],
       [
        19,
        "Executive 16",
-       0.4826
+       0.3892
       ],
       [
        19,
        "Executive 24",
-       0.2161
+       0.378
       ],
       [
        19,
        "Executive 12",
-       0.2869
+       0.4169
       ],
       [
        19,
        "Executive 25",
-       0.08
+       0.1057
       ],
       [
        19,
        "Executive 5",
-       0.1154
+       0.476
       ],
       [
        19,
        "Executive 26",
-       0.5552
+       0.2529
       ],
       [
        19,
        "Executive 8",
-       0.2629
+       0.3592
       ],
       [
        19,
        "Executive 27",
-       0.5894
+       0.282
       ],
       [
        19,
        "Executive 28",
-       0.1061
+       0.403
       ],
       [
        19,
        "Executive 6",
-       0.1335
+       0.3621
       ],
       [
        19,
        "Executive 29",
-       0.4261
+       0.4957
       ],
       [
        19,
        "Executive 7",
-       0.0985
+       0.2956
       ],
       [
        19,
        "Executive 30",
-       0.0598
+       0.3756
       ],
       [
        19,
        "Executive 31",
-       0.4535
+       0.3115
       ],
       [
        19,
        "Executive 32",
-       0.4757
+       0.4045
       ],
       [
        20,
        "Executive 9",
-       0.4513
+       0.0585
       ],
       [
        20,
        "Executive 1",
-       0.4401
+       0.1169
       ],
       [
        20,
        "Executive 5",
-       0.1897
+       0.5283
       ],
       [
        20,
        "Executive 33",
-       0.0563
+       0.4456
       ],
       [
        20,
        "Executive 34",
-       0.4995
+       0.1531
       ],
       [
        20,
        "Executive 35",
-       0.4512
+       0.4425
       ],
       [
        20,
        "Executive 15",
-       0.3175
+       0.0964
       ],
       [
        20,
        "Executive 25",
-       0.3662
+       0.3033
       ],
       [
        20,
        "Executive 11",
-       0.1297
+       0.5804
       ],
       [
        20,
        "Executive 29",
-       0.4047
+       0.0581
       ],
       [
        20,
        "Executive 8",
-       0.2622
+       0.0938
       ],
       [
        20,
        "Executive 27",
-       0.4815
+       0.1413
       ],
       [
        20,
        "Executive 22",
-       0.0834
+       0.0829
       ],
       [
        20,
        "Executive 17",
-       0.5051
+       0.2913
       ],
       [
        20,
        "Executive 28",
-       0.5876
+       0.4885
       ],
       [
        20,
        "Executive 16",
-       0.2197
+       0.3963
       ],
       [
        20,
        "Executive 20",
-       0.2572
+       0.4824
       ],
       [
        20,
        "Executive 36",
-       0.5429
+       0.3617
       ],
       [
        20,
        "Executive 18",
-       0.0509
+       0.5857
       ],
       [
        20,
        "Executive 24",
-       0.3727
+       0.2326
       ],
       [
        20,
        "Executive 6",
-       0.0733
+       0.5072
       ],
       [
        20,
        "Executive 13",
-       0.527
+       0.2857
       ],
       [
        20,
        "Executive 14",
-       0.5182
+       0.4267
       ],
       [
        20,
        "Executive 7",
-       0.5526
+       0.4941
       ],
       [
        20,
        "Executive 32",
-       0.3545
+       0.1947
       ],
       [
        20,
        "Executive 4",
-       0.4626
+       0.4988
       ],
       [
        20,
        "Executive 26",
-       0.3838
+       0.5083
       ],
       [
        20,
        "Executive 3",
-       0.1636
+       0.3645
       ],
       [
        20,
        "Executive 21",
-       0.4854
+       0.4939
       ],
       [
        20,
        "Executive 2",
-       0.4936
+       0.2408
       ],
       [
        20,
        "Executive 12",
-       0.3688
+       0.4886
       ],
       [
        20,
        "Executive 31",
-       0.337
+       0.5624
       ],
       [
        21,
        "Executive 34",
-       0.154
+       0.4227
       ],
       [
        21,
        "Executive 27",
-       0.4356
+       0.1901
       ],
       [
        21,
        "Executive 22",
-       0.2714
+       0.3028
       ],
       [
        21,
        "Executive 7",
-       0.0745
+       0.4747
       ],
       [
        21,
        "Executive 2",
-       0.1084
+       0.5433
       ],
       [
        21,
        "Executive 32",
-       0.1359
+       0.3121
       ],
       [
        21,
        "Executive 37",
-       0.3357
+       0.1558
       ],
       [
        21,
        "Executive 38",
-       0.5947
+       0.2496
       ],
       [
        21,
        "Executive 15",
-       0.362
+       0.3345
       ],
       [
        21,
        "Executive 20",
-       0.2843
+       0.5984
       ],
       [
        21,
        "Executive 4",
-       0.5004
+       0.398
       ],
       [
        21,
        "Executive 26",
-       0.0708
+       0.3785
       ],
       [
        21,
        "Executive 28",
-       0.096
+       0.0613
       ],
       [
        21,
        "Executive 18",
-       0.5289
+       0.5263
       ],
       [
        21,
        "Executive 11",
-       0.5505
+       0.1939
       ],
       [
        21,
        "Executive 8",
-       0.2686
+       0.5706
       ],
       [
        21,
        "Executive 31",
-       0.1915
+       0.5799
       ],
       [
        21,
        "Executive 13",
-       0.576
+       0.1605
       ],
       [
        21,
        "Executive 36",
-       0.2966
+       0.078
       ],
       [
        21,
        "Executive 21",
-       0.5954
+       0.3021
       ],
       [
        21,
        "Executive 39",
-       0.1907
+       0.0853
       ],
       [
        21,
        "Executive 16",
-       0.5475
+       0.116
       ],
       [
        21,
        "Executive 9",
-       0.4825
+       0.3605
       ],
       [
        21,
        "Executive 40",
-       0.592
+       0.4183
       ],
       [
        21,
        "Executive 41",
-       0.4652
+       0.1379
       ],
       [
        21,
        "Executive 25",
-       0.2143
-      ],
-      [
-       21,
-       "Executive 42",
-       0.108
-      ],
-      [
-       21,
-       "Executive 1",
-       0.1183
-      ],
-      [
-       21,
-       "Executive 6",
-       0.1812
-      ],
-      [
-       21,
-       "Executive 29",
-       0.0569
-      ],
-      [
-       21,
-       "Executive 35",
-       0.0698
-      ],
-      [
-       21,
-       "Executive 43",
-       0.5637
-      ],
-      [
-       21,
-       "Executive 3",
-       0.1269
-      ],
-      [
-       21,
-       "Executive 10",
-       0.5608
-      ],
-      [
-       21,
-       "Executive 44",
-       0.2988
-      ],
-      [
-       21,
-       "Executive 12",
-       0.3126
-      ],
-      [
-       21,
-       "Executive 17",
        0.1719
       ],
       [
        21,
+       "Executive 42",
+       0.2436
+      ],
+      [
+       21,
+       "Executive 1",
+       0.5105
+      ],
+      [
+       21,
+       "Executive 6",
+       0.4403
+      ],
+      [
+       21,
+       "Executive 29",
+       0.0807
+      ],
+      [
+       21,
+       "Executive 35",
+       0.5667
+      ],
+      [
+       21,
+       "Executive 43",
+       0.3753
+      ],
+      [
+       21,
+       "Executive 3",
+       0.2282
+      ],
+      [
+       21,
+       "Executive 10",
+       0.3147
+      ],
+      [
+       21,
+       "Executive 44",
+       0.1287
+      ],
+      [
+       21,
+       "Executive 12",
+       0.4445
+      ],
+      [
+       21,
+       "Executive 17",
+       0.5602
+      ],
+      [
+       21,
        "Executive 45",
-       0.3544
+       0.5267
       ],
       [
        21,
        "Executive 46",
-       0.1965
+       0.296
       ],
       [
        21,
        "Executive 24",
-       0.1991
+       0.5132
       ],
       [
        21,
        "Executive 47",
-       0.1423
+       0.2369
       ],
       [
        21,
        "Executive 5",
-       0.5467
+       0.3955
       ],
       [
        22,
        "Executive 34",
-       0.0813
+       0.0812
       ],
       [
        22,
        "Executive 1",
-       0.1661
+       0.1296
       ],
       [
        22,
        "Executive 47",
-       0.1918
+       0.2765
       ],
       [
        22,
        "Executive 35",
-       0.5951
+       0.5118
       ],
       [
        22,
        "Executive 2",
-       0.1037
+       0.3201
       ],
       [
        22,
        "Executive 16",
-       0.0816
+       0.1128
       ],
       [
        22,
        "Executive 38",
-       0.5882
+       0.5423
       ],
       [
        22,
        "Executive 3",
-       0.2375
+       0.3126
       ],
       [
        22,
        "Executive 32",
-       0.5077
+       0.1609
       ],
       [
        22,
        "Executive 48",
-       0.2894
+       0.5989
       ],
       [
        22,
        "Executive 39",
-       0.3642
+       0.2092
       ],
       [
        22,
        "Executive 41",
-       0.4737
+       0.4496
       ],
       [
        22,
        "Executive 49",
-       0.0936
+       0.0588
       ],
       [
        22,
        "Executive 46",
-       0.3225
+       0.1271
       ],
       [
        22,
        "Executive 33",
-       0.3868
+       0.3396
       ],
       [
        22,
        "Executive 15",
-       0.3706
+       0.5516
       ],
       [
        22,
        "Executive 4",
-       0.453
+       0.1259
       ],
       [
        22,
        "Executive 26",
-       0.0805
+       0.4414
       ],
       [
        22,
        "Executive 11",
-       0.513
+       0.0981
       ],
       [
        22,
        "Executive 27",
-       0.0585
+       0.2006
       ],
       [
        22,
        "Executive 18",
-       0.5296
+       0.4393
       ],
       [
        22,
        "Executive 20",
-       0.5074
+       0.1613
       ],
       [
        22,
        "Executive 31",
-       0.2541
+       0.2745
       ],
       [
        22,
        "Executive 6",
-       0.3359
+       0.4959
       ],
       [
        22,
        "Executive 17",
-       0.1164
+       0.5255
       ],
       [
        22,
        "Executive 25",
-       0.526
+       0.5506
       ],
       [
        22,
        "Executive 37",
-       0.2598
+       0.1964
       ],
       [
        22,
        "Executive 22",
-       0.53
+       0.2519
       ],
       [
        22,
        "Executive 7",
-       0.3323
+       0.3772
       ],
       [
        22,
        "Executive 36",
-       0.0614
+       0.2952
       ],
       [
        22,
        "Executive 30",
-       0.1503
+       0.443
       ],
       [
        22,
        "Executive 45",
-       0.4994
+       0.2265
       ],
       [
        22,
        "Executive 13",
-       0.4344
+       0.4632
       ],
       [
        22,
        "Executive 50",
-       0.3797
+       0.5747
       ],
       [
        22,
        "Executive 8",
-       0.4365
+       0.3418
       ],
       [
        22,
        "Executive 24",
-       0.4444
+       0.5821
       ],
       [
        22,
        "Executive 12",
-       0.3215
+       0.1065
       ],
       [
        22,
        "Executive 29",
-       0.1171
+       0.0665
       ],
       [
        22,
        "Executive 21",
-       0.3755
+       0.1573
       ],
       [
        22,
        "Executive 5",
-       0.3651
+       0.3671
       ],
       [
        22,
        "Executive 43",
-       0.5043
+       0.1066
       ],
       [
        22,
        "Executive 44",
-       0.2813
+       0.0748
       ],
       [
        22,
        "Executive 51",
-       0.2676
+       0.3254
       ],
       [
        22,
        "Executive 52",
-       0.2362
+       0.2731
       ],
       [
        23,
        "Executive 34",
-       0.2896
+       0.5236
       ],
       [
        23,
        "Executive 27",
-       0.552
+       0.4606
       ],
       [
        23,
        "Executive 15",
-       0.0795
+       0.5657
       ],
       [
        23,
        "Executive 8",
-       0.5639
+       0.5118
       ],
       [
        23,
        "Executive 18",
-       0.398
+       0.5677
       ],
       [
        23,
        "Executive 53",
-       0.0881
+       0.1822
       ],
       [
        23,
        "Executive 17",
-       0.0615
+       0.5897
       ],
       [
        23,
        "Executive 36",
-       0.4771
+       0.4983
       ],
       [
        23,
        "Executive 4",
-       0.4951
+       0.3346
       ],
       [
        23,
        "Executive 11",
-       0.0689
+       0.1871
       ],
       [
        23,
        "Executive 20",
-       0.4231
+       0.2504
       ],
       [
        23,
        "Executive 6",
-       0.5584
+       0.2882
       ],
       [
        23,
        "Executive 48",
-       0.3362
+       0.1267
       ],
       [
        23,
        "Executive 31",
-       0.2081
+       0.5653
       ],
       [
        23,
        "Executive 37",
-       0.1162
+       0.5364
       ],
       [
        23,
        "Executive 50",
-       0.3326
+       0.4029
       ],
       [
        23,
        "Executive 24",
-       0.3436
+       0.2004
       ],
       [
        23,
        "Executive 30",
-       0.1223
+       0.3917
       ],
       [
        23,
        "Executive 54",
-       0.2086
+       0.2885
       ],
       [
        23,
        "Executive 42",
-       0.3505
+       0.218
       ],
       [
        23,
        "Executive 49",
-       0.3636
+       0.3769
       ],
       [
        23,
        "Executive 55",
-       0.4407
+       0.1976
       ],
       [
        23,
        "Executive 32",
-       0.387
+       0.1316
       ],
       [
        23,
        "Executive 52",
-       0.1832
+       0.2115
       ],
       [
        23,
        "Executive 5",
-       0.2607
+       0.1839
       ],
       [
        23,
        "Executive 56",
-       0.244
+       0.5119
       ],
       [
        23,
        "Executive 12",
-       0.3562
+       0.4077
       ],
       [
        23,
        "Executive 10",
-       0.5931
+       0.3035
       ],
       [
        23,
        "Executive 26",
-       0.1372
+       0.3079
       ],
       [
        23,
        "Executive 21",
-       0.292
+       0.1719
       ],
       [
        23,
        "Executive 51",
-       0.2919
+       0.3721
       ],
       [
        23,
        "Executive 25",
-       0.1738
+       0.524
       ],
       [
        23,
        "Executive 29",
-       0.135
+       0.3203
       ],
       [
        23,
        "Executive 39",
-       0.4214
+       0.2125
       ],
       [
        23,
        "Executive 33",
-       0.5017
+       0.0867
       ],
       [
        23,
        "Executive 43",
-       0.4588
+       0.0841
       ],
       [
        23,
        "Executive 22",
-       0.4817
+       0.4545
       ],
       [
        23,
        "Executive 7",
-       0.12
+       0.5776
       ],
       [
        23,
        "Executive 3",
-       0.4711
+       0.2354
       ],
       [
        23,
        "Executive 47",
-       0.5795
+       0.389
       ],
       [
        23,
        "Executive 46",
-       0.481
+       0.3348
       ],
       [
        23,
        "Executive 57",
-       0.2588
+       0.4678
       ],
       [
        23,
        "Executive 58",
-       0.4477
+       0.4397
       ],
       [
        23,
        "Executive 59",
-       0.3554
+       0.529
       ],
       [
        24,
        "Executive 33",
-       0.4829
+       0.3722
       ],
       [
        24,
        "Executive 18",
-       0.2942
+       0.3646
       ],
       [
        24,
        "Executive 8",
-       0.1297
+       0.53
       ],
       [
        24,
        "Executive 25",
-       0.0984
+       0.2988
       ],
       [
        24,
        "Executive 53",
-       0.5139
+       0.2111
       ],
       [
        24,
        "Executive 7",
-       0.1624
+       0.2615
       ],
       [
        24,
        "Executive 43",
-       0.0559
+       0.5173
       ],
       [
        24,
        "Executive 56",
-       0.3235
+       0.1513
       ],
       [
        24,
        "Executive 4",
-       0.3462
+       0.3665
       ],
       [
        24,
        "Executive 30",
-       0.3345
+       0.5561
       ],
       [
        24,
        "Executive 11",
-       0.2467
+       0.511
       ],
       [
        24,
        "Executive 52",
-       0.5713
+       0.2845
       ],
       [
        24,
        "Executive 26",
-       0.1044
+       0.0761
       ],
       [
        24,
        "Executive 27",
-       0.3587
+       0.5562
       ],
       [
        24,
        "Executive 20",
-       0.5805
+       0.5991
       ],
       [
        24,
        "Executive 31",
-       0.3935
+       0.4269
       ],
       [
        24,
        "Executive 51",
-       0.3416
+       0.3771
       ],
       [
        24,
        "Executive 41",
-       0.2249
+       0.4221
       ],
       [
        24,
        "Executive 5",
-       0.3319
+       0.2559
       ],
       [
        24,
        "Executive 49",
-       0.4294
+       0.3657
       ],
       [
        24,
        "Executive 37",
-       0.5385
+       0.3177
       ],
       [
        24,
        "Executive 55",
-       0.2095
+       0.5979
       ],
       [
        24,
        "Executive 60",
-       0.1535
+       0.4987
       ],
       [
        24,
        "Executive 24",
-       0.3817
+       0.5881
       ],
       [
        24,
        "Executive 6",
-       0.4001
+       0.1108
       ],
       [
        24,
        "Executive 21",
-       0.4832
+       0.5013
       ],
       [
        24,
        "Executive 22",
-       0.0522
+       0.2815
       ],
       [
        24,
        "Executive 48",
-       0.3724
+       0.3314
       ],
       [
        24,
        "Executive 12",
-       0.3238
+       0.1503
       ],
       [
        24,
        "Executive 10",
-       0.4057
+       0.2443
       ],
       [
        24,
        "Executive 36",
-       0.366
+       0.0733
       ],
       [
        24,
        "Executive 29",
-       0.1362
+       0.2187
       ],
       [
        24,
        "Executive 15",
-       0.1051
+       0.2175
       ],
       [
        24,
        "Executive 59",
-       0.5027
+       0.4175
       ],
       [
        24,
        "Executive 42",
-       0.0842
+       0.3543
       ],
       [
        24,
        "Executive 54",
-       0.2276
+       0.3423
       ],
       [
        24,
        "Executive 61",
-       0.1432
+       0.2761
       ],
       [
        24,
        "Executive 62",
-       0.5471
+       0.4677
       ],
       [
        24,
        "Executive 3",
-       0.2974
+       0.1438
       ],
       [
        24,
        "Executive 63",
-       0.5398
+       0.3872
       ]
      ]
     }
@@ -4576,11 +4576,11 @@
       null,
       null,
       null,
-      21829.0,
-      21750.0,
-      21168.0,
-      23746.0,
-      20424.0
+      13177.0,
+      18660.0,
+      18303.0,
+      16607.0,
+      20736.0
      ],
      "src": {
       "detail": "measure [Total attended chats]",
@@ -4595,7 +4595,7 @@
      "format": "minutes",
      "dir": "lower",
      "combine": "average",
-     "target": 7.3083,
+     "target": 23.4915,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4626,11 +4626,11 @@
       null,
       null,
       null,
-      7.064,
-      6.2047,
-      7.2077,
-      7.5547,
-      7.1309
+      23.4682,
+      27.3423,
+      24.7706,
+      24.2014,
+      25.0227
      ],
      "src": {
       "detail": "measure [Response time (min)]",
@@ -4645,7 +4645,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.2789,
+     "target": 0.1982,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4676,11 +4676,11 @@
       null,
       null,
       null,
-      0.2542,
-      0.2208,
-      0.2805,
-      0.2343,
-      0.3005
+      0.2263,
+      0.175,
+      0.1899,
+      0.2371,
+      0.178
      ],
      "src": {
       "detail": "measure [Conversion Rate (%)]",
@@ -4695,7 +4695,7 @@
      "format": "currency",
      "dir": "higher",
      "combine": "sum",
-     "target": 100710.0,
+     "target": 209710.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4722,15 +4722,15 @@
       null,
       null,
       null,
-      80522.862,
-      78549.4715,
-      87307.0425,
-      86406.0759,
-      79379.7205,
-      70956.9608,
-      79011.0893,
-      93831.7501,
-      99744.4682
+      196066.66,
+      200475.9869,
+      212454.4307,
+      245747.1064,
+      251797.0016,
+      240078.8805,
+      221614.8097,
+      202848.1408,
+      240371.9028
      ],
      "src": {
       "detail": "measure [Net Conversion]",
@@ -4773,10 +4773,10 @@
       null,
       null,
       null,
-      8321.1213,
-      8213.9573,
-      8418.6702,
-      7483.2856,
+      22377.5565,
+      28686.9036,
+      26023.4564,
+      29596.1583,
       null,
       null,
       null,
@@ -4795,7 +4795,7 @@
      "format": "currency",
      "dir": "lower",
      "combine": "sum",
-     "target": 41420.0,
+     "target": 7210.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -4823,12 +4823,12 @@
       null,
       null,
       null,
-      25034.1217,
-      29132.7112,
-      35192.0263,
-      27020.6452,
-      33366.0018,
-      39886.1142,
+      7903.9762,
+      8085.3136,
+      8388.309,
+      7640.4355,
+      8213.3217,
+      6632.0404,
       null,
       null
      ],
@@ -4972,7 +4972,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 1910.0,
+     "target": 3025.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5007,7 +5007,7 @@
       null,
       null,
       null,
-      2161.0
+      2982.0
      ],
      "src": {
       "detail": "measure [Total Voice Call]",
@@ -5022,7 +5022,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "ratio",
-     "target": 0.7327,
+     "target": 0.7943,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5057,7 +5057,7 @@
       null,
       null,
       null,
-      0.7804331590739357
+      0.8998831320607713
      ],
      "num": [
       null,
@@ -5084,7 +5084,7 @@
       null,
       null,
       null,
-      1045.0
+      2310.0
      ],
      "den": [
       null,
@@ -5111,7 +5111,7 @@
       null,
       null,
       null,
-      1339.0
+      2567.0
      ],
      "src": {
       "detail": "ratio: Incoming Calls Attended + Outgoing Calls Attended ÷ Total Calls",
@@ -5126,7 +5126,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 45.0,
+     "target": 76.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5161,7 +5161,7 @@
       null,
       null,
       null,
-      48.0
+      69.0
      ],
      "src": {
       "detail": "measure [Unique Missed Calls]",
@@ -5176,7 +5176,7 @@
      "format": "minutes",
      "dir": "higher",
      "combine": "average",
-     "target": 1.4005,
+     "target": 0.9102,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5211,7 +5211,7 @@
       null,
       null,
       null,
-      1.4248
+      0.8531
      ],
      "src": {
       "detail": "AVERAGE(Callyzer[Duration (mins)])",
@@ -5261,7 +5261,7 @@
       null,
       null,
       null,
-      574.0
+      107.0
      ],
      "src": {
       "detail": "measure [Unique Unknown Numbers]",
@@ -5276,7 +5276,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 26.0,
+     "target": 70.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5311,7 +5311,7 @@
       null,
       null,
       null,
-      27.0
+      77.0
      ],
      "src": {
       "detail": "measure [Converted Present in POS Count]",
@@ -5326,7 +5326,7 @@
      "format": "currency",
      "dir": "higher",
      "combine": "sum",
-     "target": 452780.0,
+     "target": 1793550.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5361,7 +5361,7 @@
       null,
       null,
       null,
-      405507.2273
+      1631893.0637
      ],
      "src": {
       "detail": "measure [Order Value from POS (Unknown)]",
@@ -5411,7 +5411,7 @@
       null,
       null,
       null,
-      0.7809730155603702
+      0.6667822468793343
      ],
      "num": [
       null,
@@ -5438,7 +5438,7 @@
       null,
       null,
       null,
-      3965.0
+      1923.0
      ],
      "den": [
       null,
@@ -5465,7 +5465,7 @@
       null,
       null,
       null,
-      5077.0
+      2884.0
      ],
      "src": {
       "detail": "ratio: Calls Responded ÷ Missed Calls",
@@ -5512,7 +5512,7 @@
      "format": "currency",
      "dir": "lower",
      "combine": "sum",
-     "target": 102790.0,
+     "target": 323960.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5525,29 +5525,29 @@
      "values": [
       null,
       null,
-      99723.0,
-      105448.0,
-      114066.0,
-      122633.0,
-      118636.0,
-      137276.0,
-      104090.0,
-      102013.0,
-      121382.0,
-      91446.0,
-      115048.0,
-      106897.0,
-      111084.0,
-      110422.0,
-      89653.0,
-      91391.0,
-      112482.0,
-      89773.0,
-      96652.0,
-      96854.0,
-      83477.0,
-      95667.0,
-      89965.0
+      283738.0,
+      298774.0,
+      378108.0,
+      361459.0,
+      311372.0,
+      311728.0,
+      351909.0,
+      272089.0,
+      320191.0,
+      280795.0,
+      281251.0,
+      234019.0,
+      289536.0,
+      328865.0,
+      285081.0,
+      291438.0,
+      365720.0,
+      304613.0,
+      364512.0,
+      337952.0,
+      314871.0,
+      368800.0,
+      429893.0
      ],
      "src": {
       "detail": "measure [Total Amount Spent for Social Media]",
@@ -5562,7 +5562,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 1862.0,
+     "target": 6346.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5573,31 +5573,31 @@
      "error": null,
      "note": "",
      "values": [
-      2022.0,
+      6154.0,
       null,
-      1773.0,
-      1733.0,
-      1962.0,
-      1660.0,
-      2135.0,
-      2334.0,
-      2331.0,
-      2052.0,
-      2624.0,
-      2754.0,
-      2725.0,
-      2691.0,
-      2665.0,
-      2769.0,
-      2475.0,
-      2897.0,
-      2441.0,
-      2231.0,
-      2109.0,
-      2372.0,
-      2099.0,
-      2058.0,
-      1783.0
+      4644.0,
+      4999.0,
+      5010.0,
+      4318.0,
+      4949.0,
+      4654.0,
+      4544.0,
+      5156.0,
+      4388.0,
+      4416.0,
+      4916.0,
+      6214.0,
+      5003.0,
+      5842.0,
+      5850.0,
+      5607.0,
+      6124.0,
+      6951.0,
+      6070.0,
+      7383.0,
+      7253.0,
+      6914.0,
+      5849.0
      ],
      "src": {
       "detail": "SUM(Master[Messages])",
@@ -5612,7 +5612,7 @@
      "format": "currency",
      "dir": "lower",
      "combine": "ratio",
-     "target": 50.3175,
+     "target": 72.2446,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5625,83 +5625,83 @@
      "values": [
       null,
       null,
-      43.914492610837435,
-      49.33508641975308,
-      43.73244531688166,
-      52.55621911922663,
-      48.12354933726068,
-      50.55171977744057,
-      52.123811011323696,
-      46.94619538537064,
-      50.08106823266219,
-      43.24838932806325,
-      57.09805476326298,
-      51.61175099488346,
-      58.043494595985585,
-      43.89276357827476,
-      52.368706467661696,
-      54.04228016359918,
-      48.04222222222222,
-      44.46138872043663,
-      45.4145269286754,
-      45.208936464088396,
-      54.696312138728324,
-      44.40699507389162,
-      55.40770370370371
+      61.60260869565217,
+      77.04559333333333,
+      78.44247037914693,
+      67.14080375083724,
+      62.81571721311476,
+      63.90519306540583,
+      71.2815436746988,
+      78.44090309822018,
+      73.45900826446281,
+      79.44438436830835,
+      64.41383851753805,
+      66.83602336211275,
+      75.7735054945055,
+      73.65022090517242,
+      68.49773981603154,
+      74.28537037037037,
+      67.06920058139535,
+      61.14026447462473,
+      68.68711432506888,
+      60.88680224403927,
+      73.1717660167131,
+      67.00035202086049,
+      70.38098529411765
      ],
      "num": [
       null,
       null,
-      89146.42,
-      79922.84,
-      77974.95,
-      97859.68,
-      98027.67,
-      99940.75,
-      133489.08,
-      95629.4,
-      89544.95,
-      87534.74,
-      100092.89,
-      90785.07,
-      112778.51,
-      82430.61,
-      105261.1,
-      105706.7,
-      89502.66,
-      73316.83,
-      93599.34,
-      98193.81,
-      94624.62,
-      90146.2,
-      112200.6
+      97763.34,
+      115568.39,
+      132410.89,
+      100241.22,
+      91962.21,
+      81095.69,
+      94661.89,
+      118994.85,
+      115551.02,
+      148402.11,
+      97329.31,
+      131600.13,
+      137907.78,
+      136694.81,
+      104253.56,
+      116330.89,
+      92287.22,
+      85535.23,
+      99733.69,
+      86824.58,
+      131343.32,
+      102778.54,
+      143577.21
      ],
      "den": [
-      1697.0,
+      1833.0,
       null,
-      2030.0,
-      1620.0,
-      1783.0,
-      1862.0,
-      2037.0,
-      1977.0,
-      2561.0,
-      2037.0,
-      1788.0,
-      2024.0,
-      1753.0,
-      1759.0,
-      1943.0,
-      1878.0,
-      2010.0,
-      1956.0,
-      1863.0,
-      1649.0,
-      2061.0,
-      2172.0,
-      1730.0,
-      2030.0,
-      2025.0
+      1587.0,
+      1500.0,
+      1688.0,
+      1493.0,
+      1464.0,
+      1269.0,
+      1328.0,
+      1517.0,
+      1573.0,
+      1868.0,
+      1511.0,
+      1969.0,
+      1820.0,
+      1856.0,
+      1522.0,
+      1566.0,
+      1376.0,
+      1399.0,
+      1452.0,
+      1426.0,
+      1795.0,
+      1534.0,
+      2040.0
      ],
      "src": {
       "detail": "ratio: Ad Spend ÷ Leads",
@@ -5716,7 +5716,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.5193,
+     "target": 0.3105,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5727,31 +5727,31 @@
      "error": null,
      "note": "",
      "values": [
-      0.4939,
-      0.4876,
-      0.5071,
-      0.4964,
-      0.4448,
-      0.5231,
-      0.4309,
-      0.5174,
-      0.5273,
-      0.5297,
-      0.4407,
-      0.5291,
-      0.5682,
-      0.4681,
-      0.4347,
-      0.4815,
-      0.5612,
-      0.4068,
-      0.3834,
-      0.4724,
-      0.5067,
-      0.5294,
-      0.4508,
-      0.5705,
-      0.4252
+      0.2758,
+      0.2255,
+      0.3275,
+      0.2871,
+      0.3345,
+      0.2302,
+      0.2927,
+      0.305,
+      0.2608,
+      0.2344,
+      0.2414,
+      0.2399,
+      0.3098,
+      0.234,
+      0.3151,
+      0.2713,
+      0.2842,
+      0.2898,
+      0.2861,
+      0.2975,
+      0.2913,
+      0.261,
+      0.3069,
+      0.2528,
+      0.3036
      ],
      "src": {
       "detail": "measure [CTR %]",
@@ -5816,7 +5816,7 @@
      "format": "percent",
      "dir": "higher",
      "combine": "average",
-     "target": 0.1074,
+     "target": 0.2841,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5827,31 +5827,31 @@
      "error": null,
      "note": "",
      "values": [
-      0.1021,
-      0.0985,
-      0.1197,
-      0.1222,
-      0.1043,
-      0.1406,
-      0.1131,
-      0.1028,
-      0.1041,
-      0.1309,
-      0.1397,
-      0.1034,
-      0.097,
-      0.1329,
-      0.1073,
-      0.1426,
-      0.1195,
-      0.1261,
-      0.1121,
-      0.1339,
-      0.1177,
-      0.1111,
-      0.1389,
-      0.1008,
-      0.1307
+      0.351,
+      0.3769,
+      0.3105,
+      0.2884,
+      0.3194,
+      0.3723,
+      0.2699,
+      0.2543,
+      0.3134,
+      0.3361,
+      0.3512,
+      0.2991,
+      0.3784,
+      0.2821,
+      0.349,
+      0.2646,
+      0.2567,
+      0.2702,
+      0.2608,
+      0.3167,
+      0.3235,
+      0.2762,
+      0.3721,
+      0.2995,
+      0.2721
      ],
      "src": {
       "detail": "measure [Profile Visit Rate]",
@@ -5866,7 +5866,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 14884167.0,
+     "target": 37912604.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5877,31 +5877,31 @@
      "error": null,
      "note": "",
      "values": [
-      20696366.0,
-      17367080.0,
-      18993074.0,
-      19404770.0,
-      16423657.0,
-      16656288.0,
-      14720666.0,
-      17980637.0,
-      19119493.0,
-      16107873.0,
-      16350971.0,
-      14966865.0,
-      18801696.0,
-      15659414.0,
-      18553173.0,
-      16387131.0,
-      15798488.0,
-      18354714.0,
-      17369818.0,
-      16535102.0,
-      15041822.0,
-      20814572.0,
-      15001791.0,
-      18480090.0,
-      16395766.0
+      20987947.0,
+      22935503.0,
+      23102510.0,
+      21211509.0,
+      21677473.0,
+      18856762.0,
+      19301542.0,
+      20190510.0,
+      23480146.0,
+      22890814.0,
+      26278432.0,
+      33742399.0,
+      28341280.0,
+      27416602.0,
+      27018670.0,
+      29920384.0,
+      27163105.0,
+      29594460.0,
+      29747269.0,
+      40146809.0,
+      37268903.0,
+      35017974.0,
+      36289764.0,
+      35891749.0,
+      43181257.0
      ],
      "src": {
       "detail": "measure [Paid reach]",
@@ -5916,7 +5916,7 @@
      "format": "number",
      "dir": "higher",
      "combine": "sum",
-     "target": 3266474.0,
+     "target": 6070106.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5927,31 +5927,31 @@
      "error": null,
      "note": "",
      "values": [
-      3877354.0,
-      3965541.0,
-      4960255.0,
-      5194850.0,
-      4470677.0,
-      5381233.0,
-      4481971.0,
-      4837300.0,
-      4612704.0,
-      5429482.0,
-      5110104.0,
-      4235525.0,
-      3868688.0,
-      3920395.0,
-      3710829.0,
-      3091670.0,
-      3416969.0,
-      3599819.0,
-      4072443.0,
-      4179622.0,
-      3388848.0,
-      3130457.0,
-      3278639.0,
-      3291634.0,
-      2705588.0
+      3803473.0,
+      4368383.0,
+      5418201.0,
+      5094533.0,
+      4826919.0,
+      4110483.0,
+      4421674.0,
+      5108301.0,
+      5327818.0,
+      5989760.0,
+      4971850.0,
+      6130066.0,
+      7203915.0,
+      5258647.0,
+      6486712.0,
+      5583206.0,
+      5191244.0,
+      4189109.0,
+      5170065.0,
+      5300589.0,
+      5366588.0,
+      5413390.0,
+      5629689.0,
+      6688791.0,
+      5912258.0
      ],
      "src": {
       "detail": "measure [Organic reach]",
@@ -5966,7 +5966,7 @@
      "format": "currency",
      "dir": "lower",
      "combine": "sum",
-     "target": 167400.0,
+     "target": 144730.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -5980,11 +5980,9 @@
       null,
       null,
       null,
-      122337.0,
+      146189.0,
       null,
-      108681.0,
-      null,
-      null,
+      114530.0,
       null,
       null,
       null,
@@ -5994,13 +5992,15 @@
       null,
       null,
       null,
-      124663.0,
       null,
-      102999.0,
-      137116.0,
-      120189.0,
-      138590.0,
-      154706.0,
+      null,
+      127707.0,
+      null,
+      125021.0,
+      122018.0,
+      134593.0,
+      133488.0,
+      146897.0,
       null
      ],
      "src": {
@@ -6052,7 +6052,7 @@
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Monthly snapshot dated the 1st, counting 'Employee Current Status' = Active Employee, as the Power BI card does. That status is today's, so older months count only people still active now.",
+     "note": "History counts only people active today; earlier months are understated.",
      "values": [
       null,
       null,
@@ -6065,20 +6065,20 @@
       null,
       null,
       null,
-      22.0,
-      21.0,
-      23.0,
-      23.0,
-      24.0,
-      22.0,
-      21.0,
-      18.0,
-      23.0,
-      23.0,
-      23.0,
-      25.0,
-      24.0,
-      28.0
+      134.0,
+      123.0,
+      124.0,
+      171.0,
+      161.0,
+      161.0,
+      195.0,
+      190.0,
+      178.0,
+      193.0,
+      184.0,
+      166.0,
+      174.0,
+      204.0
      ],
      "src": {
       "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\"",
@@ -6094,6 +6094,80 @@
      "page": "Main Dashboard",
      "format": "percent",
      "dir": "lower",
+     "combine": "average",
+     "target": 0.702,
+     "warn": 10,
+     "scored": true,
+     "confirm": false,
+     "verified": true,
+     "snapshot": false,
+     "info": false,
+     "unavailable": false,
+     "error": null,
+     "note": "",
+     "values": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      0.6104,
+      0.5994,
+      0.5376,
+      0.5185,
+      0.7085,
+      0.6121,
+      0.6109,
+      0.6117,
+      0.6809,
+      0.5418,
+      0.5258,
+      0.683,
+      0.5955,
+      0.6391
+     ],
+     "src": {
+      "detail": "measure [Net Attrition %]",
+      "filters": [],
+      "date_column": "Date Dim[Date]",
+      "date_guessed": false
+     }
+    },
+    {
+     "name": "Attendance %",
+     "page": "Main Dashboard",
+     "format": "percent",
+     "dir": "higher",
+     "combine": "sum",
+     "target": null,
+     "warn": 10,
+     "scored": false,
+     "confirm": true,
+     "verified": false,
+     "snapshot": false,
+     "info": false,
+     "unavailable": true,
+     "error": null,
+     "note": "No attendance measure in the HR dataset yet.",
+     "values": null,
+     "src": {
+      "detail": "no source yet",
+      "filters": [],
+      "date_column": null,
+      "date_guessed": false
+     }
+    },
+    {
+     "name": "Retention %",
+     "page": "Main Dashboard",
+     "format": "percent",
+     "dir": "higher",
      "combine": "average",
      "target": 0.7518,
      "warn": 10,
@@ -6133,80 +6207,6 @@
       0.6779
      ],
      "src": {
-      "detail": "measure [Net Attrition %]",
-      "filters": [],
-      "date_column": "Date Dim[Date]",
-      "date_guessed": false
-     }
-    },
-    {
-     "name": "Attendance %",
-     "page": "Main Dashboard",
-     "format": "percent",
-     "dir": "higher",
-     "combine": "sum",
-     "target": null,
-     "warn": 10,
-     "scored": false,
-     "confirm": true,
-     "verified": false,
-     "snapshot": false,
-     "info": false,
-     "unavailable": true,
-     "error": null,
-     "note": "No attendance measure in the HR dataset yet.",
-     "values": null,
-     "src": {
-      "detail": "no source yet",
-      "filters": [],
-      "date_column": null,
-      "date_guessed": false
-     }
-    },
-    {
-     "name": "Retention %",
-     "page": "Main Dashboard",
-     "format": "percent",
-     "dir": "higher",
-     "combine": "average",
-     "target": 0.3254,
-     "warn": 10,
-     "scored": true,
-     "confirm": false,
-     "verified": true,
-     "snapshot": false,
-     "info": false,
-     "unavailable": false,
-     "error": null,
-     "note": "",
-     "values": [
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      0.4109,
-      0.464,
-      0.4574,
-      0.3565,
-      0.4444,
-      0.3925,
-      0.418,
-      0.371,
-      0.3931,
-      0.388,
-      0.3948,
-      0.3346,
-      0.3649,
-      0.4262
-     ],
-     "src": {
       "detail": "measure [Net Retention %]",
       "filters": [],
       "date_column": "Date Dim[Date]",
@@ -6241,20 +6241,20 @@
       null,
       null,
       null,
-      11.0,
-      11.0,
-      11.0,
-      10.0,
-      12.0,
-      10.0,
-      12.0,
-      11.0,
-      10.0,
-      10.0,
-      11.0,
-      10.0,
-      11.0,
-      9.0
+      25.0,
+      29.0,
+      23.0,
+      25.0,
+      24.0,
+      25.0,
+      33.0,
+      27.0,
+      31.0,
+      26.0,
+      28.0,
+      29.0,
+      32.0,
+      32.0
      ],
      "src": {
       "detail": "measure [New Joiners Count]",
@@ -6269,7 +6269,7 @@
      "format": "number",
      "dir": "lower",
      "combine": "sum",
-     "target": 11.0,
+     "target": 6.0,
      "warn": 10,
      "scored": true,
      "confirm": false,
@@ -6291,20 +6291,20 @@
       null,
       null,
       null,
-      9.0,
-      9.0,
-      9.0,
-      8.0,
+      5.0,
+      6.0,
+      5.0,
+      5.0,
+      6.0,
+      6.0,
+      6.0,
+      6.0,
+      6.0,
+      5.0,
+      6.0,
       7.0,
-      8.0,
-      9.0,
-      7.0,
-      10.0,
-      8.0,
-      9.0,
-      11.0,
-      12.0,
-      9.0
+      6.0,
+      6.0
      ],
      "src": {
       "detail": "measure [Early Resigned Employee Count]",
@@ -6381,57 +6381,57 @@
       [
        11,
        "HR",
-       8.0
+       7.0
       ],
       [
        12,
        "HR",
-       7.0
-      ],
-      [
-       13,
-       "HR",
-       9.0
-      ],
-      [
-       14,
-       "HR",
-       10.0
-      ],
-      [
-       15,
-       "HR",
-       9.0
-      ],
-      [
-       16,
-       "HR",
-       10.0
-      ],
-      [
-       17,
-       "HR",
-       10.0
-      ],
-      [
-       18,
-       "HR",
-       9.0
-      ],
-      [
-       19,
-       "HR",
        8.0
       ],
       [
        13,
+       "HR",
+       7.0
+      ],
+      [
+       14,
+       "HR",
+       8.0
+      ],
+      [
+       15,
+       "HR",
+       7.0
+      ],
+      [
+       16,
+       "HR",
+       9.0
+      ],
+      [
+       17,
+       "HR",
+       9.0
+      ],
+      [
+       18,
+       "HR",
+       8.0
+      ],
+      [
+       19,
+       "HR",
+       9.0
+      ],
+      [
+       13,
        "IT",
-       5.0
+       7.0
       ],
       [
        11,
        "Management and Digital Mkt",
-       5.0
+       3.0
       ],
       [
        12,
@@ -6441,27 +6441,27 @@
       [
        13,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        14,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        15,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        16,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        17,
        "Management and Digital Mkt",
-       3.0
+       4.0
       ],
       [
        18,
@@ -6471,22 +6471,22 @@
       [
        19,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        20,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        21,
        "Management and Digital Mkt",
-       4.0
+       3.0
       ],
       [
        22,
        "Management and Digital Mkt",
-       5.0
+       4.0
       ],
       [
        23,
@@ -6501,7 +6501,7 @@
       [
        11,
        "Wholesale/Operation Mgt Head",
-       9.0
+       6.0
       ],
       [
        12,
@@ -6516,57 +6516,57 @@
       [
        14,
        "Wholesale/Operation Mgt Head",
-       7.0
+       6.0
       ],
       [
        15,
        "Wholesale/Operation Mgt Head",
-       10.0
+       7.0
       ],
       [
        16,
        "Wholesale/Operation Mgt Head",
-       10.0
+       6.0
       ],
       [
        17,
        "Wholesale/Operation Mgt Head",
-       10.0
+       7.0
       ],
       [
        18,
        "Wholesale/Operation Mgt Head",
-       10.0
+       6.0
       ],
       [
        19,
        "Wholesale/Operation Mgt Head",
-       10.0
+       9.0
       ],
       [
        20,
        "Wholesale/Operation Mgt Head",
-       8.0
+       6.0
       ],
       [
        21,
        "Wholesale/Operation Mgt Head",
-       10.0
+       8.0
       ],
       [
        22,
        "Wholesale/Operation Mgt Head",
-       10.0
+       7.0
       ],
       [
        23,
        "Wholesale/Operation Mgt Head",
-       9.0
+       7.0
       ],
       [
        24,
        "Wholesale/Operation Mgt Head",
-       9.0
+       7.0
       ],
       [
        20,
@@ -6576,160 +6576,160 @@
       [
        21,
        "HR",
-       8.0
+       7.0
       ],
       [
        22,
        "HR",
-       10.0
+       9.0
       ],
       [
        23,
        "HR",
-       10.0
+       8.0
       ],
       [
        24,
        "HR",
-       9.0
+       7.0
       ],
       [
        14,
        "IT",
-       4.0
+       6.0
       ],
       [
        11,
        "Digital Marketing",
-       9.0
-      ],
-      [
-       11,
-       "Wholesale",
-       3.0
-      ],
-      [
-       12,
-       "Wholesale",
-       3.0
-      ],
-      [
-       13,
-       "Wholesale",
-       3.0
-      ],
-      [
-       14,
-       "Wholesale",
-       3.0
-      ],
-      [
-       15,
-       "Wholesale",
-       3.0
-      ],
-      [
-       16,
-       "Wholesale",
-       3.0
-      ],
-      [
-       17,
-       "Wholesale",
-       3.0
-      ],
-      [
-       18,
-       "Wholesale",
-       3.0
-      ],
-      [
-       19,
-       "Wholesale",
-       3.0
-      ],
-      [
-       20,
-       "Wholesale",
-       3.0
-      ],
-      [
-       11,
-       "Retail",
-       6.0
-      ],
-      [
-       24,
-       "Digital Marketing",
-       9.0
-      ],
-      [
-       12,
-       "Retail",
-       6.0
-      ],
-      [
-       13,
-       "Retail",
-       6.0
-      ],
-      [
-       14,
-       "Retail",
-       7.0
-      ],
-      [
-       15,
-       "Retail",
-       6.0
-      ],
-      [
-       16,
-       "Retail",
-       7.0
-      ],
-      [
-       17,
-       "Retail",
-       6.0
-      ],
-      [
-       18,
-       "Retail",
-       6.0
-      ],
-      [
-       19,
-       "Retail",
-       6.0
-      ],
-      [
-       20,
-       "Retail",
-       7.0
-      ],
-      [
-       21,
-       "Retail",
-       6.0
-      ],
-      [
-       22,
-       "Retail",
-       6.0
-      ],
-      [
-       23,
-       "Retail",
-       6.0
-      ],
-      [
-       24,
-       "Retail",
        7.0
       ],
       [
        11,
+       "Wholesale",
+       7.0
+      ],
+      [
+       12,
+       "Wholesale",
+       6.0
+      ],
+      [
+       13,
+       "Wholesale",
+       5.0
+      ],
+      [
+       14,
+       "Wholesale",
+       7.0
+      ],
+      [
+       15,
+       "Wholesale",
+       5.0
+      ],
+      [
+       16,
+       "Wholesale",
+       5.0
+      ],
+      [
+       17,
+       "Wholesale",
+       7.0
+      ],
+      [
+       18,
+       "Wholesale",
+       7.0
+      ],
+      [
+       19,
+       "Wholesale",
+       5.0
+      ],
+      [
+       20,
+       "Wholesale",
+       6.0
+      ],
+      [
+       11,
+       "Retail",
+       5.0
+      ],
+      [
+       24,
+       "Digital Marketing",
+       10.0
+      ],
+      [
+       12,
+       "Retail",
+       4.0
+      ],
+      [
+       13,
+       "Retail",
+       4.0
+      ],
+      [
+       14,
+       "Retail",
+       5.0
+      ],
+      [
+       15,
+       "Retail",
+       4.0
+      ],
+      [
+       16,
+       "Retail",
+       5.0
+      ],
+      [
+       17,
+       "Retail",
+       5.0
+      ],
+      [
+       18,
+       "Retail",
+       5.0
+      ],
+      [
+       19,
+       "Retail",
+       4.0
+      ],
+      [
+       20,
+       "Retail",
+       4.0
+      ],
+      [
+       21,
+       "Retail",
+       5.0
+      ],
+      [
+       22,
+       "Retail",
+       5.0
+      ],
+      [
+       23,
+       "Retail",
+       4.0
+      ],
+      [
+       24,
+       "Retail",
+       4.0
+      ],
+      [
+       11,
        "Accounts",
        7.0
       ],
@@ -6741,92 +6741,92 @@
       [
        13,
        "Accounts",
-       9.0
+       8.0
       ],
       [
        14,
-       "Accounts",
-       7.0
-      ],
-      [
-       15,
-       "Accounts",
-       7.0
-      ],
-      [
-       16,
-       "Accounts",
-       7.0
-      ],
-      [
-       17,
        "Accounts",
        8.0
       ],
       [
        15,
+       "Accounts",
+       8.0
+      ],
+      [
+       16,
+       "Accounts",
+       8.0
+      ],
+      [
+       17,
+       "Accounts",
+       7.0
+      ],
+      [
+       15,
        "IT",
-       5.0
+       7.0
       ],
       [
        16,
        "IT",
-       4.0
+       7.0
       ],
       [
        17,
        "IT",
-       4.0
+       7.0
       ],
       [
        12,
        "Digital Marketing",
-       9.0
+       10.0
       ],
       [
        13,
        "Digital Marketing",
-       8.0
+       9.0
       ],
       [
        14,
        "Digital Marketing",
-       10.0
+       9.0
       ],
       [
        21,
        "Wholesale",
-       3.0
+       5.0
       ],
       [
        22,
        "Wholesale",
-       4.0
+       6.0
       ],
       [
        23,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        24,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        18,
        "Accounts",
-       10.0
+       7.0
       ],
       [
        19,
        "Accounts",
-       8.0
+       9.0
       ],
       [
        20,
        "Accounts",
-       8.0
+       7.0
       ],
       [
        21,
@@ -6836,27 +6836,27 @@
       [
        22,
        "Accounts",
-       8.0
+       7.0
       ],
       [
        23,
        "Accounts",
-       7.0
+       9.0
       ],
       [
        18,
        "IT",
-       4.0
+       5.0
       ],
       [
        19,
        "IT",
-       5.0
+       6.0
       ],
       [
        20,
        "IT",
-       4.0
+       5.0
       ],
       [
        21,
@@ -6866,17 +6866,17 @@
       [
        15,
        "Digital Marketing",
-       10.0
+       7.0
       ],
       [
        16,
        "Digital Marketing",
-       8.0
+       9.0
       ],
       [
        17,
        "Digital Marketing",
-       10.0
+       7.0
       ],
       [
        18,
@@ -6886,12 +6886,12 @@
       [
        24,
        "Accounts",
-       8.0
+       7.0
       ],
       [
        22,
        "IT",
-       5.0
+       7.0
       ],
       [
        19,
@@ -6901,17 +6901,17 @@
       [
        23,
        "IT",
-       5.0
+       6.0
       ],
       [
        24,
        "IT",
-       5.0
+       7.0
       ],
       [
        20,
        "Digital Marketing",
-       10.0
+       9.0
       ],
       [
        21,
@@ -6926,7 +6926,7 @@
       [
        23,
        "Digital Marketing",
-       10.0
+       9.0
       ]
      ]
     },
@@ -6946,257 +6946,257 @@
       [
        11,
        "Corporate",
-       5.0
+       4.0
       ],
       [
        11,
        "HSR Layout",
-       6.0
-      ],
-      [
-       12,
-       "HSR Layout",
-       6.0
-      ],
-      [
-       13,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       14,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       15,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       16,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       17,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       18,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       19,
-       "HSR Layout",
-       6.0
-      ],
-      [
-       20,
-       "HSR Layout",
-       6.0
-      ],
-      [
-       21,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       22,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       23,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       24,
-       "HSR Layout",
-       6.0
-      ],
-      [
-       21,
-       "Jayanagar",
-       5.0
-      ],
-      [
-       22,
-       "Jayanagar",
-       5.0
-      ],
-      [
-       23,
-       "Jayanagar",
-       7.0
-      ],
-      [
-       24,
-       "Jayanagar",
-       6.0
-      ],
-      [
-       20,
-       "Kondapur (hyderabad)",
-       4.0
-      ],
-      [
-       23,
-       "Sahakar Nagar",
-       3.0
-      ],
-      [
-       24,
-       "Sahakar Nagar",
-       4.0
-      ],
-      [
-       14,
-       "Mysore",
-       3.0
-      ],
-      [
-       15,
-       "Mysore",
-       4.0
-      ],
-      [
-       16,
-       "Mysore",
-       4.0
-      ],
-      [
-       17,
-       "Mysore",
-       3.0
-      ],
-      [
-       18,
-       "Mysore",
-       3.0
-      ],
-      [
-       19,
-       "Mysore",
-       3.0
-      ],
-      [
-       20,
-       "Mysore",
-       5.0
-      ],
-      [
-       21,
-       "Mysore",
-       3.0
-      ],
-      [
-       22,
-       "Mysore",
-       4.0
-      ],
-      [
-       23,
-       "Mysore",
-       4.0
-      ],
-      [
-       24,
-       "Mysore",
-       4.0
-      ],
-      [
-       12,
-       "Corporate",
-       5.0
-      ],
-      [
-       21,
-       "Kondapur (hyderabad)",
-       5.0
-      ],
-      [
-       13,
-       "Corporate",
-       4.0
-      ],
-      [
-       22,
-       "Kondapur (hyderabad)",
-       4.0
-      ],
-      [
-       14,
-       "Corporate",
-       4.0
-      ],
-      [
-       23,
-       "Kondapur (hyderabad)",
-       4.0
-      ],
-      [
-       15,
-       "Corporate",
-       3.0
-      ],
-      [
-       16,
-       "Corporate",
-       4.0
-      ],
-      [
-       17,
-       "Corporate",
-       4.0
-      ],
-      [
-       18,
-       "Corporate",
-       4.0
-      ],
-      [
-       19,
-       "Corporate",
-       3.0
-      ],
-      [
-       20,
-       "Corporate",
-       4.0
-      ],
-      [
-       14,
-       "Chamarajpet",
-       7.0
-      ],
-      [
-       15,
-       "Chamarajpet",
-       7.0
-      ],
-      [
-       21,
-       "Corporate",
-       4.0
-      ],
-      [
-       16,
-       "Chamarajpet",
        8.0
       ],
       [
+       12,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       13,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       14,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       15,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       16,
+       "HSR Layout",
+       7.0
+      ],
+      [
+       17,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       18,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       19,
+       "HSR Layout",
+       7.0
+      ],
+      [
+       20,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       21,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       22,
+       "HSR Layout",
+       8.0
+      ],
+      [
+       23,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       24,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       21,
+       "Jayanagar",
+       6.0
+      ],
+      [
+       22,
+       "Jayanagar",
+       5.0
+      ],
+      [
+       23,
+       "Jayanagar",
+       5.0
+      ],
+      [
+       24,
+       "Jayanagar",
+       5.0
+      ],
+      [
+       20,
+       "Kondapur (hyderabad)",
+       8.0
+      ],
+      [
+       23,
+       "Sahakar Nagar",
+       4.0
+      ],
+      [
+       24,
+       "Sahakar Nagar",
+       5.0
+      ],
+      [
+       14,
+       "Mysore",
+       4.0
+      ],
+      [
+       15,
+       "Mysore",
+       5.0
+      ],
+      [
+       16,
+       "Mysore",
+       4.0
+      ],
+      [
+       17,
+       "Mysore",
+       3.0
+      ],
+      [
+       18,
+       "Mysore",
+       4.0
+      ],
+      [
+       19,
+       "Mysore",
+       4.0
+      ],
+      [
+       20,
+       "Mysore",
+       4.0
+      ],
+      [
+       21,
+       "Mysore",
+       5.0
+      ],
+      [
+       22,
+       "Mysore",
+       4.0
+      ],
+      [
+       23,
+       "Mysore",
+       4.0
+      ],
+      [
+       24,
+       "Mysore",
+       4.0
+      ],
+      [
+       12,
+       "Corporate",
+       5.0
+      ],
+      [
+       21,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       13,
+       "Corporate",
+       5.0
+      ],
+      [
+       22,
+       "Kondapur (hyderabad)",
+       6.0
+      ],
+      [
+       14,
+       "Corporate",
+       4.0
+      ],
+      [
+       23,
+       "Kondapur (hyderabad)",
+       8.0
+      ],
+      [
+       15,
+       "Corporate",
+       5.0
+      ],
+      [
+       16,
+       "Corporate",
+       4.0
+      ],
+      [
+       17,
+       "Corporate",
+       4.0
+      ],
+      [
+       18,
+       "Corporate",
+       4.0
+      ],
+      [
+       19,
+       "Corporate",
+       4.0
+      ],
+      [
+       20,
+       "Corporate",
+       3.0
+      ],
+      [
+       14,
+       "Chamarajpet",
+       4.0
+      ],
+      [
+       15,
+       "Chamarajpet",
+       4.0
+      ],
+      [
+       21,
+       "Corporate",
+       4.0
+      ],
+      [
+       16,
+       "Chamarajpet",
+       3.0
+      ],
+      [
        17,
        "Chamarajpet",
-       7.0
+       3.0
       ],
       [
        22,
        "Corporate",
-       3.0
+       5.0
       ],
       [
        23,
@@ -7206,112 +7206,112 @@
       [
        20,
        "Chamarajpet",
-       7.0
+       3.0
       ],
       [
        24,
        "Corporate",
-       4.0
+       5.0
       ],
       [
        11,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        12,
        "Vizag",
-       5.0
+       4.0
       ],
       [
        13,
        "Vizag",
-       7.0
+       4.0
       ],
       [
        14,
        "Vizag",
-       5.0
+       4.0
       ],
       [
        15,
        "Vizag",
-       6.0
+       5.0
       ],
       [
        16,
        "Vizag",
-       6.0
+       5.0
       ],
       [
        17,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        18,
        "Vizag",
-       7.0
+       5.0
       ],
       [
        19,
        "Vizag",
-       6.0
+       5.0
       ],
       [
        20,
        "Vizag",
-       7.0
+       3.0
       ],
       [
        21,
        "Vizag",
-       7.0
+       4.0
       ],
       [
        22,
        "Vizag",
-       6.0
+       5.0
       ],
       [
        23,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        24,
        "Vizag",
-       5.0
+       3.0
       ],
       [
        11,
        "Jayanagar",
-       6.0
+       5.0
       ],
       [
        12,
        "Jayanagar",
-       7.0
+       4.0
       ],
       [
        13,
        "Jayanagar",
-       5.0
+       4.0
       ],
       [
        14,
        "Jayanagar",
-       7.0
+       5.0
       ],
       [
        15,
        "Jayanagar",
-       7.0
+       5.0
       ],
       [
        16,
        "Jayanagar",
-       6.0
+       5.0
       ],
       [
        17,
@@ -7321,37 +7321,37 @@
       [
        18,
        "Jayanagar",
-       7.0
+       5.0
       ],
       [
        19,
        "Jayanagar",
-       5.0
+       4.0
       ],
       [
        20,
        "Jayanagar",
-       7.0
+       5.0
       ],
       [
        19,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        22,
        "Sahakar Nagar",
-       3.0
+       4.0
       ],
       [
        24,
        "Bommasandra",
-       3.0
+       6.0
       ],
       [
        11,
        "Mysore",
-       5.0
+       4.0
       ],
       [
        12,
@@ -7366,117 +7366,117 @@
       [
        11,
        "Chamarajpet",
-       7.0
+       4.0
       ],
       [
        12,
        "Chamarajpet",
-       6.0
+       3.0
       ],
       [
        13,
        "Chamarajpet",
-       8.0
+       3.0
       ],
       [
        18,
        "Chamarajpet",
-       7.0
+       3.0
       ],
       [
        19,
        "Chamarajpet",
-       8.0
+       3.0
       ],
       [
        21,
        "Chamarajpet",
-       7.0
+       3.0
       ],
       [
        22,
        "Chamarajpet",
-       7.0
+       3.0
       ],
       [
        23,
        "Chamarajpet",
-       7.0
+       4.0
       ],
       [
        24,
        "Chamarajpet",
-       8.0
+       4.0
       ],
       [
        13,
        "Kondapur (hyderabad)",
-       5.0
+       8.0
       ],
       [
        14,
        "Kondapur (hyderabad)",
-       4.0
+       6.0
       ],
       [
        15,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        16,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        17,
        "Kondapur (hyderabad)",
-       5.0
+       6.0
       ],
       [
        18,
        "Kondapur (hyderabad)",
-       4.0
+       8.0
       ],
       [
        21,
        "Sahakar Nagar",
-       3.0
+       4.0
       ],
       [
        23,
        "Bommasandra",
-       4.0
+       6.0
       ],
       [
        16,
        "Hoodi Whitefield",
-       7.0
+       5.0
       ],
       [
        17,
        "Hoodi Whitefield",
-       8.0
+       6.0
       ],
       [
        18,
        "Hoodi Whitefield",
-       8.0
+       7.0
       ],
       [
        19,
        "Hoodi Whitefield",
-       7.0
+       5.0
       ],
       [
        20,
        "Hoodi Whitefield",
-       8.0
+       6.0
       ],
       [
        21,
        "Hoodi Whitefield",
-       6.0
+       7.0
       ],
       [
        22,
@@ -7486,52 +7486,52 @@
       [
        23,
        "Hoodi Whitefield",
-       8.0
+       6.0
       ],
       [
        24,
        "Hoodi Whitefield",
-       6.0
+       7.0
       ],
       [
        12,
        "Hubbali",
-       3.0
+       6.0
       ],
       [
        13,
        "Hubbali",
-       4.0
+       5.0
       ],
       [
        14,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        15,
        "Hubbali",
-       4.0
+       5.0
       ],
       [
        16,
        "Hubbali",
-       4.0
+       5.0
       ],
       [
        17,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        18,
        "Hubbali",
-       3.0
+       5.0
       ],
       [
        19,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        20,
@@ -7541,62 +7541,62 @@
       [
        21,
        "Hubbali",
-       4.0
+       5.0
       ],
       [
        22,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        23,
        "Hubbali",
-       3.0
+       6.0
       ],
       [
        24,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        11,
        "Kamaksipalya",
-       5.0
+       4.0
       ],
       [
        12,
        "Kamaksipalya",
-       6.0
+       4.0
       ],
       [
        13,
        "Kamaksipalya",
-       5.0
+       4.0
       ],
       [
        14,
        "Kamaksipalya",
-       5.0
+       4.0
       ],
       [
        15,
        "Kamaksipalya",
-       6.0
+       4.0
       ],
       [
        16,
        "Kamaksipalya",
-       6.0
+       4.0
       ],
       [
        17,
        "Kamaksipalya",
-       6.0
+       4.0
       ],
       [
        18,
        "Kamaksipalya",
-       6.0
+       4.0
       ],
       [
        19,
@@ -7606,7 +7606,7 @@
       [
        20,
        "Kamaksipalya",
-       5.0
+       3.0
       ],
       [
        21,
@@ -7616,22 +7616,22 @@
       [
        22,
        "Kamaksipalya",
-       5.0
+       3.0
       ],
       [
        23,
+       "Kamaksipalya",
+       3.0
+      ],
+      [
+       24,
        "Kamaksipalya",
        4.0
       ],
       [
        24,
-       "Kamaksipalya",
-       5.0
-      ],
-      [
-       24,
        "Kondapur (hyderabad)",
-       5.0
+       7.0
       ]
      ]
     },
@@ -7651,132 +7651,132 @@
       [
        11,
        "Female",
-       19.0
+       24.0
       ],
       [
        11,
        "Male",
-       22.0
+       29.0
       ],
       [
        12,
        "Female",
-       18.0
+       30.0
       ],
       [
        13,
        "Female",
-       22.0
+       26.0
       ],
       [
        12,
        "Male",
-       21.0
+       31.0
       ],
       [
        14,
        "Female",
-       16.0
+       32.0
       ],
       [
        14,
        "Male",
-       25.0
+       36.0
       ],
       [
        15,
        "Male",
+       28.0
+      ],
+      [
+       15,
+       "Female",
        27.0
       ],
       [
-       15,
-       "Female",
-       21.0
-      ],
-      [
        16,
        "Female",
-       20.0
+       29.0
       ],
       [
        17,
        "Female",
-       18.0
+       32.0
       ],
       [
        16,
        "Male",
-       30.0
+       36.0
       ],
       [
        17,
        "Male",
-       30.0
+       32.0
       ],
       [
        18,
        "Female",
-       24.0
+       32.0
       ],
       [
        19,
        "Female",
-       20.0
+       28.0
       ],
       [
        20,
        "Female",
-       20.0
+       23.0
       ],
       [
        21,
        "Female",
-       22.0
+       31.0
       ],
       [
        20,
        "Male",
-       24.0
+       30.0
       ],
       [
        22,
        "Female",
-       19.0
+       29.0
       ],
       [
        23,
        "Female",
-       17.0
+       33.0
       ],
       [
        24,
        "Female",
-       20.0
+       32.0
       ],
       [
        13,
        "Male",
-       22.0
+       30.0
       ],
       [
        18,
        "Male",
-       22.0
+       26.0
       ],
       [
        19,
        "Male",
-       26.0
+       27.0
       ],
       [
        21,
        "Male",
-       30.0
+       34.0
       ],
       [
        22,
        "Male",
-       30.0
+       31.0
       ],
       [
        23,
@@ -7786,7 +7786,7 @@
       [
        24,
        "Male",
-       21.0
+       29.0
       ]
      ]
     }
@@ -7796,32 +7796,35 @@
  "fb": {
   "source": "rules (no AI key set)",
   "period": "November 2026",
-  "overall_summary": "November 2026: overall health 65/100 (26.5 of 41 = 65). 23 of 41 scored KPIs are on track, 7 need watching and 11 are off track. 12 KPIs are still to be confirmed against Power BI; 11 have no data for this period; 1 has an error in the source.",
+  "overall_summary": "November 2026: overall health 65/100 (27.5 of 42 = 65). 21 of 42 scored KPIs are on track, 13 need watching and 8 are off track. 11 KPIs are still to be confirmed against Power BI; 11 have no data for this period; 1 has an error in the source.",
   "top_priorities": [
-   "Social Media Ads · CTR %: 42.5% vs target 51.9% (off track).",
-   "Social Media Ads · Cost per Lead: ₹55 vs target ₹50 (off track).",
+   "Customer Support · Conversion Rate: 17.8% vs target 19.8% (off track).",
    "Logistics · Shipping Cost / Order (Domestic): ₹731 vs target ₹620 (off track).",
-   "Social Media Ads · Organic reach: 27,05,588 vs target 32,66,474 (off track).",
-   "Store Sales (POS) · Delivered %: 29.9% vs target 38.2% (off track).",
+   "Social Media Ads · Ad Spend: ₹4,29,893 vs target ₹3,23,960 (off track).",
    "Logistics · Avg Delivery Days: 18.1 days vs target 16.4 days (off track).",
-   "Store Sales (POS) · Gross Walk-ins: 658 vs target 825 (off track).",
    "Amazon · Delivered Value: ₹6,027 vs target ₹6,760 (off track).",
    "Production Workflow · Cancelled: 118 vs target 104 (off track).",
    "Amazon · Cancelled Orders: 4 vs target 3 (off track).",
-   "Sales Calls · Order Value from POS (Unknown): ₹4,05,507 vs target ₹4,52,780 (off track).",
-   "Social Media Ads · Leads: 1,783 vs target 1,862 (watch).",
+   "Store Sales (POS) · Conversion Rate %: 56.8% vs target 63.7% (off track).",
+   "Social Media Ads · Leads: 5,849 vs target 6,346 (watch).",
+   "Social Media Ads · Organic reach: 59,12,258 vs target 60,70,106 (watch).",
+   "Social Media Ads · Profile Visit Rate: 27.2% vs target 28.4% (watch).",
    "Logistics · Profit: ₹1,07,232 vs target ₹1,10,280 (watch).",
    "Production Workflow · Orders Completed: 2,210 vs target 2,272 (watch).",
+   "Customer Support · Avg Response Time: 25.0 min vs target 23.5 min (watch).",
    "Logistics · RTO %: 81.0% vs target 76.6% (watch).",
-   "Sales Calls · Missed Calls: 48 vs target 45 (watch).",
+   "Sales Calls · Total Calls: 2,982 vs target 3,025 (watch).",
+   "Sales Calls · Avg Call Duration: 0.9 min vs target 0.9 min (watch).",
+   "Sales Calls · Order Value from POS (Unknown): ₹16,31,893 vs target ₹17,93,550 (watch).",
    "Amazon · Delivered %: 28.2% vs target 30.1% (watch).",
-   "Customer Support · Net Conversion: ₹99,744 vs target ₹1,00,710 (watch).",
-   "Check the 12 KPIs marked 'to confirm' against Power BI (output/fetch/verify.md)."
+   "HR · Retention %: 67.8% vs target 75.2% (watch).",
+   "Social Media Ads · CTR %: 30.4% vs target 31.1% (watch).",
+   "Check the 11 KPIs marked 'to confirm' against Power BI (output/fetch/verify.md)."
   ],
   "cross_department_insights": [
-   "Biggest improvement vs previous period: Social Media Ads · Profile Visit Rate (13.1%, +29.7% vs previous period).",
-   "Biggest decline vs previous period: Social Media Ads · CTR % (42.5%, -25.5% vs previous period).",
-   "No data this period (11): Store Sales (POS) · Photographer's conversion, Store Sales (POS) · Visited %, Store Sales (POS) · Total Abandoned Carts, Store Sales (POS) · Recovered %, Store Sales (POS) · WhatsApp messages sent, Customer Support · Cancelled Amount, Customer Support · Net pending amount, Customer Support · Conversion Rate %, Customer Support · Converted count, Social Media Ads · Engagement rate, Social Media Ads · Influencers cost."
+   "Biggest improvement vs the previous period: Store Sales (POS) · Delivered % rose 37.6% to 30.2% (better).",
+   "Biggest decline vs the previous period: Customer Support · Conversion Rate fell 24.9% to 17.8% (worse).",
+   "No data this period (5): Store Sales (POS) · Photographer's conversion, Store Sales (POS) · Visited %, Customer Support · Cancelled Amount, Customer Support · Net pending amount, Social Media Ads · Influencers cost."
   ],
   "action_plan": [
    {
@@ -7881,13 +7884,7 @@
    {
     "priority": "High",
     "department": "Store Sales (POS)",
-    "action": "Bring Gross Walk-ins back to target (825).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "High",
-    "department": "Store Sales (POS)",
-    "action": "Bring Delivered % back to target (38.2%).",
+    "action": "Bring Conversion Rate % back to target (63.7%).",
     "owner": "Store manager"
    },
    {
@@ -7899,44 +7896,68 @@
    {
     "priority": "Medium",
     "department": "Customer Support",
-    "action": "Bring Net Conversion back to target (₹1,00,710).",
+    "action": "Bring Avg Response Time back to target (23.5 min).",
+    "owner": "Support lead"
+   },
+   {
+    "priority": "High",
+    "department": "Customer Support",
+    "action": "Bring Conversion Rate back to target (19.8%).",
     "owner": "Support lead"
    },
    {
     "priority": "Medium",
     "department": "Sales Calls",
-    "action": "Bring Missed Calls back to target (45).",
-    "owner": "Sales head"
-   },
-   {
-    "priority": "High",
-    "department": "Sales Calls",
-    "action": "Bring Order Value from POS (Unknown) back to target (₹4,52,780).",
+    "action": "Bring Total Calls back to target (3,025).",
     "owner": "Sales head"
    },
    {
     "priority": "Medium",
-    "department": "Social Media Ads",
-    "action": "Bring Leads back to target (1,862).",
-    "owner": "Marketing head"
+    "department": "Sales Calls",
+    "action": "Bring Avg Call Duration back to target (0.9 min).",
+    "owner": "Sales head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Sales Calls",
+    "action": "Bring Order Value from POS (Unknown) back to target (₹17,93,550).",
+    "owner": "Sales head"
    },
    {
     "priority": "High",
     "department": "Social Media Ads",
-    "action": "Bring Cost per Lead back to target (₹50).",
+    "action": "Bring Ad Spend back to target (₹3,23,960).",
     "owner": "Marketing head"
    },
    {
-    "priority": "High",
+    "priority": "Medium",
     "department": "Social Media Ads",
-    "action": "Bring CTR % back to target (51.9%).",
+    "action": "Bring Leads back to target (6,346).",
     "owner": "Marketing head"
    },
    {
-    "priority": "High",
+    "priority": "Medium",
     "department": "Social Media Ads",
-    "action": "Bring Organic reach back to target (32,66,474).",
+    "action": "Bring CTR % back to target (31.1%).",
     "owner": "Marketing head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Social Media Ads",
+    "action": "Bring Profile Visit Rate back to target (28.4%).",
+    "owner": "Marketing head"
+   },
+   {
+    "priority": "Medium",
+    "department": "Social Media Ads",
+    "action": "Bring Organic reach back to target (60,70,106).",
+    "owner": "Marketing head"
+   },
+   {
+    "priority": "Medium",
+    "department": "HR",
+    "action": "Bring Retention % back to target (75.2%).",
+    "owner": "HR head"
    }
   ],
   "sections": {
@@ -7944,7 +7965,7 @@
     "summary": "Health 50/100 (2.5 of 5 = 50): 2 on track, 1 watch, 2 off track.",
     "went_well": [
      "Total Orders on target: 8 vs 8.",
-     "Delivered % improved 4.7% to 28.2%.",
+     "Delivered % rose 4.7% to 28.2% (better).",
      "RTO on target: 1 vs 1."
     ],
     "needs_attention": [
@@ -7966,9 +7987,8 @@
     "needs_attention": [
      "Avg Delivery Days at 18.1 days vs target 16.4 days.",
      "RTO % at 81.0% vs target 76.6%.",
-     "Shipping Cost / Order fell 3.6% to ₹2,681.",
      "Shipping Cost / Order (Domestic) at ₹731 vs target ₹620.",
-     "Shipping Cost / Order (International) fell 2.0% to ₹35,811.",
+     "Shipping Cost / Order (International) rose 2.0% to ₹35,811 (worse).",
      "Profit at ₹1,07,232 vs target ₹1,10,280."
     ],
     "recommendations": [
@@ -7986,9 +8006,8 @@
     ],
     "needs_attention": [
      "Orders Completed at 2,210 vs target 2,272.",
-     "In Progress fell 24.4% to 56.",
-     "Cancelled at 118 vs target 104.",
-     "Avg Order Delay fell 13.8% to 114.5 days."
+     "In Progress rose 24.4% to 56 (worse).",
+     "Cancelled at 118 vs target 104."
     ],
     "recommendations": [
      "Agree a plan for Orders Completed with Production head and review it weekly.",
@@ -7998,33 +8017,30 @@
     ]
    },
    "Store Sales (POS)": {
-    "summary": "Health 71/100 (5 of 7 = 71): 5 on track, 0 watch, 2 off track, 6 to confirm.",
+    "summary": "Health 88/100 (7 of 8 = 88): 7 on track, 0 watch, 1 off track, 5 to confirm.",
     "went_well": [
      "Store Sales on target: ₹2,25,05,631 vs ₹2,11,05,940.",
      "Bills on target: 571 vs 549.",
-     "Conversion Rate % on target: 49.6% vs 49.1%.",
-     "Non Recorded Orders % improved 10.6% to 61.2%.",
-     "Net Total Converted Value on target: ₹18,25,771 vs ₹14,56,700.",
-     "POS to GMB conv% on target: 31.9% vs 30.4%."
+     "AOV on target: ₹25,849 vs ₹22,560.",
+     "Gross Walk-ins on target: 2,494 vs 2,088.",
+     "Conversion Rate % rose 3.3% to 56.8% (better).",
+     "Delivered % on target: 30.2% vs 23.9%.",
+     "Net Total Converted Value on target: ₹10,55,166 vs ₹10,34,290.",
+     "POS to GMB conv% on target: 34.1% vs 31.1%."
     ],
     "needs_attention": [
-     "Store Sales fell 11.3% to ₹2,25,05,631.",
-     "Bills fell 2.1% to 571.",
-     "AOV fell 5.6% to ₹25,849.",
-     "Gross Walk-ins at 658 vs target 825.",
-     "Conversion Rate % fell 7.0% to 49.6%.",
-     "Delivered % at 29.9% vs target 38.2%.",
-     "POS to GMB conv% fell 9.5% to 31.9%.",
+     "Store Sales fell 11.3% to ₹2,25,05,631 (worse).",
+     "Bills fell 2.1% to 571 (worse).",
+     "AOV fell 5.6% to ₹25,849 (worse).",
+     "Conversion Rate % at 56.8% vs target 63.7%.",
+     "Net Total Converted Value fell 6.6% to ₹10,55,166 (worse).",
+     "POS to GMB conv% fell 3.5% to 34.1% (worse).",
      "Photographer's conversion: no data for November 2026.",
-     "Visited %: no data for November 2026.",
-     "Quantity Difference fell 0.9% to 1,42,106.",
-     "Distinct Pincode Count: error in the Power BI source."
+     "Visited %: no data for November 2026."
     ],
     "recommendations": [
-     "Confirm AOV against Power BI before it is scored.",
-     "Agree a plan for Gross Walk-ins with Store manager and review it weekly.",
+     "Agree a plan for Conversion Rate % with Store manager and review it weekly.",
      "Confirm Non Recorded Orders % against Power BI before it is scored.",
-     "Agree a plan for Delivered % with Store manager and review it weekly.",
      "Confirm Total Abandoned Carts against Power BI before it is scored.",
      "Confirm Recovered % against Power BI before it is scored.",
      "Confirm Quantity Difference against Power BI before it is scored.",
@@ -8032,76 +8048,82 @@
     ]
    },
    "Customer Support": {
-    "summary": "Health 83/100 (2.5 of 3 = 83): 2 on track, 1 watch, 0 off track, 2 to confirm.",
+    "summary": "Health 50/100 (1.5 of 3 = 50): 1 on track, 1 watch, 1 off track, 2 to confirm.",
     "went_well": [
-     "Avg Response Time on target: 7.1 min vs 7.3 min.",
-     "Conversion Rate on target: 30.0% vs 27.9%.",
-     "Net Conversion improved 6.3% to ₹99,744."
+     "Net Conversion on target: ₹2,40,372 vs ₹2,09,710."
     ],
     "needs_attention": [
-     "Net Conversion at ₹99,744 vs target ₹1,00,710.",
+     "Avg Response Time at 25.0 min vs target 23.5 min.",
+     "Conversion Rate at 17.8% vs target 19.8%.",
      "Cancelled Amount: no data for November 2026.",
      "Net pending amount: no data for November 2026."
     ],
     "recommendations": [
-     "Agree a plan for Net Conversion with Support lead and review it weekly.",
+     "Agree a plan for Avg Response Time with Support lead and review it weekly.",
+     "Agree a plan for Conversion Rate with Support lead and review it weekly.",
      "Confirm Conversion Rate % against Power BI before it is scored.",
      "Confirm Converted count against Power BI before it is scored."
     ]
    },
    "Sales Calls": {
-    "summary": "Health 75/100 (4.5 of 6 = 75): 4 on track, 1 watch, 1 off track, 1 to confirm.",
+    "summary": "Health 75/100 (4.5 of 6 = 75): 3 on track, 3 watch, 0 off track, 1 to confirm.",
     "went_well": [
-     "Total Calls on target: 2,161 vs 1,910.",
-     "Connected % on target: 78.0% vs 73.3%.",
-     "Avg Call Duration on target: 1.4 min vs 1.4 min.",
-     "Converted Present in POS Count on target: 27 vs 26."
+     "Connected % on target: 90.0% vs 79.4%.",
+     "Missed Calls on target: 69 vs 76.",
+     "Converted Present in POS Count on target: 77 vs 70."
     ],
     "needs_attention": [
-     "Missed Calls at 48 vs target 45.",
-     "Order Value from POS (Unknown) at ₹4,05,507 vs target ₹4,52,780."
+     "Total Calls at 2,982 vs target 3,025.",
+     "Avg Call Duration at 0.9 min vs target 0.9 min.",
+     "Order Value from POS (Unknown) at ₹16,31,893 vs target ₹17,93,550."
     ],
     "recommendations": [
-     "Agree a plan for Missed Calls with Sales head and review it weekly.",
+     "Agree a plan for Total Calls with Sales head and review it weekly.",
+     "Agree a plan for Avg Call Duration with Sales head and review it weekly.",
      "Agree a plan for Order Value from POS (Unknown) with Sales head and review it weekly.",
      "Confirm Callback % against Power BI before it is scored."
     ]
    },
    "Social Media Ads": {
-    "summary": "Health 50/100 (3.5 of 7 = 50): 3 on track, 1 watch, 3 off track, 1 to confirm.",
+    "summary": "Health 57/100 (4 of 7 = 57): 2 on track, 4 watch, 1 off track, 1 to confirm.",
     "went_well": [
-     "Ad Spend on target: ₹89,965 vs ₹1,02,790.",
-     "Profile Visit Rate on target: 13.1% vs 10.7%.",
-     "Paid reach on target: 1,63,95,766 vs 1,48,84,167."
+     "Cost per Lead on target: ₹70 vs ₹72.",
+     "CTR % rose 20.1% to 30.4% (better).",
+     "Paid reach on target: 4,31,81,257 vs 3,79,12,604."
     ],
     "needs_attention": [
-     "Leads at 1,783 vs target 1,862.",
-     "Cost per Lead at ₹55 vs target ₹50.",
-     "CTR % at 42.5% vs target 51.9%.",
-     "Paid reach fell 11.3% to 1,63,95,766.",
-     "Organic reach at 27,05,588 vs target 32,66,474.",
+     "Ad Spend at ₹4,29,893 vs target ₹3,23,960.",
+     "Leads at 5,849 vs target 6,346.",
+     "Cost per Lead rose 5.0% to ₹70 (worse).",
+     "CTR % at 30.4% vs target 31.1%.",
+     "Profile Visit Rate at 27.2% vs target 28.4%.",
+     "Organic reach at 59,12,258 vs target 60,70,106.",
      "Influencers cost: no data for November 2026."
     ],
     "recommendations": [
+     "Agree a plan for Ad Spend with Marketing head and review it weekly.",
      "Agree a plan for Leads with Marketing head and review it weekly.",
-     "Agree a plan for Cost per Lead with Marketing head and review it weekly.",
      "Agree a plan for CTR % with Marketing head and review it weekly.",
      "Confirm Engagement rate against Power BI before it is scored.",
+     "Agree a plan for Profile Visit Rate with Marketing head and review it weekly.",
      "Agree a plan for Organic reach with Marketing head and review it weekly."
     ]
    },
    "HR": {
-    "summary": "Health 100/100 (4 of 4 = 100): 4 on track, 0 watch, 0 off track.",
+    "summary": "Health 88/100 (3.5 of 4 = 88): 3 on track, 1 watch, 0 off track.",
     "went_well": [
-     "Attrition % on target: 67.8% vs 75.2%.",
-     "Retention % on target: 42.6% vs 32.5%.",
-     "Early Resignations on target: 9 vs 11.",
+     "Attrition % on target: 63.9% vs 70.2%.",
+     "Retention % rose 14.7% to 67.8% (better).",
+     "Early Resignations on target: 6 vs 6.",
      "On Notice Period on target: 0 vs 1."
     ],
     "needs_attention": [
-     "Attrition % fell 14.7% to 67.8%."
+     "Attrition % rose 7.3% to 63.9% (worse).",
+     "Retention % at 67.8% vs target 75.2%."
     ],
-    "recommendations": []
+    "recommendations": [
+     "Agree a plan for Retention % with HR head and review it weekly."
+    ]
    }
   }
  }
