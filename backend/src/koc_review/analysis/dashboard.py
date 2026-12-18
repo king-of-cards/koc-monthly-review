@@ -53,7 +53,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "name": k.name, "page": k.page, "format": k.format, "dir": k.direction,
                 "combine": k.combine, "target": k.target, "warn": k.warn_pct, "scored": k.scored,
                 "target_source": k.target_source or None, "target_basis": k.target_basis or None,
-                "confirm": bool(r.get("confirm", k.confirm)), "verified": bool(r.get("verified", k.verified)),
+                "confirm": bool(r.get("confirm") or k.confirm), "verified": bool(r.get("verified", k.verified)),
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "settle": k.settle_months or None,

@@ -115,3 +115,13 @@ def test_settle_months_marks_the_report_month_unsettled(fetched, tmp_path):
     r = next(x for x in res["depts"][0]["kpis"] if x["name"] == "Delivered %")
     assert r["state"] == "not_settled" and r["value"] == 0.9
     assert analyze_period(data, 2, 2, "prev")["depts"][0]["kpis"][1]["state"] != "not_settled"
+
+
+def test_confirm_set_in_config_after_the_fetch_still_counts(fetched, tmp_path):
+    result, _ = fetched
+    cfg = write_cfg(tmp_path)
+    o = cfg.departments[0].kpi("Orders")
+    o.confirm, o.scored = True, False             # marked to confirm after the fetch was made
+    data = build_dashboard_data(result, cfg)
+    assert k(data, "Orders")["confirm"] is True
+    assert analyze_period(data, 3, 3, "prev")["depts"][0]["kpis"][0]["state"] == "to_confirm"
