@@ -8,7 +8,8 @@ from fake_http import FakeResponse, FakeSession, ok
 from koc_review.config import Breakdown, ColumnSource, Filter, KPI, load_config
 from koc_review.powerbi.client import PowerBIClient
 from koc_review.powerbi.fetch import (
-    breakdown_query, describe_source, fetch, kpi_query, last_full_month, month_list, save, to_markdown,
+    breakdown_query, describe_source, fetch, filter_dax, kpi_query, last_full_month, month_list, save,
+    to_markdown,
 )
 
 WS = "ws1"
@@ -260,3 +261,29 @@ def test_verify_checklist_headline_kpis_and_alternative():
     assert "| Walk-ins | no data |" in md                    # missing stays "no data", never 0
     assert '| Broken | error |  | D[Date] = Nov 2026; T[x] = "y" |' in md
     assert "Sales by branch: Nakoda | ₹63,35,253 |" in md and "Sales by branch: HSR" in md and "Small" not in md
+
+
+def test_not_in_filter_and_snapshot_query():
+    f = Filter("wf[status]", "not_in", ["CANCELLED", "COMPLETED"])
+    assert filter_dax(f) == """NOT 'wf'[status] IN {"CANCELLED", "COMPLETED"}"""
+    k = KPI(name="Pending", page="P", column=ColumnSource("Jobs", "count_rows"), filters=[f],
+            date_filter="snapshot", combine="last")
+    q = kpi_query(k, ["2026-11"])
+    assert "__start" not in q.split("RETURN")[1] and 'NOT \'wf\'[status] IN' in q
+    assert '{{2026, 11}}' in q
+
+
+def test_snapshot_kpi_is_recorded_for_the_last_month_only():
+    from koc_review.config import Department
+    from koc_review.powerbi.fetch import fetch_department
+    k = KPI(name="Pending", page="P", column=ColumnSource("Jobs", "count_rows"), date_filter="snapshot",
+            combine="last", verified=False)
+    calls = []
+
+    class C:
+        def execute_query(self, ws, ds, dax, name):
+            calls.append(dax)
+            return [{"Y": 2026, "M": 11, "Value": 30}]
+    recs, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
+    assert recs[0]["values"] == [None, None, 30.0] and recs[0]["warnings"] == []
+    assert len(calls) == 1 and "{2026, 9}" not in calls[0]

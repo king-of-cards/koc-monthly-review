@@ -8,7 +8,8 @@ Shape (version 2):
   default {from, to, compare}         the period the written feedback describes
   depts[]  name, report, owner,
            pages[] {name, note, confirm}               every configured page, in order
-           kpis[]  name, page, format, dir, combine, target, warn, scored, confirm, info,
+  depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
+           kpis[]  name, page, format, dir, combine, target, warn, scored, confirm, verified, snapshot, info,
                    unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
            breakdowns[] name, page, format, combine, top, src, error, rows [[month, key, value]]
@@ -50,7 +51,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
             kpis.append({
                 "name": k.name, "page": k.page, "format": k.format, "dir": k.direction,
                 "combine": k.combine, "target": k.target, "warn": k.warn_pct, "scored": k.scored,
-                "confirm": k.confirm, "info": k.info_only, "unavailable": k.unavailable,
+                "confirm": bool(r.get("confirm", k.confirm)), "verified": bool(r.get("verified", k.verified)),
+                "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "values": r.get("values"),
                 **({"num": r.get("numerator"), "den": r.get("denominator")} if k.ratio else {}),
@@ -72,6 +74,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
         pages = [{"name": p, "note": notes[p].note if p in notes else None,
                   "confirm": notes[p].confirm if p in notes else False} for p in cd.pages]
         depts.append({"name": cd.name, "report": cd.report, "owner": cd.owner,
+                      "data_starts": cd.data_starts or None, "note": cd.note or None,
                       "pages": pages, "kpis": kpis, "breakdowns": bds})
 
     rng = _data_range(depts, len(keys))

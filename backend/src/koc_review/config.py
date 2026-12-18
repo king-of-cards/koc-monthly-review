@@ -26,9 +26,11 @@ AGGS = {"sum", "average", "count_rows", "distinct_count"}
 #   ratio    recomputed as sum(numerator) / sum(denominator), never averaged
 #   last     snapshots (headcount, pending at month end): the period's last month
 COMBINES = {"sum", "average", "ratio", "last"}
-FILTER_OPS = {"eq", "ne", "in", "not_blank", "blank"}
-# in_month: date in the month; up_to_month_end: everything up to the month end (snapshots)
-DATE_FILTERS = {"in_month", "up_to_month_end"}
+FILTER_OPS = {"eq", "ne", "in", "not_in", "not_blank", "blank"}
+# in_month: date in the month; up_to_month_end: everything up to the month end;
+# snapshot: no date filter, today's value, shown for the last fetched month only
+DATE_FILTERS = {"in_month", "up_to_month_end", "snapshot"}
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _COLREF = re.compile(r"^'?(?P<table>.+?)'?\[(?P<column>[^\]]+)\]$")
 
@@ -90,6 +92,7 @@ class KPI:
     unavailable: bool = False               # no source yet
     hidden: bool = False                    # helper for a ratio, not shown
     confirm: bool = False                   # shown as "to confirm", never scored until verified
+    verified: bool = False                  # checked against Power BI by hand: shown as "Verified"
     source_error: str = ""                  # known bug in the Power BI measure: "error in source"
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
     note: str = ""
@@ -139,6 +142,8 @@ class Department:
     kpis: list[KPI] = field(default_factory=list)
     breakdowns: list[Breakdown] = field(default_factory=list)
     page_notes: list[PageNote] = field(default_factory=list)
+    data_starts: str = ""                   # YYYY-MM-DD when the source's data begins (partial month)
+    note: str = ""
 
     def kpi(self, name: str) -> KPI:
         return next(k for k in self.kpis if k.name == name)
@@ -209,14 +214,18 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         column=_column(k.get("column"), where), ratio=ratio,
         filters=_filters(k.get("filter"), where),
         combine=k.get("combine") or ("ratio" if ratio else defaults.get("combine", "sum")),
-        date_column=None if ratio or k.get("unavailable") else k.get("date_column", dept.get("date_column")),
+        date_column=None if ratio or k.get("unavailable") or k.get("date_filter") == "snapshot"
+        else k.get("date_column", dept.get("date_column")),
         date_filter=k.get("date_filter", "in_month"),
         # a ratio's date comes from its parts, so it isn't "guessed" itself
-        date_guessed=False if ratio or k.get("unavailable")
+        # (a verified KPI's date column has been checked against Power BI)
+        date_guessed=False if ratio or k.get("unavailable") or k.get("verified")
+        or k.get("date_filter") == "snapshot"
         else bool(k.get("date_guessed", dept.get("date_guessed", False))),
         scored=k.get("scored"), info_only=bool(k.get("info_only", False)),
         unavailable=bool(k.get("unavailable", False)), hidden=bool(k.get("hidden", False)),
-        confirm=bool(k.get("confirm", False)), source_error=k.get("source_error", ""),
+        confirm=bool(k.get("confirm", False)), verified=bool(k.get("verified", False)),
+        source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
     )
     _check_choice(kpi.format, FORMATS, "format", where)
@@ -234,7 +243,9 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         raise ValueError(f"{where}: ratio KPIs must use combine: ratio")
     if kpi.combine == "ratio" and not kpi.ratio:
         raise ValueError(f"{where}: combine: ratio needs a ratio source")
-    if (kpi.measure or kpi.column) and not kpi.date_column:
+    if kpi.verified and (kpi.confirm or kpi.source_error or kpi.unavailable):
+        raise ValueError(f"{where}: a verified KPI can't also be to-confirm, unavailable or in error")
+    if (kpi.measure or kpi.column) and not kpi.date_column and kpi.date_filter != "snapshot":
         raise ValueError(f"{where}: needs a date_column (or a department date_column)")
     if kpi.date_column:
         parse_colref(kpi.date_column)
@@ -291,7 +302,10 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
             [_breakdown(b, d) for b in d.get("breakdowns", []) or []],
             [PageNote(p["page"], p.get("note", ""), bool(p.get("confirm", False)))
              for p in d.get("page_notes", []) or []],
+            str(d.get("data_starts") or ""), d.get("note", ""),
         ))
+        if depts[-1].data_starts and not _DAY.match(depts[-1].data_starts):
+            raise ValueError(f"{d['name']}: data_starts must be YYYY-MM-DD")
     excluded = list(settings.get("excluded_reports") or [])
     excluded_norm = {normalize_name(x) for x in excluded}
     clash = sorted(d.report for d in depts if normalize_name(d.report) in excluded_norm)

@@ -65,6 +65,9 @@ def filter_dax(f: Filter) -> str:
     if f.op == "in":
         values = f.value if isinstance(f.value, list) else [f.value]
         return f"{col} IN {{{', '.join(q_value(v) for v in values)}}}"
+    if f.op == "not_in":
+        values = f.value if isinstance(f.value, list) else [f.value]
+        return f"NOT {col} IN {{{', '.join(q_value(v) for v in values)}}}"
     if f.op == "not_blank":
         return f"LEN({col}) > 0"
     if f.op == "blank":
@@ -95,7 +98,9 @@ def _months_var(months: list[str]) -> str:
     return f'VAR __months = DATATABLE("Y", INTEGER, "M", INTEGER, {{{rows}}})'
 
 
-def _date_filters(date_column: str, date_filter: str) -> list[str]:
+def _date_filters(date_column: str | None, date_filter: str) -> list[str]:
+    if date_filter == "snapshot":
+        return []
     col = q_col(date_column)
     if date_filter == "up_to_month_end":
         return [f"{col} < __end"]
@@ -188,7 +193,7 @@ def _kpi_record(k: KPI) -> dict:
     return {
         "name": k.name, "page": k.page, "format": k.format, "direction": k.direction,
         "combine": k.combine, "scored": k.scored, "info_only": k.info_only, "hidden": k.hidden,
-        "unavailable": k.unavailable, "confirm": k.confirm, "note": k.note,
+        "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "source_error": k.source_error, "alternative_to": k.alternative_to,
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
@@ -204,9 +209,15 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
         if k.unavailable or k.ratio:
             continue
         try:
-            rows = client.execute_query(ws, dataset_id, kpi_query(k, months), dataset_name)
-            rec["values"] = _series(rows, months)
-            rec["warnings"] = _warnings(rec["values"], months)
+            if k.date_filter == "snapshot":
+                # today's value, with no date filter: recorded for the last month only
+                rows = client.execute_query(ws, dataset_id, kpi_query(k, months[-1:]), dataset_name)
+                rec["values"] = [None] * (len(months) - 1) + _series(rows, months[-1:])
+                rec["warnings"] = [] if rec["values"][-1] is not None else ["no data"]
+            else:
+                rows = client.execute_query(ws, dataset_id, kpi_query(k, months), dataset_name)
+                rec["values"] = _series(rows, months)
+                rec["warnings"] = _warnings(rec["values"], months)
         except PowerBIError as e:
             rec["error"] = str(e)
         except Exception as e:  # noqa: BLE001 - one KPI must not stop the others
@@ -231,6 +242,7 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
             rec["warnings"].append(f"uses a guessed date column via {', '.join(guessed)}")
         if any(records[p]["confirm"] for p in parts):
             rec["confirm"] = True
+            rec["verified"] = False
 
     breakdowns = []
     for b in d.breakdowns:
@@ -265,6 +277,7 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
     for d in config.departments:
         dep: dict[str, Any] = {"name": d.name, "report": d.report, "owner": d.owner, "dataset_id": None,
                                "error": None, "kpis": [], "breakdowns": [],
+                               "data_starts": d.data_starts, "note": d.note,
                                "page_notes": [{"page": n.page, "note": n.note, "confirm": n.confirm}
                                               for n in d.page_notes]}
         result["departments"].append(dep)
@@ -402,6 +415,8 @@ def _with_alternatives_after(kpis: list[dict]) -> list[dict]:
 
 
 def _date_hint(k: dict, month: str) -> str:
+    if k.get("date_filter") == "snapshot":
+        return "current snapshot, all dates" + ("; " + "; ".join(k["filters"]) if k.get("filters") else "")
     if not k.get("date_column"):
         return ""
     when = f"up to the end of {month}" if k.get("date_filter") == "up_to_month_end" else f"= {month}"
@@ -417,7 +432,7 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
     month = month_label(months[-1])
     out = [f"# Check against Power BI — {month}", "",
            f"For each row, open the report page in Power BI, set the date filter to **{month}** "
-           "(as in the last column) and write down the value Power BI shows.", "",
+           "(as in the last column) and write down the value Power BI shows. ☑ = already verified.", "",
            "| ✓ | Report | Page | KPI | Our value | Power BI value | How we filter |",
            "|---|---|---|---|---:|---:|---|"]
     for d in result["departments"]:
@@ -438,7 +453,7 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                 v = None if k["error"] or not k["values"] else k["values"][-1]
                 ours = "error" if k["error"] else fmt_value(v, k["format"]) if v is not None else "no data"
                 label = k["name"] + (" (alternative)" if k.get("alternative_to") else "")
-                out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(label)} | {ours} |  | "
+                out.append(f"| {'☑' if k.get('verified') else '☐'} | {_cell(d['report'])} | {_cell(page)} | {_cell(label)} | {ours} |  | "
                            f"{_cell(_date_hint(k, month))} |")
             if page not in by_page:
                 for b in [b for b in d["breakdowns"] if b["page"] == page][:1]:
