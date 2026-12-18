@@ -1600,7 +1600,7 @@
      "scored": false,
      "target_source": null,
      "target_basis": null,
-     "confirm": false,
+     "confirm": true,
      "verified": true,
      "snapshot": false,
      "info": false,
@@ -1656,7 +1656,7 @@
      "scored": false,
      "target_source": null,
      "target_basis": null,
-     "confirm": false,
+     "confirm": true,
      "verified": true,
      "snapshot": false,
      "info": false,
@@ -8064,7 +8064,7 @@
  "fb": {
   "source": "rules (no AI key set)",
   "period": "November 2026",
-  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57). 16 of 36 scored KPIs are on track, 9 need watching and 11 are off track. 11 KPIs are still to be confirmed against Power BI; 11 have no data for this period; 1 has an error in the source.",
+  "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57). 16 of 36 scored KPIs are on track, 9 need watching and 11 are off track. 11 KPIs are still to be confirmed against Power BI; 2 wait for an agreed target before scoring; 11 have no data for this period; 1 has an error in the source.",
   "top_priorities": [
    "Store Sales (POS) · POS to GMB conv%: 17.8% vs target 24.5% (off track).",
    "Logistics · Shipping Cost / Order (Domestic): ₹731 vs target ₹620 (off track).",
@@ -8086,7 +8086,8 @@
    "Sales Calls · Order Value from POS (Unknown): ₹4,16,346 vs target ₹4,44,020 (watch).",
    "Store Sales (POS) · AOV: ₹27,176 vs target ₹28,990 (watch).",
    "Store Sales (POS) · Net Total Converted Value: ₹39,75,815 vs target ₹41,69,740 (watch).",
-   "Check the 11 KPIs marked 'to confirm' against Power BI (output/fetch/verify.md)."
+   "Check the 11 KPIs marked 'to confirm' against Power BI (output/fetch/verify.md).",
+   "Agree targets for the 2 verified KPIs waiting for one (output/targets/KOC_KPI_Targets.xlsx)."
   ],
   "cross_department_insights": [
    "Biggest improvement vs the previous period: Store Sales (POS) · Conversion Rate % rose 21.7% to 82.5% (better).",
@@ -8255,17 +8256,17 @@
     ]
    },
    "Production Workflow": {
-    "summary": "Health 50/100 (1 of 2 = 50): 1 on track, 0 watch, 1 off track, 2 to confirm.",
+    "summary": "Health 50/100 (1 of 2 = 50): 1 on track, 0 watch, 1 off track, 4 to confirm.",
     "went_well": [
      "Cancelled on target: 291 vs 335."
     ],
     "needs_attention": [
-     "Orders Completed fell 7.8% to 2,210 (worse).",
-     "In Progress rose 8.7% to 25 (worse).",
      "Cancelled rose 5.4% to 291 (worse).",
      "Avg Turnaround at 12.4 days vs target 9.3 days."
     ],
     "recommendations": [
+     "Agree a target for Orders Completed with Production head before it is scored.",
+     "Agree a target for In Progress with Production head before it is scored.",
      "Agree a plan for Avg Turnaround with Production head and review it weekly.",
      "Confirm Avg Order Delay against Power BI before it is scored.",
      "Confirm Pending Matter Approvals against Power BI before it is scored."
