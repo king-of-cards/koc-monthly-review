@@ -1,0 +1,95 @@
+"""Fetch result -> dashboard data object, rules feedback, and the randomised dev sample."""
+import json
+
+from koc_review.analysis.dashboard import build_dashboard_data
+from koc_review.analysis.period import analyze_period
+from koc_review.analysis.sample_data import make_sample
+from koc_review.analysis.text import format_period
+from koc_review.paths import SAMPLE_DATA_FILE
+
+from test_powerbi_fetch import fetched, write_cfg  # noqa: F401  (pytest fixture)
+
+
+def dept(data, name="Shop"):
+    return next(d for d in data["depts"] if d["name"] == name)
+
+
+def k(data, name, dept_name="Shop"):
+    return next(x for x in dept(data, dept_name)["kpis"] if x["name"] == name)
+
+
+def test_shape(fetched, tmp_path):
+    result, _ = fetched
+    data = build_dashboard_data(result, write_cfg(tmp_path))
+    assert data["version"] == 2
+    assert data["month_keys"] == ["2026-08", "2026-09", "2026-10", "2026-11"]
+    assert data["months"][-1] == "Nov 26" and data["months_full"][-1] == "November 2026"
+    assert data["data_range"] == {"first": 0, "last": 3}
+    assert data["default"] == {"from": 3, "to": 3, "compare": "prev"}
+    shop = dept(data)
+    assert [p["name"] for p in shop["pages"]] == ["Main", "Delay", "Branches", "Raw"]
+    assert shop["pages"][3] == {"name": "Raw", "note": "raw data, no KPI", "confirm": True}
+    names = [x["name"] for x in shop["kpis"]]
+    assert "Delivered" not in names  # hidden helper
+    d = k(data, "Delivered %")
+    assert d["combine"] == "ratio" and d["num"] == [90, 99, 96, 117] and d["den"] == [100, 110, 120, 130]
+    assert k(data, "Late")["src"]["date_guessed"] is True
+    assert k(data, "Broken")["error"] and k(data, "Broken")["values"] is None
+    assert k(data, "Attendance %")["unavailable"] is True
+    assert k(data, "X", "Missing")["error"]
+    b = shop["breakdowns"][0]
+    assert [3, "North", 50.0] in b["rows"] and [2, "North", 45.0] in b["rows"]
+    assert "Orders[Branch]" in b["src"]["detail"]
+    json.dumps(data)  # serialisable
+
+
+def test_missing_data_stays_null_and_comparisons_say_no_data(fetched, tmp_path):
+    result, _ = fetched
+    data = build_dashboard_data(result, write_cfg(tmp_path))
+    late = k(data, "Late")
+    assert late["values"] == [2.5, 3.0, None, None]
+    res = analyze_period(data, 3, 3, "prev")
+    r = next(x for x in res["depts"][0]["kpis"] if x["name"] == "Late")
+    assert r["value"] is None and r["state"] == "no_data" and r["delta_pct"] is None
+    text = format_period(data, res)
+    assert "Late" in text and "no data" in text
+    assert "0.0 days" not in text
+
+
+def test_rules_feedback(fetched, tmp_path):
+    result, _ = fetched
+    fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
+    assert fb["source"].startswith("rules")
+    assert fb["period"] == "November 2026"
+    assert "No targets are set yet" in fb["overall_summary"]
+    assert set(fb["sections"]) == {"Shop", "Missing"}
+    assert any("Broken" in a["action"] for a in fb["action_plan"])
+
+
+def test_sample_keeps_structure_but_not_numbers(fetched, tmp_path):
+    result, _ = fetched
+    cfg = write_cfg(tmp_path)
+    real = build_dashboard_data(result, cfg, with_feedback=False)
+    s = make_sample(result, cfg, seed=1)
+    assert s["month_keys"] == real["month_keys"] and s["generated"] == "sample"
+    for rd, sd in zip(real["depts"], s["depts"]):
+        assert [x["name"] for x in rd["kpis"]] == [x["name"] for x in sd["kpis"]]
+        for rk, sk in zip(rd["kpis"], sd["kpis"]):
+            rv, sv = rk["values"], sk["values"]
+            assert (rv is None) == (sv is None)
+            if rv:
+                assert [v is None for v in rv] == [v is None for v in sv]  # gaps kept
+                assert rv != sv
+    assert make_sample(result, cfg, seed=1) == s  # reproducible
+    assert "fb" in s
+
+
+def test_checked_in_sample_is_the_new_shape():
+    data = json.loads(SAMPLE_DATA_FILE.read_text(encoding="utf-8"))
+    assert data["version"] == 2 and data["generated"] == "sample"
+    res = analyze_period(data, data["default"]["from"], data["default"]["to"], data["default"]["compare"])
+    assert res["score"]["score"] is not None  # made-up targets, so the dev sample shows statuses
+    for d in data["depts"]:
+        for b in d["breakdowns"]:
+            if "executive" in b["name"].lower():
+                assert all(r[1].startswith("Executive ") for r in b["rows"])
