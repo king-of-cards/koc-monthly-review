@@ -9,6 +9,7 @@
   python -m koc_review targets --baseline --end 2026-10   baseline targets (avg of 3 months) -> kpis.yaml
   python -m koc_review targets --sheet  targets sheet for department heads -> output/targets/
   python -m koc_review targets --import FILE   agreed targets from the filled-in sheet -> kpis.yaml
+  python -m koc_review history          list runs (output/history/koc_review.db): month, status, score
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
@@ -191,6 +192,12 @@ def cmd_targets(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_history(_: argparse.Namespace) -> int:
+    from .delivery.history import format_runs, list_runs
+    print(format_runs(list_runs()))
+    return 0
+
+
 def cmd_make_sample(args: argparse.Namespace) -> int:
     from .analysis.sample_data import make_sample
 
@@ -315,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--import", dest="import_file", metavar="XLSX", help="read agreed targets from a filled-in sheet")
     t.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     t.set_defaults(fn=cmd_targets)
+    sub.add_parser("history", help="list monthly runs: month, status, overall score").set_defaults(fn=cmd_history)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
     m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     m.add_argument("--seed", type=int, default=7)
