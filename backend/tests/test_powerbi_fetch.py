@@ -1,0 +1,229 @@
+import json
+import textwrap
+from datetime import date
+
+import pytest
+
+from fake_http import FakeResponse, FakeSession, ok
+from koc_review.config import Breakdown, ColumnSource, Filter, KPI, load_config
+from koc_review.powerbi.client import PowerBIClient
+from koc_review.powerbi.fetch import (
+    breakdown_query, describe_source, fetch, kpi_query, last_full_month, month_list, save, to_markdown,
+)
+
+WS = "ws1"
+MONTHS = month_list("2026-11", 4)   # Aug - Nov 2026
+
+
+def test_month_list():
+    assert month_list("2026-11", 25)[0] == "2024-11" and month_list("2026-11", 25)[-1] == "2026-11"
+    assert month_list("2026-02", 3) == ["2025-12", "2026-01", "2026-02"]
+    with pytest.raises(ValueError):
+        month_list("2026-13", 3)
+
+
+def test_last_full_month():
+    assert last_full_month(date(2026, 12, 18)) == "2026-11"
+    assert last_full_month(date(2027, 1, 3)) == "2026-12"
+
+
+def test_kpi_query_measure_by_month():
+    k = KPI("Orders", measure="Total Orders", page="P", date_column="Date Dimension[Date]")
+    q = kpi_query(k, ["2026-10", "2026-11"])
+    assert 'DATATABLE("Y", INTEGER, "M", INTEGER, {{2026, 10}, {2026, 11}})' in q
+    assert "ADDCOLUMNS(\n    __months," in q
+    assert ("RETURN CALCULATE([Total Orders], 'Date Dimension'[Date] >= __start, "
+            "'Date Dimension'[Date] < __end)") in q
+
+
+def test_kpi_query_column_filters_quoting_and_snapshot():
+    k = KPI("Pending", page="P", column=ColumnSource("Photographer's data", "count_rows"),
+            filters=[Filter("Photographer's data[status]", "eq", 'IN "PROGRESS"'),
+                     Filter("Photographer's data[Matter]", "not_blank"),
+                     Filter("Photographer's data[n]", "in", [1, 2])],
+            date_column="Photographer's data[created]", date_filter="up_to_month_end")
+    q = kpi_query(k, MONTHS)
+    assert "COUNTROWS('Photographer''s data')" in q
+    assert """'Photographer''s data'[status] = "IN ""PROGRESS\"\"""" in q
+    assert "LEN('Photographer''s data'[Matter]) > 0" in q
+    assert "'Photographer''s data'[n] IN {1, 2}" in q
+    assert "'Photographer''s data'[created] < __end" in q and ">= __start" not in q
+
+
+def test_kpi_query_aggregations_and_bracket_escape():
+    q = kpi_query(KPI("A", page="P", column=ColumnSource("T", "average", "Duration (mins)"),
+                      date_column="T[D]"), MONTHS)
+    assert "AVERAGE('T'[Duration (mins)])" in q
+    assert "DISTINCTCOUNT('T'[x])" in kpi_query(
+        KPI("B", page="P", column=ColumnSource("T", "distinct_count", "x"), date_column="T[D]"), MONTHS)
+    assert "[Odd]]name]" in kpi_query(KPI("C", page="P", measure="Odd]name", date_column="T[D]"), MONTHS)
+
+
+def test_breakdown_query_groups_inside_each_month():
+    b = Breakdown("Sales by branch", "B", "order_order[Branch]",
+                  column=ColumnSource("order_order", "sum", "grand_total"), date_column="order_order[Created Date]")
+    q = breakdown_query(b, MONTHS)
+    assert "GENERATE(\n    __months," in q
+    assert "CALCULATETABLE(VALUES('order_order'[Branch]), 'order_order'[Created Date] >= __start" in q
+    assert '"Value", CALCULATE(SUM(\'order_order\'[grand_total]),' in q
+    assert "NOT ISBLANK([Value])" in q
+
+
+def test_every_real_query_is_an_aggregate_by_month():
+    """Never row-level data: each query only evaluates a months table with aggregated values."""
+    for d in load_config().departments:
+        for k in d.kpis:
+            if k.measure or k.column:
+                q = kpi_query(k, MONTHS)
+                assert q.splitlines()[2:4] == ["EVALUATE", "ADDCOLUMNS("], k.name
+                assert "CALCULATE(" in q
+        for b in d.breakdowns:
+            q = breakdown_query(b, MONTHS)
+            assert q.splitlines()[2:4] == ["EVALUATE", "GENERATE("]
+            assert "VALUES(" in q and "SELECTCOLUMNS" not in q
+
+
+def test_describe_source():
+    assert describe_source("Total Orders", None, []) == "measure [Total Orders]"
+    assert describe_source(None, ColumnSource("MASTER", "count_rows"), [Filter("MASTER[Type]", "eq", "x")]) == \
+        'COUNTROWS(MASTER) where MASTER[Type] = "x"'
+
+
+# ---------- fetch with mocked HTTP ----------
+def write_cfg(tmp_path):
+    p = tmp_path / "kpis.yaml"
+    p.write_text(textwrap.dedent("""\
+        departments:
+        - name: Shop
+          report: Shop report
+          date_column: "Dates[Date]"
+          kpis:
+          - {name: Orders, page: Main, measure: Total Orders}
+          - {name: Delivered %, page: Main, format: percent, ratio: {numerator: Delivered, denominator: Orders}}
+          - {name: Delivered, measure: Delivered Orders, hidden: true}
+          - {name: Broken, page: Main, measure: Broken Measure}
+          - {name: Broken %, page: Main, format: percent, ratio: {numerator: Broken, denominator: Orders}}
+          - {name: Late, page: Delay, column: {table: Jobs, column: Delay, agg: average}, format: days,
+             combine: average, direction: lower, date_column: "Jobs[Day]", date_guessed: true}
+          - {name: Flat, page: Delay, measure: Flat Measure}
+          - {name: Attendance %, page: Main, format: percent, unavailable: true, confirm: true, note: none yet}
+          breakdowns:
+          - {name: Orders by branch, page: Branches, by: "Orders[Branch]", measure: Total Orders, top: 2}
+          page_notes:
+          - {page: Raw, note: "raw data, no KPI", confirm: true}
+        - name: Missing
+          report: Not in workspace
+          date_column: "D[Date]"
+          kpis:
+          - {name: X, page: P, measure: M}
+        """), encoding="utf-8")
+    return load_config(p)
+
+
+def month_rows(values):
+    return {"results": [{"tables": [{"rows": [
+        {"[Y]": int(m[:4]), "[M]": int(m[5:]), "[Value]": v} for m, v in zip(MONTHS, values) if v is not None]}]}]}
+
+
+def handler(body):
+    dax = body["queries"][0]["query"]
+    if "GENERATE(" in dax:
+        rows = [{"[Y]": 2026, "[M]": 11, "Orders[Branch]": b, "[Value]": v}
+                for b, v in (("North", 50), ("South", 30), ("East", 20))]
+        rows.append({"[Y]": 2026, "[M]": 10, "Orders[Branch]": "North", "[Value]": 45})
+        return ok({"results": [{"tables": [{"rows": rows}]}]})
+    if "[Total Orders]" in dax:
+        return ok(month_rows([100, 110, 120, 130]))
+    if "[Delivered Orders]" in dax:
+        return ok(month_rows([90, 99, 96, 117]))
+    if "[Broken Measure]" in dax:
+        return FakeResponse(400, {"error": {"code": "DatasetExecuteQueriesError", "pbi.error": {
+            "details": [{"detail": {"value": "Column 'X' cannot be found."}}]}}})
+    if "AVERAGE('Jobs'[Delay])" in dax:
+        return ok(month_rows([2.5, 3.0, None, None]))
+    if "[Flat Measure]" in dax:
+        return ok(month_rows([7, 7, 7, 7]))
+    raise AssertionError(f"unexpected query: {dax}")
+
+
+@pytest.fixture
+def fetched(tmp_path):
+    cfg = write_cfg(tmp_path)
+    session = FakeSession({
+        ("GET", f"/groups/{WS}/reports"): ok({"value": [{"id": "r1", "name": "Shop report", "datasetId": "d1"}]}),
+        ("POST", f"/groups/{WS}/datasets/d1/executeQueries"): handler,
+    })
+    client = PowerBIClient(lambda: "tok", session=session, sleep=lambda s: None)
+    return fetch(client, WS, cfg, "2026-11", 4), session
+
+
+def kpi(result, name, dept="Shop"):
+    d = next(d for d in result["departments"] if d["name"] == dept)
+    return next(k for k in d["kpis"] if k["name"] == name)
+
+
+def test_fetch_values_and_ratios(fetched):
+    result, _ = fetched
+    assert result["months"] == ["2026-08", "2026-09", "2026-10", "2026-11"]
+    assert kpi(result, "Orders")["values"] == [100, 110, 120, 130]
+    d = kpi(result, "Delivered %")
+    assert d["values"] == pytest.approx([0.9, 0.9, 0.8, 0.9])
+    assert d["numerator"] == [90, 99, 96, 117] and d["denominator"] == [100, 110, 120, 130]
+    assert d["source"] == "ratio: Delivered ÷ Orders" and d["error"] is None
+
+
+def test_one_failing_kpi_does_not_stop_the_others(fetched):
+    result, _ = fetched
+    assert "Column 'X' cannot be found." in kpi(result, "Broken")["error"]
+    assert kpi(result, "Broken %")["error"] == "can't compute: Broken failed"
+    assert kpi(result, "Late")["values"] == [2.5, 3.0, None, None]
+
+
+def test_warnings(fetched):
+    result, _ = fetched
+    assert kpi(result, "Late")["warnings"] == ["blank in 2026-10, 2026-11"]
+    assert kpi(result, "Flat")["warnings"] == ["same value every month: the date filter may not reach this measure"]
+    att = kpi(result, "Attendance %")
+    assert att["values"] is None and att["error"] is None and att["source"] == "no source yet"
+
+
+def test_unavailable_and_missing_report(fetched):
+    result, session = fetched
+    missing = next(d for d in result["departments"] if d["name"] == "Missing")
+    assert "not found in the workspace" in missing["error"] and "not found" in missing["kpis"][0]["error"]
+    # the unavailable KPI and the ratios are never queried; only reads and executeQueries
+    assert session.count("POST", "executeQueries") == 6
+    assert {c["method"] for c in session.calls} == {"GET", "POST"}
+
+
+def test_breakdowns(fetched):
+    result, _ = fetched
+    b = result["departments"][0]["breakdowns"][0]
+    assert {"month": "2026-11", "key": "North", "value": 50.0} in b["rows"]
+    assert b["error"] is None and b["warnings"] == []
+
+
+def test_markdown_and_files(fetched, tmp_path):
+    result, _ = fetched
+    j, m = save(result, tmp_path / "fetch")
+    assert j.name == "2026-11.json" and json.loads(j.read_text(encoding="utf-8"))["end"] == "2026-11"
+    md = m.read_text(encoding="utf-8")
+    assert "| Department | Page | KPI | Sep 2026 | Oct 2026 | Nov 2026 | Source | Date column | Issues |" in md
+    assert "| Shop | Main | Orders | 110 | 120 | 130 | measure [Total Orders] | Dates[Date] |  |" in md
+    assert "| Shop | Main | Delivered % | 90.0% | 80.0% | 90.0% | ratio: Delivered ÷ Orders | — |" in md
+    assert "| Shop | Delay | Late | 3.0 days | — | — |" in md and "Jobs[Day] (guessed)" in md
+    assert "Delivered _(helper)_" in md
+    assert "## Errors (3)" in md          # Broken, Broken %, Missing / X
+    assert "- Shop / Late: blank in 2026-10, 2026-11" in md
+    assert "## Guessed date column (1)" in md
+    assert "- North: 50\n- South: 30\n- … 1 more" in md
+    assert "- Shop / Raw: raw data, no KPI (to confirm)" in md
+    assert "to confirm: none yet" in md
+
+
+def test_markdown_handles_breakdown_error():
+    result = {"generated": "t", "months": MONTHS, "end": "2026-11", "departments": [{
+        "name": "D", "kpis": [], "page_notes": [], "breakdowns": [{
+            "name": "B", "page": "P", "source": "s", "by": "T[c]", "error": "boom", "rows": None,
+            "warnings": [], "format": "number", "top": 3}]}]}
+    assert "- ERROR: boom" in to_markdown(result)
