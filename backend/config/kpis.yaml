@@ -98,8 +98,9 @@ departments:
     format: currency
     direction: lower
     ratio: {numerator: Shipping Cost, denominator: Shipments}
-    confirm: true
     note: "Assumes MASTER[Amount] is the shipping cost paid to the courier."
+    confirm: true
+    scored: false
   - name: Profit
     page: Page 1
     measure: Profit
@@ -157,6 +158,8 @@ departments:
     combine: average
     date_column: "order_line_items[order_date]"
     date_guessed: true
+    confirm: true
+    scored: false
   - name: Pending Matter Approvals
     page: "Matter approval "
     column: {table: order_line_items, agg: count_rows}
@@ -180,8 +183,15 @@ departments:
     column: {table: order_order, column: grand_total, agg: sum}
     format: currency
     date_column: "order_order[Created Date]"
-    confirm: true
     note: "Includes canceled orders (1,285 so far); say if they should be left out."
+    confirm: true
+    scored: false
+  - name: Store Sales (store orders)
+    column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}
+    format: currency
+    hidden: true
+    alternative_to: Store Sales
+    note: "Same table as Bills and AOV; fetched to see which Store Sales matches Power BI."
   - name: Bills
     page: Main Dashboard
     measure: Total order count
@@ -210,6 +220,8 @@ departments:
     combine: average
     date_column: "order_order[Created Date]"
   # Kwik Engage Analytics
+    confirm: true
+    scored: false
   - name: Delivered %
     page: Kwik Engage Analytics
     measure: Delivered %
@@ -247,14 +259,18 @@ departments:
     page: Abandoned Cart Analysis
     measure: Total Abandoned Carts
     direction: lower
-    date_column: "Abandoned Cart[Created Date]"
+    date_column: "Abandoned Cart[Created At]"
+    confirm: true
+    scored: false
   - name: Recovered %
     page: Abandoned Cart Analysis
     format: percent
     ratio: {numerator: Recovered Carts, denominator: Total Abandoned Carts}
+    confirm: true
+    scored: false
   - name: Recovered Carts
     measure: Converted
-    date_column: "Abandoned Cart[Created Date]"
+    date_column: "Abandoned Cart[Created At]"
     hidden: true
   # Context only
   - name: Quantity Difference
@@ -262,17 +278,21 @@ departments:
     column: {table: spin_interaction_outcome, column: Quantity Difference, agg: sum}
     info_only: true
     confirm: true
+    scored: false
   - name: WhatsApp messages sent
     page: Bite speed Analytics
     measure: whatsapp message sent
     info_only: true
     confirm: true
+    scored: false
   - name: Distinct Pincode Count
     page: Customer location
     measure: Distinct Pincode Count
     info_only: true
-    confirm: true
     note: "Distinct count: summing months can count a pincode more than once."
+    confirm: true
+    scored: false
+    source_error: "The Power BI measure fails when filtered by month (compares Integer with Text)."
   breakdowns:
   - name: Sales by branch
     page: Branch Performance
@@ -308,6 +328,8 @@ departments:
     page: Online
     format: percent
     ratio: {numerator: Chats Attended, denominator: [Chats Attended, Unattended Chats]}
+    confirm: true
+    scored: false
   - name: Avg Response Time
     page: Online
     measure: Response time (min)
@@ -344,10 +366,14 @@ departments:
     format: percent
     combine: average
     date_column: "Date Dimension spin wheel[Date]"   # Online spinwheel[Date Only] -> this
+    confirm: true
+    scored: false
   - name: Converted count
     page: Online spinwheel
     measure: Converted count
     date_column: "Date Dimension spin wheel[Date]"
+    confirm: true
+    scored: false
 
 # ---------------------------------------------------------------- Sales Calls
 - name: Sales Calls
@@ -395,6 +421,8 @@ departments:
     page: Missed call analytics
     format: percent
     ratio: {numerator: Calls Responded, denominator: Missed Calls}
+    confirm: true
+    scored: false
   - name: Calls Responded
     measure: Call responded
     hidden: true
@@ -430,8 +458,9 @@ departments:
     measure: Engagement rate
     format: percent
     combine: average
-    confirm: true
     note: "The measure has no format string; check it is a fraction (0.05 = 5%)."
+    confirm: true
+    scored: false
   - name: Profile Visit Rate
     page: Analytics
     measure: Profile Visit Rate

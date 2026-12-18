@@ -89,7 +89,9 @@ class KPI:
     info_only: bool = False
     unavailable: bool = False               # no source yet
     hidden: bool = False                    # helper for a ratio, not shown
-    confirm: bool = False                   # shown as "to confirm"
+    confirm: bool = False                   # shown as "to confirm", never scored until verified
+    source_error: str = ""                  # known bug in the Power BI measure: "error in source"
+    alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -97,8 +99,8 @@ class KPI:
             self.direction = "higher" if self.higher_is_better else "lower"
         self.higher_is_better = self.direction != "lower"
         if self.scored is None:
-            self.scored = (self.direction != "neutral" and not self.info_only
-                           and not self.hidden and not self.unavailable)
+            self.scored = (self.direction != "neutral" and not self.info_only and not self.hidden
+                           and not self.unavailable and not self.confirm and not self.source_error)
 
     @property
     def source_kind(self) -> str | None:
@@ -214,7 +216,8 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         else bool(k.get("date_guessed", dept.get("date_guessed", False))),
         scored=k.get("scored"), info_only=bool(k.get("info_only", False)),
         unavailable=bool(k.get("unavailable", False)), hidden=bool(k.get("hidden", False)),
-        confirm=bool(k.get("confirm", False)), note=k.get("note", ""),
+        confirm=bool(k.get("confirm", False)), source_error=k.get("source_error", ""),
+        alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
     )
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
@@ -235,8 +238,10 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         raise ValueError(f"{where}: needs a date_column (or a department date_column)")
     if kpi.date_column:
         parse_colref(kpi.date_column)
-    if kpi.scored and (kpi.direction == "neutral" or kpi.info_only or kpi.hidden):
-        raise ValueError(f"{where}: neutral, info_only and hidden KPIs can't be scored")
+    if kpi.scored and (kpi.direction == "neutral" or kpi.info_only or kpi.hidden
+                       or kpi.confirm or kpi.source_error):
+        raise ValueError(f"{where}: neutral, info_only, hidden, to-confirm and source-error KPIs "
+                         "can't be scored")
     if not kpi.page and not kpi.hidden:
         raise ValueError(f"{where}: needs a page")
     return kpi
@@ -279,6 +284,8 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                     raise ValueError(f"{d['name']} / {k.name}: ratio refers to unknown KPI '{ref}'")
                 if kpis[names.index(ref)].ratio:
                     raise ValueError(f"{d['name']} / {k.name}: ratio of a ratio ('{ref}') isn't supported")
+            if k.alternative_to and k.alternative_to not in names:
+                raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")
         depts.append(Department(
             d["name"], d["report"], d.get("owner", ""), kpis,
             [_breakdown(b, d) for b in d.get("breakdowns", []) or []],

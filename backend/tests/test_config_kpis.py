@@ -162,3 +162,39 @@ def test_validate_flags_unknown_names_and_uncovered_pages():
     assert "D: page 'Q ' has no KPI, breakdown or note" in problems
     assert check_config(Config([Department("X", "Other")]), disc) == [
         "X: report 'Other' not in discovery.json (run discover)"]
+
+
+def test_confirm_and_source_error_are_never_scored(tmp_path):
+    d = cfg_from(tmp_path, """\
+        kpis:
+        - {name: A, page: P, measure: M, confirm: true}
+        - {name: B, page: P, measure: N, source_error: "measure is broken"}
+        - {name: C, page: P, measure: O}
+        - {name: A2, measure: M2, hidden: true, alternative_to: A}
+        """)
+    a, b, c, a2 = d.kpis
+    assert (a.scored, b.scored, c.scored, a2.scored) == (False, False, True, False)
+    assert b.source_error == "measure is broken" and a2.alternative_to == "A"
+    with pytest.raises(ValueError, match="can't be scored"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, confirm: true, scored: true}\n")
+    with pytest.raises(ValueError, match="alternative_to unknown KPI 'Z'"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, measure: M, hidden: true, alternative_to: Z}\n")
+
+
+def test_provisional_kpis_are_to_confirm_and_unscored():
+    cfg = {d.name: d for d in load_config().departments}
+    expected = {
+        "Store Sales (POS)": ["Store Sales", "Non Recorded Orders %", "Total Abandoned Carts", "Recovered %",
+                              "WhatsApp messages sent", "Quantity Difference", "Distinct Pincode Count"],
+        "Logistics": ["Shipping Cost / Order"], "Production Workflow": ["Avg Order Delay"],
+        "Customer Support": ["Resolved %", "Conversion Rate %", "Converted count"],
+        "Sales Calls": ["Callback %"], "Social Media Ads": ["Engagement rate"],
+    }
+    for dept, names in expected.items():
+        for n in names:
+            k = cfg[dept].kpi(n)
+            assert k.confirm and not k.scored, (dept, n)
+    assert cfg["Store Sales (POS)"].kpi("Distinct Pincode Count").source_error
+    alt = cfg["Store Sales (POS)"].kpi("Store Sales (store orders)")
+    assert alt.hidden and alt.alternative_to == "Store Sales" and alt.column.table == "spin_interaction_outcome"
+    assert cfg["Store Sales (POS)"].kpi("Total Abandoned Carts").date_column == "Abandoned Cart[Created At]"
