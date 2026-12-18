@@ -1,7 +1,7 @@
 """Run history: SQLite (output/history/koc_review.db) plus a JSON snapshot per month.
 
 Tables
-  runs        id, month, started_at, finished_at, status, feedback_source, errors
+  runs        id, month, started_at, finished_at, status, feedback_source, feedback_model, errors
               status: running | ok | partial | failed | superseded
   kpi_values  run_id, dept, kpi, month, value, num, den, target, target_source, status, points
               (the report month's value of every KPI; num/den for ratio KPIs)
@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS runs (
   finished_at TEXT,
   status TEXT NOT NULL,
   feedback_source TEXT,
-  errors TEXT
+  errors TEXT,
+  feedback_model TEXT
 );
 CREATE TABLE IF NOT EXISTS kpi_values (
   run_id INTEGER NOT NULL REFERENCES runs(id),
@@ -65,6 +66,9 @@ def connect(db: Path = DB_FILE) -> sqlite3.Connection:
     con = sqlite3.connect(db)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    cols = {r["name"] for r in con.execute("PRAGMA table_info(runs)")}
+    if "feedback_model" not in cols:        # databases made before the column existed
+        con.execute("ALTER TABLE runs ADD COLUMN feedback_model TEXT")
     return con
 
 
@@ -81,7 +85,7 @@ def _at(series: list | None, i: int):
 
 def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, data: dict | None = None,
                res: dict | None = None, fb: dict | None = None, feedback_source: str | None = None,
-               db: Path = DB_FILE, snapshot_dir: Path | None = None) -> Path | None:
+               feedback_model: str | None = None, db: Path = DB_FILE, snapshot_dir: Path | None = None) -> Path | None:
     """Close a run. With data + res (the analysis of the run month) the KPI values, scores and
     feedback are stored and a JSON snapshot written; returns the snapshot path (or None)."""
     if status not in FINAL_STATUSES:
@@ -92,8 +96,9 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
         if row is None:
             raise KeyError(f"no run {run_id}")
         month = row["month"]
-        con.execute("UPDATE runs SET finished_at = ?, status = ?, feedback_source = ?, errors = ? WHERE id = ?",
-                    (_now(), status, feedback_source, "\n".join(errors or []) or None, run_id))
+        con.execute("UPDATE runs SET finished_at = ?, status = ?, feedback_source = ?, feedback_model = ?, "
+                    "errors = ? WHERE id = ?",
+                    (_now(), status, feedback_source, feedback_model, "\n".join(errors or []) or None, run_id))
         if status == "failed" or data is None or res is None:
             return None
         i = res["to"]
@@ -124,7 +129,8 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
     snap_dir.mkdir(parents=True, exist_ok=True)
     snap = snap_dir / f"{month}.json"
     snap.write_text(json.dumps({"run_id": run_id, "month": month, "status": status, "errors": errors or [],
-                                "feedback_source": feedback_source, "analysis": res, "data": data},
+                                "feedback_source": feedback_source, "feedback_model": feedback_model,
+                                "analysis": res, "data": data},
                                ensure_ascii=False, indent=1), encoding="utf-8")
     return snap
 
@@ -152,12 +158,13 @@ def list_runs(db: Path = DB_FILE) -> list[dict]:
 def format_runs(runs: list[dict]) -> str:
     if not runs:
         return f"No runs yet ({DB_FILE} is empty or missing)."
-    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall':>12}  {'Feedback':16}  Started (UTC)",
-             "-" * 78]
+    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall':>12}  {'Feedback':16}  {'AI model':22}  "
+             "Started (UTC)", "-" * 102]
     for r in runs:
         overall = "—" if r["overall"] is None else f"{r['overall']}/100 ({r['points']:g}/{r['count']})"
         lines.append(f"{r['id']:>4}  {r['month']:7}  {r['status']:10}  {overall:>12}  "
-                     f"{(r['feedback_source'] or '—')[:16]:16}  {r['started_at'][:19].replace('T', ' ')}")
+                     f"{(r['feedback_source'] or '—')[:16]:16}  {(r.get('feedback_model') or '—')[:22]:22}  "
+                     f"{r['started_at'][:19].replace('T', ' ')}")
         if r["errors"] and r["status"] != "superseded":
             for e in r["errors"].splitlines():
                 lines.append(f"{'':6}! {e}")

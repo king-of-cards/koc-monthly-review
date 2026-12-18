@@ -2,9 +2,12 @@
 
 FEEDBACK_PROVIDER in .env picks the provider (default: rules). Keys, models and URLs are read from
 .env only (settings.read_env):
-  claude   ANTHROPIC_API_KEY, ANTHROPIC_MODEL (default claude-opus-5-5)
-  gemini   GEMINI_API_KEY, GEMINI_MODEL (default gemini-2.5-flash)
+  claude   ANTHROPIC_API_KEY, CLAUDE_MODEL (default claude-opus-5-5; the older name
+           ANTHROPIC_MODEL is still read when CLAUDE_MODEL is not set)
+  gemini   GEMINI_API_KEY, GEMINI_MODEL (default gemini-3.5-flash-lite)
   ollama   OLLAMA_URL (default http://localhost:11434), OLLAMA_MODEL (required)
+model_for() is the one place that picks the model; fb["ai_model"] records the model that was used
+(or tried, when the feedback fell back to the rules).
 All three are called over HTTPS with requests (the Anthropic Python SDK's compiled parts are blocked
 by Windows Application Control on the office PC; plain HTTP works on both the PC and the server).
 
@@ -223,6 +226,19 @@ def user_prompt(inp: dict) -> str:
 
 
 # ---------- providers (HTTP) ----------
+DEFAULT_MODELS = {"claude": "claude-opus-5-5", "gemini": "gemini-3.5-flash-lite", "ollama": ""}
+MODEL_KEYS = {"claude": ("CLAUDE_MODEL", "ANTHROPIC_MODEL"), "gemini": ("GEMINI_MODEL",),
+              "ollama": ("OLLAMA_MODEL",)}
+
+
+def model_for(provider: str, env: dict) -> str:
+    """The model for a provider: the first of its .env keys that is set, else the default."""
+    for key in MODEL_KEYS[provider]:
+        if (env.get(key) or "").strip():
+            return env[key].strip()
+    return DEFAULT_MODELS[provider]
+
+
 def _http_error(name: str, resp: requests.Response) -> FeedbackError:
     # never echo request headers (they carry the key); the body is the API's error message
     return FeedbackError(f"{name}: HTTP {resp.status_code}: {resp.text[:300]}")
@@ -232,7 +248,7 @@ def call_claude(system: str, prompt: str, schema: dict, env: dict) -> str:
     key = env.get("ANTHROPIC_API_KEY")
     if not key:
         raise FeedbackError("claude: ANTHROPIC_API_KEY is not set in .env")
-    model = env.get("ANTHROPIC_MODEL") or "claude-opus-5-5"
+    model = model_for("claude", env)
     headers = {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
     body: dict[str, Any] = {
         "model": model, "max_tokens": 16000, "system": system,
@@ -261,7 +277,7 @@ def call_gemini(system: str, prompt: str, schema: dict, env: dict) -> str:
     key = env.get("GEMINI_API_KEY")
     if not key:
         raise FeedbackError("gemini: GEMINI_API_KEY is not set in .env")
-    model = env.get("GEMINI_MODEL") or "gemini-2.5-flash"
+    model = model_for("gemini", env)
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -277,7 +293,7 @@ def call_gemini(system: str, prompt: str, schema: dict, env: dict) -> str:
 
 
 def call_ollama(system: str, prompt: str, schema: dict, env: dict) -> str:
-    model = env.get("OLLAMA_MODEL")
+    model = model_for("ollama", env)
     if not model:
         raise FeedbackError("ollama: OLLAMA_MODEL is not set in .env")
     url = (env.get("OLLAMA_URL") or "http://localhost:11434").rstrip("/") + "/api/chat"
@@ -420,6 +436,8 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     if provider not in PROVIDERS:
         rules["fallback_reason"] = f"unknown FEEDBACK_PROVIDER {provider!r} (use {', '.join(PROVIDERS)})"
         return rules
+    model = model_for(provider, env)
+    rules["ai_provider"], rules["ai_model"] = provider, model or None    # what was tried, for the log
     call = (callers or CALLERS)[provider]
     names = [d["name"] for d in data["depts"]]
     inp = build_input(data, res)
@@ -432,9 +450,8 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     except requests.RequestException as e:      # timeout, DNS, connection refused...
         rules["fallback_reason"] = f"{provider}: {type(e).__name__}: {str(e)[:200]}"
         return rules
-    model = env.get({"claude": "ANTHROPIC_MODEL", "gemini": "GEMINI_MODEL", "ollama": "OLLAMA_MODEL"}[provider]) \
-        or {"claude": "claude-opus-5-5", "gemini": "gemini-2.5-flash", "ollama": ""}[provider]
     fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
+          "ai_provider": provider, "ai_model": model or None,
           "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
     for name, s in fb["sections"].items():
         s["housekeeping"] = rules["sections"][name]["housekeeping"]

@@ -50,6 +50,7 @@ class RunResult:
     log_file: Path | None = None
     score: int | None = None
     feedback_source: str | None = None
+    feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
 
     @property
     def status(self) -> str:
@@ -220,9 +221,11 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         # 4. feedback
         fb = ai.build(data, res, env=env, callers=feedback_callers)
         data["fb"] = fb
-        rr.feedback_source = fb["source"]
+        rr.feedback_source, rr.feedback_model = fb["source"], fb.get("ai_model")
+        if fb.get("ai_provider"):
+            log.info("AI feedback: provider %s, model %s", fb["ai_provider"], fb.get("ai_model") or "(not set)")
         if fb.get("fallback_reason"):
-            log.warning("AI feedback not used: %s", fb["fallback_reason"])
+            log.warning("AI feedback not used (model %s): %s", fb.get("ai_model") or "(not set)", fb["fallback_reason"])
         log.info("Feedback by %s", fb["source"])
 
         # 5. dashboard
@@ -232,7 +235,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         # 6. history
         rr.code = PARTIAL if rr.problems else OK
         rr.snapshot = history.finish_run(rr.run_id, rr.status, errors=rr.problems, data=data, res=res, fb=fb,
-                                         feedback_source=fb["source"], db=db)
+                                         feedback_source=fb["source"], feedback_model=fb.get("ai_model"), db=db)
         log.info("History: run %s saved (%s), snapshot %s", rr.run_id, rr.status, rr.snapshot)
 
         # 7. email

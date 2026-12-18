@@ -124,3 +124,38 @@ def test_stale_lock_is_taken_over(setup):
 def test_bad_month_is_rejected(setup):
     with pytest.raises(ValueError):
         R.run_monthly("2026-13", **setup)
+
+
+def test_the_ai_model_is_in_the_run_log_and_history(setup):
+    from koc_review.delivery import history as H
+    from koc_review.feedback.ai import FeedbackError
+
+    def gemini(system, prompt, schema, env):
+        raise FeedbackError("gemini: HTTP 404: models/x is no longer available")
+    env = ENV | {"FEEDBACK_PROVIDER": "gemini", "GEMINI_MODEL": "gemini-3.5-flash-lite"}
+    rr = R.run_monthly("2026-11", dry_run=True, **(setup | {"env": env}), feedback_callers={"gemini": gemini})
+    assert rr.feedback_model == "gemini-3.5-flash-lite" and rr.feedback_source == "rules"
+    log = rr.log_file.read_text(encoding="utf-8")
+    assert "AI feedback: provider gemini, model gemini-3.5-flash-lite" in log
+    assert "AI feedback not used (model gemini-3.5-flash-lite): gemini: HTTP 404" in log
+    db = setup["out_dir"] / "history" / "koc_review.db"
+    (run,) = H.list_runs(db)
+    assert run["feedback_model"] == "gemini-3.5-flash-lite"
+    assert "gemini-3.5-flash-lite" in H.format_runs([run])
+    snap = json.loads((setup["out_dir"] / "history" / "2026-11.json").read_text(encoding="utf-8"))
+    assert snap["feedback_model"] == "gemini-3.5-flash-lite"
+
+
+def test_old_history_database_gets_the_model_column(tmp_path):
+    from koc_review.delivery import history as H
+    db = tmp_path / "old.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE runs (id INTEGER PRIMARY KEY AUTOINCREMENT, month TEXT NOT NULL, started_at TEXT "
+                "NOT NULL, finished_at TEXT, status TEXT NOT NULL, feedback_source TEXT, errors TEXT)")
+    con.execute("INSERT INTO runs (month, started_at, status) VALUES ('2026-10', 'x', 'ok')")
+    con.commit()
+    con.close()
+    (run,) = H.list_runs(db)
+    assert run["feedback_model"] is None and run["month"] == "2026-10"
+    H.finish_run(H.start_run("2026-11", db), "failed", feedback_model="claude-opus-5-5", db=db)
+    assert H.list_runs(db)[0]["feedback_model"] == "claude-opus-5-5"

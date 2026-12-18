@@ -60,7 +60,7 @@ def run(data, raw=None, exc=None, provider="claude"):
         if exc:
             raise exc
         return raw if isinstance(raw, str) else json.dumps(raw)
-    env = {"FEEDBACK_PROVIDER": provider, "ANTHROPIC_MODEL": "claude-opus-5-5"}
+    env = {"FEEDBACK_PROVIDER": provider, "CLAUDE_MODEL": "claude-opus-5-5"}
     return ai.build(data, env=env, callers={provider: fake}), seen
 
 
@@ -144,3 +144,56 @@ def test_input_is_the_computed_summary_without_people(data):
     assert hr["kpis"][0]["streak"] == "better 2 months in a row; on target 2 months in a row"
     assert inp["period"] == "November 2026" and inp["compared_with"] == "October 2026"
     assert "values" not in text and "num" not in shop["kpis"][1]       # no raw series
+
+
+# ---------- the model is a setting ----------
+@pytest.mark.parametrize("provider,env,model", [
+    ("claude", {}, "claude-opus-5-5"),
+    ("claude", {"CLAUDE_MODEL": "claude-sonnet-5-5"}, "claude-sonnet-5-5"),
+    ("claude", {"ANTHROPIC_MODEL": "claude-opus-5"}, "claude-opus-5"),                 # old name still read
+    ("claude", {"CLAUDE_MODEL": "claude-sonnet-5-5", "ANTHROPIC_MODEL": "claude-opus-5"}, "claude-sonnet-5-5"),
+    ("claude", {"CLAUDE_MODEL": "  "}, "claude-opus-5-5"),
+    ("gemini", {}, "gemini-3.5-flash-lite"),
+    ("gemini", {"GEMINI_MODEL": " gemini-3.5-pro "}, "gemini-3.5-pro"),
+    ("ollama", {}, ""),
+    ("ollama", {"OLLAMA_MODEL": "llama3.1"}, "llama3.1"),
+])
+def test_model_for(provider, env, model):
+    assert ai.model_for(provider, env) == model
+
+
+class FakeResp:
+    def __init__(self, status, body):
+        self.status_code, self._body = status, body
+        self.text = json.dumps(body)
+
+    def json(self):
+        return self._body
+
+
+def test_gemini_calls_the_configured_model_and_records_it(data, monkeypatch):
+    seen = []
+
+    def post(url, **kw):
+        seen.append(url)
+        return FakeResp(200, {"candidates": [{"content": {"parts": [{"text": json.dumps(answer())}]}}]})
+    monkeypatch.setattr(ai.requests, "post", post)
+    env = {"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "k"}
+    fb = ai.build(data, env=env)
+    assert seen == ["https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"]
+    assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and fb["ai_model"] == "gemini-3.5-flash-lite"
+    fb = ai.build(data, env=env | {"GEMINI_MODEL": "gemini-3.5-pro"})
+    assert seen[-1].endswith("/models/gemini-3.5-pro:generateContent") and fb["ai_model"] == "gemini-3.5-pro"
+
+
+def test_retired_model_404_falls_back_and_says_which_model(data, monkeypatch):
+    msg = {"error": {"code": 404, "message": "models/gemini-2.5-flash is no longer available to new users"}}
+    monkeypatch.setattr(ai.requests, "post", lambda url, **kw: FakeResp(404, msg))
+    fb = ai.build(data, env={"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "k", "GEMINI_MODEL": "gemini-2.5-flash"})
+    assert fb["source"] == "rules" and fb["ai_provider"] == "gemini" and fb["ai_model"] == "gemini-2.5-flash"
+    assert fb["fallback_reason"].startswith("gemini: HTTP 404") and "no longer available" in fb["fallback_reason"]
+
+
+def test_rules_only_records_no_model(data):
+    fb = ai.build(data, env={"FEEDBACK_PROVIDER": "rules"})
+    assert "ai_model" not in fb and fb["source"] == "rules"

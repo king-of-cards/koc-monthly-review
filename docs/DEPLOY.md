@@ -83,6 +83,7 @@ nano .env
 | `POWERBI_WORKSPACE_ID` | `8968b793-d9b1-4b90-821a-cac75e2bd927` (Internal Reports) |
 | `FEEDBACK_PROVIDER` | `rules` to start with; later `claude`, `gemini` or `ollama` |
 | `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` / `OLLAMA_URL` + `OLLAMA_MODEL` | only for the provider you choose |
+| `CLAUDE_MODEL` / `GEMINI_MODEL` | optional; defaults `claude-opus-5-5` / `gemini-3.5-flash-lite`. Change them here when a provider retires a model (the run log and `history` show the model used) |
 | `SMTP_HOST`, `SMTP_PORT` | e.g. `smtp.office365.com` and `587` (STARTTLS); use `465` for SSL |
 | `SMTP_USER`, `SMTP_PASSWORD` | the mailbox that sends; use an app password if the account has MFA |
 | `MAIL_FROM` | the sending address |
