@@ -6,9 +6,13 @@ last year, rates each KPI (on track / watch / off track), writes feedback, and e
 management one interactive dashboard plus a PDF-ready report.
 
 ```
-Power BI (8 reports) → backend (Python, cron on the 1st) → feedback (rules / AI)
-                     → dashboard HTML (built from frontend/) → email
+Power BI (8 reports, read-only) → backend (Python, cron on the 3rd, 09:00 IST) → feedback (rules / AI)
+                                → dashboard HTML (built from frontend/) → history (SQLite) → email
 ```
+
+- **Deploy / schedule:** [docs/DEPLOY.md](docs/DEPLOY.md) (Linux server with cron, or Windows Task Scheduler)
+- **When something needs a person:** [docs/OPERATIONS.md](docs/OPERATIONS.md) (expired login, failed
+  report, new targets, licence, new KPI)
 
 ## Repo layout
 
@@ -20,10 +24,12 @@ backend/                 Python pipeline
     analysis/            Steps 2-4  any From-To period: combine months, compare, rate, score
     feedback/            Step 5  rule-based + AI feedback
     render/              fill the dashboard template with the month's data
-    delivery/            Step 6  save history, send email
+    delivery/            Step 6  history (SQLite), email, the monthly run
+    targets.py           baseline targets, targets sheet export / import
     main.py              CLI: python -m koc_review ...
   tests/
-  output/                generated dashboards (git-ignored)
+  output/                everything generated (git-ignored): fetch/, reports/, history/, email/, logs/, targets/
+docs/                    DEPLOY.md, OPERATIONS.md
 frontend/                Dashboard UI (Vite, vanilla JS)
   index.html             page shell with the __KOC_DATA__ placeholder
   src/main.js            dashboard logic (views, filters, charts)
@@ -55,11 +61,19 @@ python -m koc_review analyze --sample   # status table per department (Steps 2-4
 python -m pytest                # the analysis.js parity test needs node; skipped without it
 ```
 
-### Power BI (read-only)
+### Commands
 
-Needs `POWERBI_TENANT_ID`, `POWERBI_CLIENT_ID` and `POWERBI_WORKSPACE_ID` in `.env`.
+Needs `POWERBI_TENANT_ID`, `POWERBI_CLIENT_ID` and `POWERBI_WORKSPACE_ID` in `.env` (plus SMTP and,
+optionally, an AI provider for the monthly run: see `.env.example`).
 
 ```bash
+# the monthly run (what cron calls): login check, fetch 25 months, analyze, feedback, dashboard, history, email
+python -m koc_review run                       # previous calendar month; exit 0 ok, 1 partial, 2 failed
+python -m koc_review run --month 2026-11 --dry-run   # emails written to output/email/*.eml, not sent
+python -m koc_review run --month 2026-11 --no-email
+python -m koc_review history                   # runs: month, status, overall score, feedback source
+
+# the steps on their own
 python -m koc_review login      # device code: open the URL, enter the code; cached in backend/.token_cache.json
 python -m koc_review discover   # -> backend/output/discovery/discovery.json + discovery.md
 python -m koc_review check      # kpis.yaml against discovery: pages, measures, columns
@@ -70,7 +84,18 @@ python -m koc_review make-sample   # rebuild frontend/src/sample-data.json, numb
 python -m koc_review targets --baseline --end 2026-10   # baseline targets = avg of the 3 months up to --end
 python -m koc_review targets --sheet   # -> output/targets/KOC_KPI_Targets.xlsx for department heads
 python -m koc_review targets --import filled.xlsx   # agreed targets + margins back into kpis.yaml
+python -m koc_review check                     # validate kpis.yaml
+python -m koc_review sample                    # dashboard from the dev sample (random numbers)
 ```
+
+Output of a run: `backend/output/reports/<YYYY-MM>-dashboard.html`, `backend/output/history/koc_review.db`
+(tables runs, kpi_values, scores, feedback) + `<YYYY-MM>.json` snapshot, `backend/output/email/*.eml`
+(dry run), `backend/output/logs/<date>.log`.
+
+**Feedback.** `FEEDBACK_PROVIDER=rules|claude|gemini|ollama` in `.env`. The AI gets only the computed
+summary (no row-level data, no breakdowns by person). Every number in its answer must match a number in
+the input, and the answer must have the rule-based shape. If not, or if the call fails, the rule-based
+feedback is used and the reason recorded.
 
 Baseline targets (`target_source: baseline`) are a stand-in until department heads agree real ones.
 Ratio KPIs are recomputed from summed numerators/denominators; a KPI with fewer than 2 months of
@@ -89,7 +114,10 @@ column, for checking our numbers against the reports by hand.
 - Points: on track 1, watch 0.5, off track 0. Score = points / scored KPIs x 100, shown with
   its working ("4.5 of 6 = 75").
 - Shown but never scored: KPIs marked `confirm`, `info_only`, `hidden`, `unavailable`, neutral
-  (`direction: neutral`), with a `source_error`, or without a target or data.
+  (`direction: neutral`), with a `source_error`, or without a target or data; months not settled
+  yet (`settle_months`).
+- A department score based on fewer than 3 scored KPIs is marked **Low confidence** (grey). It still
+  counts toward the overall score.
 
 The client only sends GET requests and `POST datasets/{id}/executeQueries` (DAX reads);
 anything else is refused in code. Discovery lists every page and measure of the 8 configured
@@ -110,9 +138,13 @@ Version 2, built by `analysis/dashboard.py` from a fetch: `month_keys` / `months
 ## Status
 
 - [x] Repo scaffold, dashboard UI, config loader, template rendering
-- [x] Power BI auth + discovery + fetch
-- [x] Analysis for any period (status, points, health with working)
-- [x] Rule-based feedback
-- [ ] Targets in kpis.yaml; confirm the "to confirm" KPIs against Power BI
-- [ ] AI feedback providers
-- [ ] Email delivery + history, cron
+- [x] Power BI auth + discovery + fetch (read-only)
+- [x] Analysis for any period (status, points, health with working, low confidence, settling)
+- [x] 34 KPIs verified against Power BI by hand
+- [x] Baseline targets (avg of 3 months) + targets sheet for department heads (export / import)
+- [x] Rule-based feedback; AI feedback (claude / gemini / ollama) with a number guard rail and fallback
+- [x] History (SQLite + JSON snapshots), management + admin emails, `run` command with lock and log
+- [x] Deployment + operations docs (cron on the 3rd at 09:00 IST, Windows Task Scheduler)
+- [ ] Agreed targets from department heads (targets sheet sent, waiting)
+- [ ] KPIs still "to confirm" (e.g. Pending Matter Approvals) checked against Power BI
+- [ ] Server set up, SMTP + recipients in `.env`, AI provider chosen (see docs/DEPLOY.md)
