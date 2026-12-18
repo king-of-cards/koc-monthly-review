@@ -18,13 +18,18 @@
 #   target_source: baseline (average of recent months: python -m koc_review targets --baseline)
 #                 | agreed (from the targets sheet: targets --import; never overwritten by a baseline)
 #   target_basis: where the target came from, e.g. "avg Aug–Oct 2026"
-#   warn_pct:     allowed margin for Watch, in % of the target (default settings.default_warn_pct)
+#   warn_pct:     allowed margin for Watch, in % of the target (default settings.default_warn_pct);
+#                 set by hand or from the sheet, never changed by targets --baseline
+#   settle_months: N  a month is scored only once it is N months old (statuses as of today, e.g.
+#                 delivered: the latest month is understated); until then "not settled yet"
+#   ask_target:   not scored yet, but the targets sheet asks department heads for this number
 #   scored:       default true unless neutral / info_only / hidden / unavailable
 #   info_only:    shown for context, never scored
 #   unavailable:  no source yet (shown as "no data")
 #   hidden:       helper used by a ratio, not shown
 #   confirm:      shown as "to confirm"; note: explains why
-#   verified:     checked against Power BI by hand (shown as "Verified"); never together with confirm
+#   verified:     checked against Power BI by hand (shown as "Verified"); with confirm it means the
+#                 number is right but the KPI waits for an agreed target
 #   date_filter: snapshot  no date filter: today's value, recorded for the last fetched month only
 # Department options: data_starts: YYYY-MM-DD (the source's first month is shown as partial), note
 #
@@ -61,6 +66,7 @@ departments:
     target: 14
     target_source: "baseline"
     target_basis: "avg Aug–Oct 2026"
+    warn_pct: 25
   - name: Delivered %
     page: Amazon Orders Dashboard
     format: percent
@@ -69,6 +75,8 @@ departments:
     target: 0.561
     target_source: "baseline"
     target_basis: "avg Aug–Oct 2026"
+    settle_months: 1
+    warn_pct: 25
   - name: Cancelled Orders
     page: Amazon Orders Dashboard
     measure: Total Cancelled Orders 1
@@ -76,10 +84,12 @@ departments:
     target: 6
     target_source: "baseline"
     target_basis: "avg Aug–Oct 2026"
+    warn_pct: 25
   - name: RTO
     page: Amazon Orders Dashboard
     measure: RTO
     direction: lower
+    warn_pct: 25
   - name: Delivered Value
     page: Amazon Orders Dashboard
     measure: Total Delivered Amount
@@ -88,6 +98,8 @@ departments:
     target: 14070
     target_source: "baseline"
     target_basis: "avg Aug–Oct 2026"
+    settle_months: 1
+    warn_pct: 25
   - name: Delivered Orders
     measure: Total Delivered Orders
     hidden: true
@@ -145,6 +157,7 @@ departments:
     target: 27750
     target_source: "baseline"
     target_basis: "avg Aug–Oct 2026"
+    warn_pct: 25
   - name: Profit
     page: Page 1
     measure: Profit
@@ -203,20 +216,18 @@ departments:
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: COMPLETED}]
     verified: true                            # Nov 2026: 776
-    note: "Counts workflows (one per line item), so it can be higher than Total Orders. Status is today's."
-    target: 831
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
+    confirm: true
+    note: "Counts workflows (one per line item), so it can be higher than Total Orders. History uses today's status; needs an agreed target from the production head."
+    ask_target: "an agreed monthly target (history uses today's status, so no baseline)"
   - name: In Progress
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: IN_PROGRESS}]
     direction: lower
     verified: true                            # Nov 2026: 60
-    note: "Workflows for orders created in the month that are still in progress today."
-    target: 13
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
+    confirm: true
+    note: "Workflows for orders created in the month that are still in progress today. History uses today's status; needs an agreed target from the production head."
+    ask_target: "an agreed monthly target (history uses today's status, so no baseline)"
   - name: Cancelled
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
@@ -565,11 +576,10 @@ departments:
     page: Main Dashboard
     measure: Total Amount Spent for Social Media
     format: currency
-    direction: lower
     verified: true                            # Nov 2026: 274,013
-    target: 153640
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
+    direction: "neutral"
+    note: "Judge against the monthly ad budget once marketing provides it."
+    ask_target: "the monthly ad budget (₹)"
   - name: Leads
     page: Main Dashboard
     column: {table: Master, column: Messages, agg: sum}
@@ -674,9 +684,8 @@ departments:
     format: percent
     combine: average
     verified: true                            # Nov 2026: 91.86%
-    target: 0.901
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
+    info_only: true
+    note: "Net Retention % = 100% - Net Attrition %, so it is shown for information; Attrition % is the one scored."
   # Risk & Hiring Intelligence
   - name: New Joiners
     page: Risk & Hiring Intelligence
