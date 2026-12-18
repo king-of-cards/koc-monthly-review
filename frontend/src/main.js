@@ -61,6 +61,14 @@ const dotCls = st => isScored(st) ? st : "none";
 const sev = st => st === "bad" ? 0 : st === "watch" ? 1 : st === "good" ? 3 : 2;
 const hcls = s => s == null ? "none" : s >= 75 ? "good" : s >= 50 ? "watch" : "bad";
 const hlabel = s => s == null ? "Not scored yet" : s >= 75 ? "Healthy" : s >= 50 ? "Needs attention" : "At risk";
+// a department score that rests on fewer than LOW_CONF KPIs is shown grey, "Low confidence"
+// (it still counts toward the overall score)
+const LOW_CONF = 3;
+const lowConf = s => s != null && s.score != null && s.count < LOW_CONF;
+const basedOn = s => s.score == null ? "" : `based on ${s.count} KPI${s.count === 1 ? "" : "s"}`;
+const scoreBased = s => s.score == null ? "—" : `${s.score} · ${basedOn(s)}`;
+const lcTag = s => lowConf(s) ? ` <span class="lctag" title="Only ${s.count} KPI${s.count === 1 ? "" : "s"} scored: read with caution">Low confidence</span>` : "";
+const dhcls = s => lowConf(s) ? "none" : hcls(s.score);   // health colour class, grey when low confidence
 const ptsText = st => st in POINTS ? `${POINTS[st]} pt` : "not scored";
 const monthState = (k, i) => kpiState(k, periodValue(k, i, i));
 const mval = (k, i) => periodValue(k, i, i).value;
@@ -126,9 +134,9 @@ function chipP(k, p, label) { // plain % change chip (tooltips)
   const b = better(k.dir, p), c = b == null ? "flat" : b > 0.05 ? "up" : b < -0.05 ? "down" : "flat";
   return `<span class="chip ${c}">${p >= 0 ? "▲" : "▼"} ${Math.abs(p).toFixed(1)}%${label ? ` <em>${label}</em>` : ""}</span>`;
 }
-function gauge(score, size, gcls) {
+function gauge(score, size, gcls, low) {
   const r = 56, c = 2 * Math.PI * r, f = score == null ? 0 : Math.max(0, Math.min(1, score / 100));
-  const col = `var(--${hcls(score)})`;
+  const col = low ? "var(--text3)" : `var(--${hcls(score)})`;
   return `<svg class="${gcls || ""}" viewBox="0 0 140 140" width="${size}" height="${size}" role="img" aria-label="Health score ${score == null ? "not available" : score + " out of 100"}">
     <circle cx="70" cy="70" r="${r}" fill="none" stroke="${gcls ? "var(--track)" : "rgba(255,255,255,.12)"}" stroke-width="12"/>
     <circle cx="70" cy="70" r="${r}" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"
@@ -303,6 +311,7 @@ function howScore(scope) {
         <li>Each scored KPI earns points: <b>On track 1</b> · <b>Watch ½</b> · <b>Off track 0</b>.</li>
         <li><b>On track</b> = target met. <b>Watch</b> = short of target by no more than the KPI's margin (usually 10%; shown on each card as "Watch within …%"). <b>Off track</b> = further off.</li>
         <li>Score = points ÷ scored KPIs × 100, e.g. 4.5 of 6 = 75. ≥ 75 healthy, ≥ 50 needs attention, below at risk.</li>
+        <li><b>Low confidence</b>: a department score that rests on fewer than 3 scored KPIs is shown in grey with "based on N KPIs" (one KPI can swing it from 0 to 100). It still counts toward the overall score.</li>
         <li>For a period of several months, monthly values combine per KPI: counts and amounts add up, rates are recomputed from their totals, averages are averaged, balances take the last month. Months without data are skipped, never counted as 0. Monthly targets of summed KPIs are multiplied by the months that have data.</li>
         <li>Shown but <b>never scored</b>: to confirm, info only, neutral, no source, error in source, no target, no data.</li>
         <li><b>Not settled yet</b>: some statuses (e.g. Amazon delivered) are as of today, so the latest month is understated while orders are still in transit. Those KPIs are scored only once the month is old enough.</li>
@@ -339,8 +348,8 @@ function viewOverview() {
     const seg = ["good", "watch", "bad", "other"].map(s => cc[s] ? `<span class="${s === "other" ? "none" : s}" style="flex:${cc[s]}"></span>` : "").join("");
     const s = x.a.score;
     return `<div class="card dc" data-go="d${x.di}" tabindex="0">
-      <div class="top"><div><div class="nm">${esc(x.d.name)}</div><div class="rep">${x.d.kpis.length} KPIs · ${esc(hlabel(s.score))}</div></div>
-        <div class="sc" style="color:var(--${hcls(s.score) === "none" ? "text3" : hcls(s.score)})">${s.score ?? "—"}<small>/100</small></div></div>
+      <div class="top"><div><div class="nm">${esc(x.d.name)}</div><div class="rep">${x.d.kpis.length} KPIs · ${esc(hlabel(s.score))}${lcTag(s)}</div></div>
+        <div class="sc" style="color:var(--${dhcls(s) === "none" ? "text3" : dhcls(s)})">${s.score ?? "—"}<small>/100</small>${s.score != null ? `<div class="based">${esc(basedOn(s))}</div>` : ""}</div></div>
       <div class="stack">${seg}</div>
       <div class="cnts"><b style="color:var(--good)">${cc.good}</b> on track · <b style="color:var(--watch)">${cc.watch}</b> watch · <b style="color:var(--bad)">${cc.bad}</b> off track · <b>${cc.other}</b> not scored</div>
       <div class="worst">${s.score == null ? `<span class="muted">${esc(scoreText(s))}</span>` : worst ? `<span class="dot ${worst.r.state}"></span>${esc(worst.k.name)} <span class="muted">· ${esc(scoreText(s))}</span>` : `<span class="dot good"></span>All scored KPIs on target · ${esc(scoreText(s))}`}</div>
@@ -461,9 +470,9 @@ function viewDept(di) {
   const rows = allRows().filter(x => x.di === di);
   return fbNotice() + `
   <div class="card"><div class="dhead">
-    ${gauge(a.score.score, 104, "gsm")}
-    <div><h1>${esc(d.name)}</h1>
-      <div class="meta">Power BI report: ${esc(d.report)}${d.owner ? ` · Owner: ${esc(d.owner)}` : ""} · ${esc(periodLabel(S.from, S.to))} · ${esc(scoreText(a.score))}</div>
+    ${gauge(a.score.score, 104, "gsm", lowConf(a.score))}
+    <div><h1>${esc(d.name)}${lcTag(a.score)}</h1>
+      <div class="meta">Power BI report: ${esc(d.report)}${d.owner ? ` · Owner: ${esc(d.owner)}` : ""} · ${esc(periodLabel(S.from, S.to))} · ${esc(scoreText(a.score))}${a.score.score != null ? ` · ${esc(basedOn(a.score))}` : ""}</div>
       <div class="meta">${cc.good} on track · ${cc.watch} watch · ${cc.bad} off track · ${cc.other} not scored · ${d.kpis.filter(k => k.verified).length} of ${d.kpis.length} verified</div>
       ${partial(d) ? `<div class="meta">${pbadge(d)} ${esc(partial(d))}${d.note ? ` · ${esc(d.note)}` : ""}</div>` : ""}
       ${f.summary ? `<p>${esc(f.summary)}</p>` : ""}</div>
@@ -510,7 +519,7 @@ function viewReport() {
   const summary = isDefaultSel() && FB.overall_summary ? FB.overall_summary : computedSummary(rows, c, sc);
   const sct = D.depts.map((d, di) => { const s = R.depts[di].score, cc = countSt(R.depts[di].kpis.map(r => r.state));
     return `<tr><td><b style="font-weight:600">${esc(d.name)}</b></td>
-    <td><span class="pill ${hcls(s.score)}"><i></i>${s.score ?? "—"} · ${hlabel(s.score)}</span></td><td class="muted">${esc(scoreText(s))}</td>
+    <td><span class="pill ${dhcls(s)}"><i></i>${s.score ?? "—"} · ${hlabel(s.score)}</span>${lcTag(s)}</td><td class="muted">${esc(scoreText(s))}${s.score != null ? ` · ${esc(basedOn(s))}` : ""}</td>
     <td class="num">${cc.good}</td><td class="num">${cc.watch}</td><td class="num">${cc.bad}</td><td class="num">${cc.other}</td>
     <td class="muted" style="white-space:normal">${esc(deptFb(d).summary || "")}</td></tr>`; }).join("");
   const plan = (FB.action_plan || []).map((a, n) => `<tr><td class="muted">${n + 1}</td><td><span class="prio-tag ${esc(a.priority)}">${esc(a.priority)}</span></td><td>${esc(a.department)}</td><td style="white-space:normal">${esc(a.action)}</td><td class="muted">${esc(a.owner)}</td></tr>`).join("");
@@ -518,7 +527,7 @@ function viewReport() {
     const f = deptFb(d), s = R.depts[di].score;
     const kt = d.kpis.map((k, ki) => { const r = R.depts[di].kpis[ki];
       return `<tr><td>${esc(k.name)} ${vbadge(k)}<div class="muted" style="font-size:11px">${esc(k.page)}</div></td><td class="num">${fmtv(r.value, k.format)}</td><td class="num muted">${esc(fmt(r.target, k.format))}${r.target != null ? tbadge(k) : ""}</td><td class="num">${chip(k, r)}</td><td>${pill(r.state)}</td><td class="num muted">${r.points ?? "—"}</td></tr>`; }).join("");
-    return `<div class="rsec"><h3>${esc(d.name)} <span class="pill ${hcls(s.score)}"><i></i>${s.score ?? "—"}/100</span> <small class="muted">${esc(scoreText(s))}</small> ${pbadge(d)}</h3>
+    return `<div class="rsec"><h3>${esc(d.name)} <span class="pill ${dhcls(s)}"><i></i>${s.score ?? "—"}/100</span>${lcTag(s)} <small class="muted">${esc(scoreText(s))}${s.score != null ? ` · ${esc(basedOn(s))}` : ""}</small> ${pbadge(d)}</h3>
       ${f.summary ? `<div class="rs">${esc(f.summary)}</div>` : ""}
       <table class="rt"><thead><tr><th>KPI</th><th class="num">Value</th><th class="num">Target</th><th class="num">${esc(cmpShort())}</th><th>Status</th><th class="num">Points</th></tr></thead><tbody>${kt}</tbody></table>
       <div class="rcols"><div><h4 class="good">What went well</h4><ul>${ulist(f.went_well)}</ul></div>
@@ -550,6 +559,7 @@ function viewReport() {
     ${secs}
     <div class="rfoot">All figures come straight from Power BI; missing months are shown as "no data", never 0.
       Points: on track 1 (target met) · watch ½ (within the KPI's margin) · off track 0. Health = points ÷ scored KPIs × 100.
+      A department score based on fewer than 3 KPIs is marked Low confidence (shown grey, still counted in the overall score).
       KPIs to confirm, info only, neutral, without a source, target or data are shown but not scored.
       Baseline targets = last 3 months' average until department heads agree real targets.</div>
   </article>`;
@@ -559,8 +569,9 @@ function viewReport() {
 function renderNav() {
   $("#nav1").innerHTML = [["overview", "◎", "Overview"], ["report", "▤", "Feedback report"], ["table", "☰", "All KPIs"], ["coverage", "▦", "Report coverage"]]
     .map(([v, ic, l]) => `<a data-go="${v}" class="${S.view === v ? "on" : ""}"><span class="ic">${ic}</span>${l}</a>`).join("");
-  $("#nav2").innerHTML = D.depts.map((d, di) => { const s = R.depts[di].score.score;
-    return `<a data-go="d${di}" class="${S.view === "d" + di ? "on" : ""}"><span class="dot ${hcls(s)}"></span>${esc(d.name)}<span class="sc">${s ?? "—"}</span></a>`; }).join("");
+  $("#nav2").innerHTML = D.depts.map((d, di) => { const sc = R.depts[di].score, s = sc.score;
+    const t = s == null ? "Not scored" : `${s}/100 · ${basedOn(sc)}${lowConf(sc) ? " · Low confidence" : ""}`;
+    return `<a data-go="d${di}" class="${S.view === "d" + di ? "on" : ""}" title="${esc(t)}"><span class="dot ${dhcls(sc)}"></span>${esc(d.name)}<span class="sc${lowConf(sc) ? " lowc" : ""}">${s ?? "—"}${lowConf(sc) ? `<small>low</small>` : ""}</span></a>`; }).join("");
 }
 function renderPeriod() {
   const opts = sel => D.months.map((m, i) => `<option value="${i}" ${i === sel ? "selected" : ""}>${esc(m)}</option>`).join("");

@@ -32,6 +32,7 @@ STATE_LABELS = {
     "no_data": "No data", "not_settled": "Not settled yet", "no_target": "No target",
 }
 COMPARE_MODES = ("prev", "ly", "target", "custom")
+LOW_CONFIDENCE_MIN = 3   # a department score on fewer scored KPIs is "low confidence" (still counted)
 
 
 def js_round(x: float) -> int:
@@ -127,6 +128,17 @@ def score(states: list[str]) -> dict:
     pts = sum(POINTS[s] for s in scored)
     return {"points": pts, "count": len(scored),
             "score": js_round(100 * pts / len(scored)) if scored else None}
+
+
+def low_confidence(sc: dict | None) -> bool:
+    return bool(sc) and sc["score"] is not None and sc["count"] < LOW_CONFIDENCE_MIN
+
+
+def based_on(sc: dict) -> str:
+    """'based on 1 KPI' / 'based on 4 KPIs' ('' when nothing is scored)."""
+    if sc["score"] is None:
+        return ""
+    return f"based on {sc['count']} KPI{'' if sc['count'] == 1 else 's'}"
 
 
 def score_text(sc: dict) -> str:

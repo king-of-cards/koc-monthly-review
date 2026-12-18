@@ -12,7 +12,7 @@ source" items).
 """
 from __future__ import annotations
 
-from ..analysis.period import STATE_LABELS, score_text
+from ..analysis.period import STATE_LABELS, based_on, low_confidence, score_text
 from ..powerbi.fetch import fmt_value
 
 
@@ -125,7 +125,8 @@ def build_feedback(data: dict, res: dict) -> dict:
         dc = rd["counts"]
         to_confirm = f", {dc['to_confirm']} to confirm" if dc["to_confirm"] else ""
         if rd["score"]["score"] is not None:
-            line = (f"Health {rd['score']['score']}/100 ({score_text(rd['score'])}): "
+            lc = ", low confidence" if low_confidence(rd["score"]) else ""
+            line = (f"Health {rd['score']['score']}/100 ({score_text(rd['score'])}; {based_on(rd['score'])}{lc}): "
                     f"{dc['good']} on track, {dc['watch']} watch, {dc['bad']} off track{to_confirm}.")
         else:
             line = f"Not scored yet (no targets){to_confirm}."

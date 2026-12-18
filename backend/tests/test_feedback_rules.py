@@ -101,3 +101,10 @@ def test_verified_kpis_marked_confirm_ask_for_a_target_not_a_check():
     recs = fb["sections"]["D"]["recommendations"]
     assert "Agree a target for In Progress with Owner before it is scored." in recs
     assert "Confirm Pending against Power BI before it is scored." in recs
+
+
+def test_department_line_says_what_the_score_rests_on():
+    fb = feedback(kpi("A", [1, 2], target=1))
+    assert fb["sections"]["D"]["summary"].startswith("Health 100/100 (1 of 1 = 100; based on 1 KPI, low confidence)")
+    fb = feedback(*[kpi(n, [1, 2], target=1) for n in "ABC"])
+    assert fb["sections"]["D"]["summary"].startswith("Health 100/100 (3 of 3 = 100; based on 3 KPIs)")

@@ -173,3 +173,13 @@ def test_not_settled_kpis_are_left_out_of_the_score():
     res = analyze_period(data, 1, 1, "prev")
     assert res["score"] == {"points": 1.0, "count": 1, "score": 100}
     assert res["counts"]["not_settled"] == 1
+
+
+def test_low_confidence_below_three_scored_kpis():
+    from koc_review.analysis.period import based_on, low_confidence
+    assert low_confidence({"points": 1, "count": 1, "score": 100}) and low_confidence({"points": 1, "count": 2, "score": 50})
+    assert not low_confidence({"points": 3, "count": 3, "score": 100})
+    assert not low_confidence({"points": 0, "count": 0, "score": None}) and not low_confidence(None)
+    assert based_on({"points": 1, "count": 1, "score": 100}) == "based on 1 KPI"
+    assert based_on({"points": 2, "count": 4, "score": 50}) == "based on 4 KPIs"
+    assert based_on({"points": 0, "count": 0, "score": None}) == ""

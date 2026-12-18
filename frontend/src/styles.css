@@ -312,3 +312,8 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .tbadge{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
   box-shadow:inset 0 0 0 1px var(--line);padding:0 6px;border-radius:99px;margin-left:4px;vertical-align:1px;white-space:nowrap}
 .tbadge.agreed{color:var(--series);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--series) 40%,transparent)}
+/* low-confidence department scores (fewer than 3 KPIs scored) */
+.lctag{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
+  border:1px dashed var(--text3);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;letter-spacing:.02em}
+.dc .sc .based{font-size:11px;font-weight:500;color:var(--text3);letter-spacing:0;text-align:right;margin-top:3px}
+.sc.lowc{color:var(--text3)!important} .sc.lowc small{font-size:9px;margin-left:3px;text-transform:uppercase}
