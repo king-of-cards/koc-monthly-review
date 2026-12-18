@@ -124,8 +124,12 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     if groups == []:
         prio = "<p>None: every scored KPI is on target.</p>"
     hk = fb.get("housekeeping") or []
-    housekeeping = ("<ul style=\"font-size:13px;color:#535a67\">" + "".join(f"<li>{_e(h)}</li>" for h in hk)
-                    + "</ul>") if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
+    housekeeping = "".join(
+        f"<h4 style=\"margin:10px 0 2px;font-size:13px\">{_e(g['title'])} ({g['count']})"
+        f" <span style=\"font-weight:400;color:#8a909c\">· {_e(g['owner'])}</span></h4>"
+        "<ul style=\"font-size:13px;color:#535a67;margin-top:2px\">"
+        + "".join(f"<li>{_e(h)}</li>" for h in g["items"]) + "</ul>"
+        for g in hk if g.get("count")) if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
     plan = "".join(
         f"<tr><td {td}>{n}</td><td {td}><b>{_e(a['priority'])}</b></td><td {td}>{_e(a['department'])}</td>"
         f"<td {td}>{_e(a['action'])}</td><td {td}>{_e(a['owner'])}</td></tr>"
@@ -177,9 +181,9 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
              f"Overall health {sc['score']}/100 ({score_text(sc)})", "", fb.get("overall_summary") or "", ""]
     for d, rd in zip(data["depts"], res["depts"]):
         s = rd["score"]
-        lines.append(f"  {d['name']}: {'—' if s['score'] is None else s['score']} ({score_text(s)}"
-                     f"{'; ' + based_on(s) if s['score'] is not None else ''})"
-                     f"{' LOW CONFIDENCE' if low_confidence(s) else ''}")
+        lines.append(f"  {d['name']}: {'—' if s['score'] is None else str(s['score']) + '/100'} ({score_text(s)}"
+                     f"{'; ' + based_on(s) if s['score'] is not None else ''}"
+                     f"{', low confidence' if low_confidence(s) else ''})")
     if problems:
         lines += ["", "Reports that failed:"] + [f"  - {p}" for p in problems]
     lines += ["", "Top priorities:"]
@@ -189,7 +193,9 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     else:
         lines += [f"  {n}. {p}" for n, p in enumerate(fb.get("top_priorities") or [], 1)]
     if fb.get("housekeeping"):
-        lines += ["", "Data housekeeping:"] + [f"  - {h}" for h in fb["housekeeping"]]
+        lines += ["", "Data housekeeping:"]
+        for g in (g for g in fb["housekeeping"] if g.get("count")):
+            lines += [f"  {g['title']} ({g['count']}) · {g['owner']}:"] + [f"    - {h}" for h in g["items"]]
     lines += ["", "The dashboard is attached (open it in a browser)."]
     return "\n".join(lines)
 

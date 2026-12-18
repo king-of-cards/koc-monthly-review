@@ -62,7 +62,7 @@ def test_management_email_dry_run(data, settings, tmp_path):
     assert "▼ 12 pts vs October 2026" in body                                          # Oct: 3 of 4 = 75
     (att,) = list(m.iter_attachments())
     assert att.get_filename() == "2026-11-dashboard.html" and b"dashboard" in att.get_content().encode()
-    assert "LOW CONFIDENCE" in m.get_body(("plain",)).get_content()
+    assert "; based on 1 KPI, low confidence)" in m.get_body(("plain",)).get_content()
 
 
 def test_failure_email_for_an_expired_login(settings, tmp_path):
@@ -126,14 +126,22 @@ def test_priority_groups_and_housekeeping_last(data, settings, tmp_path):
     res = analyze_period(data, 1, 1, "prev")
     f = fb() | {"priority_groups": [{"title": "Off track", "items": ["Shop · B · 1 vs target 2"]},
                                     {"title": "Watch", "items": ["HR · H · 9 vs target 10"]}],
-                "housekeeping": ["Shop · D: to confirm against Power BI before it is scored."]}
+                "housekeeping": [{"title": "Agree targets", "owner": "department heads", "count": 2,
+                                  "items": ["Shop · A", "HR · H"]},
+                                 {"title": "Confirm against Power BI", "owner": "report owner", "count": 1,
+                                  "items": ["Shop · D"]},
+                                 {"title": "No data this month", "owner": "FYI", "count": 0, "items": []}]}
     msg = M.build_management_email(data, res, f, settings, None)
     html = msg.get_body(("html",)).get_content()
     assert html.index("Off track") < html.index("Shop · B · 1 vs target 2") < html.index("Watch")
     assert html.index("Data housekeeping") > html.index("Action plan")
-    assert html.index("Shop · D: to confirm") > html.index("Data housekeeping")
+    assert html.index("Data housekeeping") < html.index("Agree targets (2)") < html.index("Confirm against Power BI (1)")
+    assert "· department heads" in html and "Shop · D" in html
+    assert "No data this month" not in html                                      # empty group hidden
     assert "<h3" not in html[html.index("Data housekeeping"):]                  # the last section
     text = msg.get_body(("plain",)).get_content()
     assert "  Off track:\n    1. Shop · B · 1 vs target 2\n  Watch:\n    1. HR · H · 9 vs target 10" in text
     assert text.index("Data housekeeping:") > text.index("Top priorities:")
-    assert "  - Shop · D: to confirm against Power BI before it is scored." in text
+    assert "  Agree targets (2) · department heads:\n    - Shop · A\n    - HR · H" in text
+    assert "  Confirm against Power BI (1) · report owner:\n    - Shop · D" in text
+    assert "No data this month" not in text
