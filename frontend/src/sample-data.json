@@ -97,6 +97,7 @@
    "name": "Amazon",
    "report": "Amazon order shipment details",
    "owner": "Amazon / marketplace lead",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -438,6 +439,7 @@
    "name": "Logistics",
    "report": "KOC Logistics",
    "owner": "Logistics head",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -1515,6 +1517,7 @@
    "name": "Production Workflow",
    "report": "KOC Work flow Dashboard",
    "owner": "Production head",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -1930,6 +1933,7 @@
    "name": "Store Sales (POS)",
    "report": "KOC POS Analytics Dashboard (Beta)",
    "owner": "Store manager",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -4659,6 +4663,7 @@
    "name": "Customer Support",
    "report": "KOC customer support",
    "owner": "Support lead",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -5118,6 +5123,7 @@
    "name": "Sales Calls",
    "report": "KOC Callyzer Analytics",
    "owner": "Sales head",
+   "error": null,
    "data_starts": "2026-11-27",
    "note": "Callyzer data starts on 27 Nov 2026, so November 2026 covers 4 days.",
    "pages": [
@@ -5685,6 +5691,7 @@
    "name": "Social Media Ads",
    "report": "Social media ads report",
    "owner": "Marketing head",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -6257,6 +6264,7 @@
    "name": "HR",
    "report": "HR Analytics Dashboard",
    "owner": "HR head",
+   "error": null,
    "data_starts": null,
    "note": null,
    "pages": [
@@ -8062,7 +8070,7 @@
   }
  ],
  "fb": {
-  "source": "rules (no AI key set)",
+  "source": "rules",
   "period": "November 2026",
   "overall_summary": "November 2026: overall health 57/100 (20.5 of 36 = 57). 16 of 36 scored KPIs are on track, 9 need watching and 11 are off track. 11 KPIs are still to be confirmed against Power BI; 2 wait for an agreed target before scoring; 11 have no data for this period; 1 has an error in the source.",
   "top_priorities": [
@@ -8224,7 +8232,7 @@
   ],
   "sections": {
    "Amazon": {
-    "summary": "Health 67/100 (2 of 3 = 67): 2 on track, 0 watch, 1 off track.",
+    "summary": "Health 67/100 (2 of 3 = 67; based on 3 KPIs): 2 on track, 0 watch, 1 off track.",
     "went_well": [
      "Total Orders on target: 8 vs 8.",
      "RTO on target: 1 vs 1."
@@ -8237,7 +8245,7 @@
     ]
    },
    "Logistics": {
-    "summary": "Health 40/100 (2 of 5 = 40): 1 on track, 2 watch, 2 off track.",
+    "summary": "Health 40/100 (2 of 5 = 40; based on 5 KPIs): 1 on track, 2 watch, 2 off track.",
     "went_well": [
      "Shipping Cost / Order (International) on target: ₹35,811 vs ₹37,660."
     ],
@@ -8256,7 +8264,7 @@
     ]
    },
    "Production Workflow": {
-    "summary": "Health 50/100 (1 of 2 = 50): 1 on track, 0 watch, 1 off track, 4 to confirm.",
+    "summary": "Health 50/100 (1 of 2 = 50; based on 2 KPIs, low confidence): 1 on track, 0 watch, 1 off track, 4 to confirm.",
     "went_well": [
      "Cancelled on target: 291 vs 335."
     ],
@@ -8273,7 +8281,7 @@
     ]
    },
    "Store Sales (POS)": {
-    "summary": "Health 69/100 (5.5 of 8 = 69): 4 on track, 3 watch, 1 off track, 5 to confirm.",
+    "summary": "Health 69/100 (5.5 of 8 = 69; based on 8 KPIs): 4 on track, 3 watch, 1 off track, 5 to confirm.",
     "went_well": [
      "Store Sales on target: ₹86,69,691 vs ₹82,75,830.",
      "AOV rose 1.8% to ₹27,176 (better).",
@@ -8304,7 +8312,7 @@
     ]
    },
    "Customer Support": {
-    "summary": "Health 33/100 (1 of 3 = 33): 1 on track, 0 watch, 2 off track, 2 to confirm.",
+    "summary": "Health 33/100 (1 of 3 = 33; based on 3 KPIs): 1 on track, 0 watch, 2 off track, 2 to confirm.",
     "went_well": [
      "Avg Response Time fell 2.3% to 32.3 min (better).",
      "Conversion Rate rose 8.5% to 51.3% (better).",
@@ -8325,7 +8333,7 @@
     ]
    },
    "Sales Calls": {
-    "summary": "Health 67/100 (4 of 6 = 67): 3 on track, 2 watch, 1 off track, 1 to confirm.",
+    "summary": "Health 67/100 (4 of 6 = 67; based on 6 KPIs): 3 on track, 2 watch, 1 off track, 1 to confirm.",
     "went_well": [
      "Total Calls on target: 534 vs 507.",
      "Avg Call Duration on target: 0.6 min vs 0.6 min.",
@@ -8344,7 +8352,7 @@
     ]
    },
    "Social Media Ads": {
-    "summary": "Health 50/100 (3 of 6 = 50): 2 on track, 2 watch, 2 off track, 1 to confirm.",
+    "summary": "Health 50/100 (3 of 6 = 50; based on 6 KPIs): 2 on track, 2 watch, 2 off track, 1 to confirm.",
     "went_well": [
      "Cost per Lead on target: ₹35 vs ₹37.",
      "Paid reach on target: 1,18,97,458 vs 1,01,81,593."
@@ -8365,7 +8373,7 @@
     ]
    },
    "HR": {
-    "summary": "Health 67/100 (2 of 3 = 67): 2 on track, 0 watch, 1 off track.",
+    "summary": "Health 67/100 (2 of 3 = 67; based on 3 KPIs): 2 on track, 0 watch, 1 off track.",
     "went_well": [
      "Attrition % on target: 24.8% vs 30.1%.",
      "On Notice Period on target: 0 vs 1."

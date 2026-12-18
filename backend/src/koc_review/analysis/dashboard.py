@@ -8,6 +8,8 @@ Shape (version 2):
   default {from, to, compare}         the period the written feedback describes
   depts[]  name, report, owner,
            pages[] {name, note, confirm}               every configured page, in order
+  problems[]                          reports / KPIs that failed in a `run` (shown as a notice); optional
+  depts[].error                       the whole report failed to fetch (its KPIs carry the error too)
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
            kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, snapshot, info,
                    settle (months), settled_to (last month index that is settled; null = all),
@@ -77,7 +79,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
         notes = {n.page: n for n in cd.page_notes}
         pages = [{"name": p, "note": notes[p].note if p in notes else None,
                   "confirm": notes[p].confirm if p in notes else False} for p in cd.pages]
-        depts.append({"name": cd.name, "report": cd.report, "owner": cd.owner,
+        depts.append({"name": cd.name, "report": cd.report, "owner": cd.owner, "error": fd.get("error"),
                       "data_starts": cd.data_starts or None, "note": cd.note or None,
                       "pages": pages, "kpis": kpis, "breakdowns": bds})
 

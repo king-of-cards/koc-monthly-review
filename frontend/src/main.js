@@ -283,9 +283,14 @@ function drawCharts() { document.querySelectorAll(".lc").forEach(drawLine); }
 // ---------- feedback helpers ----------
 const deptFb = d => (FB.sections || {})[d.name] || {};
 const ulist = a => (a && a.length) ? a.map(x => `<li>${esc(x)}</li>`).join("") : `<li class="muted">Nothing to add.</li>`;
+function probNotice() { // reports or KPIs that failed in this run (set by `koc_review run`)
+  const ps = D.problems || [];
+  if (!ps.length) return "";
+  return `<div class="notice bad"><b>${ps.length} problem${ps.length === 1 ? "" : "s"} in this run</b>: the numbers below leave these out.<ul>${ps.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>`;
+}
 function fbNotice() {
-  if (isDefaultSel() || !FB.period) return "";
-  return `<div class="notice">Numbers, statuses and scores follow your selection: <b>${esc(periodLabel(S.from, S.to))}</b> ${esc(cmpText())}.
+  if (isDefaultSel() || !FB.period) return probNotice();
+  return probNotice() + `<div class="notice">Numbers, statuses and scores follow your selection: <b>${esc(periodLabel(S.from, S.to))}</b> ${esc(cmpText())}.
     The written feedback, priorities and action plan describe <b>${esc(FB.period)}</b> vs the previous period.</div>`;
 }
 function computedSummary(rows, c, sc) {
@@ -539,6 +544,7 @@ function viewReport() {
     <div class="eb">King of Cards · Monthly Performance Feedback Report</div>
     <h1>${esc(periodLabel(S.from, S.to))}</h1>
     <div class="meta">Prepared automatically from ${D.depts.length} Power BI reports · ${esc(cmpText())} · Generated ${esc(D.generated)} · Feedback by ${esc(FB.source || "—")}${isDefaultSel() ? "" : ` (written for ${esc(FB.period || "")})`}</div>
+    ${probNotice()}
     <h2><span class="no">01</span>Executive summary</h2>
     <p class="lead">${esc(summary)}</p>
     <div class="kpis3">
