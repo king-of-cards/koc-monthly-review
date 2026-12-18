@@ -302,3 +302,10 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .kt.cov tr.pg td{background:var(--sub);border-top:1px solid var(--line)}
 @media (max-width:900px){.cov4{grid-template-columns:repeat(2,1fr)}}
 @media print{.hw{display:none}}
+
+/* verified / partial month */
+.vbadge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--good);background:var(--good-bg);
+  padding:1px 7px;border-radius:99px;white-space:nowrap;vertical-align:1px}
+.pbadge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--watch);background:var(--watch-bg);
+  padding:1px 7px;border-radius:99px;white-space:nowrap;vertical-align:1px}
+.kpills{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
