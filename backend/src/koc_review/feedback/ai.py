@@ -15,12 +15,20 @@ What the AI sees: build_input() - the computed summary only. Department and KPI 
 values, targets, statuses, points, changes, streaks, notes and flags (to confirm, low confidence,
 not settled...). No row-level data, and no breakdowns by person (executive / employee / staff...).
 
-Guard rail (validate()): the answer must be JSON with exactly the rule-based shape, and every number
-in it must match a number in the input at the precision written (₹, %, commas, lakh / crore / k
-allowed; "83.9 lakh" matches ₹83,94,938; "46%" matches 46.2%). Anything else - an invented or
-calculated number, bad JSON, a wrong shape, an HTTP error, a timeout, a refusal - and the rule-based
-feedback is used instead, with the reason in fb["fallback_reason"]. fb["source"] says which provider
-actually wrote the text.
+Structured output: each provider is asked for JSON in our schema (Claude output_config json_schema,
+Gemini responseMimeType + responseSchema, Ollama format).
+
+Guard rail (validate()): tolerant of shape, strict on numbers.
+  - shape: a missing list -> empty list; a missing summary or department section -> the rule-based
+    one. Each filled gap is listed in fb["ai_fixes"] (and logged by the run).
+  - unusable JSON (not JSON, wrong types, nothing usable): one retry telling the model exactly what
+    was wrong, then the rule-based feedback.
+  - numbers: every number the AI wrote must match a number in the input at the precision written
+    (₹, %, commas, lakh / crore / k allowed; "83.9 lakh" matches ₹83,94,938; "46%" matches 46.2%).
+    An invented or calculated number rejects the AI text at once (no retry).
+An HTTP error, a timeout or a refusal also falls back to the rules; the reason is in
+fb["fallback_reason"] and fb["source"] says which provider actually wrote the text. The raw answers
+are saved to output/logs/<YYYY-MM>-ai-response.json when the run passes log_dir.
 """
 from __future__ import annotations
 
@@ -28,6 +36,8 @@ import json
 import math
 import re
 from collections.abc import Callable
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -273,6 +283,26 @@ def call_claude(system: str, prompt: str, schema: dict, env: dict) -> str:
     return text
 
 
+def gemini_schema(schema: Any) -> Any:
+    """Our JSON schema in Gemini's responseSchema dialect (OpenAPI subset: upper-case types, no
+    additionalProperties); required keys and enums are kept."""
+    if isinstance(schema, list):
+        return [gemini_schema(x) for x in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {}
+    for k, v in schema.items():
+        if k == "additionalProperties":
+            continue
+        if k == "type" and isinstance(v, str):
+            out[k] = v.upper()
+        elif k == "properties":
+            out[k] = {name: gemini_schema(s) for name, s in v.items()}
+        else:
+            out[k] = gemini_schema(v)
+    return out
+
+
 def call_gemini(system: str, prompt: str, schema: dict, env: dict) -> str:
     key = env.get("GEMINI_API_KEY")
     if not key:
@@ -281,7 +311,7 @@ def call_gemini(system: str, prompt: str, schema: dict, env: dict) -> str:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json"}}
+            "generationConfig": {"responseMimeType": "application/json", "responseSchema": gemini_schema(schema)}}
     resp = requests.post(url, headers={"x-goog-api-key": key, "content-type": "application/json"},
                          json=body, timeout=TIMEOUT_S)
     if resp.status_code != 200:
@@ -378,53 +408,147 @@ def check_numbers(fb: dict, inp: dict) -> list[str]:
     return bad
 
 
-def validate(raw: str, dept_names: list[str], inp: dict) -> dict:
-    """Parse and check an AI answer; raises FeedbackError with the reason."""
-    text = raw.strip()
+class ShapeError(FeedbackError):
+    """The answer can't be used as JSON in our shape: worth one retry with the reason."""
+
+
+class NumberError(FeedbackError):
+    """The answer uses a number that is not in the input: rejected, no retry."""
+
+
+LIST_KEYS = ("top_priorities", "cross_department_insights")
+TOP_KEYS = ("overall_summary", *LIST_KEYS, "action_plan", "sections")
+
+
+def _strs(x: Any) -> bool:
+    return isinstance(x, list) and all(isinstance(s, str) for s in x)
+
+
+def parse(raw: str) -> dict:
+    text = (raw or "").strip()
     if text.startswith("```"):                               # tolerate a fenced block
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
     try:
         fb = json.loads(text)
     except json.JSONDecodeError as e:
-        raise FeedbackError(f"answer is not valid JSON ({e.msg} at {e.pos})") from None
+        raise ShapeError(f"answer is not valid JSON ({e.msg} at {e.pos})") from None
     if not isinstance(fb, dict):
-        raise FeedbackError("answer is not a JSON object")
-    want = {"overall_summary", "top_priorities", "cross_department_insights", "action_plan", "sections"}
-    if set(fb) != want:
-        raise FeedbackError(f"wrong keys: {sorted(set(fb) ^ want)}")
-    strs = lambda x: isinstance(x, list) and all(isinstance(s, str) for s in x)  # noqa: E731
-    if not isinstance(fb["overall_summary"], str) or not fb["overall_summary"].strip():
-        raise FeedbackError("overall_summary must be a non-empty string")
-    for key in ("top_priorities", "cross_department_insights"):
-        if not strs(fb[key]):
-            raise FeedbackError(f"{key} must be a list of strings")
-    if not isinstance(fb["action_plan"], list):
-        raise FeedbackError("action_plan must be a list")
-    for i, a in enumerate(fb["action_plan"]):
-        if not (isinstance(a, dict) and set(a) == {"priority", "department", "action", "owner"}
-                and all(isinstance(a[x], str) for x in a)):
-            raise FeedbackError(f"action_plan[{i}] must have priority, department, action, owner (strings)")
-        if a["priority"] not in PRIORITIES:
-            raise FeedbackError(f"action_plan[{i}].priority must be High, Medium or Low")
-        if a["department"] and a["department"] not in dept_names:
-            raise FeedbackError(f"action_plan[{i}].department {a['department']!r} is not a department")
-    sec = fb["sections"]
-    if not isinstance(sec, dict) or set(sec) != set(dept_names):
-        raise FeedbackError("sections must have exactly one entry per department")
-    for name, s in sec.items():
-        if not (isinstance(s, dict) and set(s) == set(SECTION_KEYS) and isinstance(s["summary"], str)
-                and all(strs(s[x]) for x in SECTION_KEYS[1:])):
-            raise FeedbackError(f"sections[{name!r}] must have summary, went_well, needs_attention, recommendations")
-    bad = check_numbers(fb, inp)
-    if bad:
-        raise FeedbackError(f"{len(bad)} number(s) not in the input: " + "; ".join(bad[:5]))
+        raise ShapeError("answer is not a JSON object")
     return fb
 
 
+def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = None) -> tuple[dict, list[str]]:
+    """Parse and check an AI answer -> (feedback, gaps filled in).
+
+    Tolerant of shape: a missing list is an empty list; a missing summary or department section is
+    taken from the rule-based feedback (rules). Strict on types (a string where a list belongs, a bad
+    action_plan item) -> ShapeError, and on numbers: any number not in the input -> NumberError.
+    """
+    fb = parse(raw)
+    fixes: list[str] = []
+    for k in [k for k in fb if k not in TOP_KEYS]:
+        fixes.append(f"ignored unknown key {k!r}")
+        del fb[k]
+    # --- types of what is there ---
+    if "overall_summary" in fb and not isinstance(fb["overall_summary"], str):
+        raise ShapeError("overall_summary must be a string")
+    for key in LIST_KEYS:
+        if key in fb and not _strs(fb[key]):
+            raise ShapeError(f"{key} must be a list of strings")
+    if "action_plan" in fb:
+        if not isinstance(fb["action_plan"], list):
+            raise ShapeError("action_plan must be a list")
+        for i, a in enumerate(fb["action_plan"]):
+            if not (isinstance(a, dict) and set(a) == {"priority", "department", "action", "owner"}
+                    and all(isinstance(a[x], str) for x in a)):
+                raise ShapeError(f"action_plan[{i}] must have priority, department, action, owner (strings)")
+            if a["priority"] not in PRIORITIES:
+                raise ShapeError(f"action_plan[{i}].priority must be High, Medium or Low")
+            if a["department"] and a["department"] not in dept_names:
+                raise ShapeError(f"action_plan[{i}].department {a['department']!r} is not a department")
+    sec = fb.get("sections")
+    if sec is not None and not isinstance(sec, dict):
+        raise ShapeError("sections must be an object keyed by department name")
+    for name, s in (sec or {}).items():
+        if name not in dept_names:
+            continue
+        if not isinstance(s, dict):
+            raise ShapeError(f"sections[{name!r}] must be an object")
+        if "summary" in s and not isinstance(s["summary"], str):
+            raise ShapeError(f"sections[{name!r}].summary must be a string")
+        for key in SECTION_KEYS[1:]:
+            if key in s and not _strs(s[key]):
+                raise ShapeError(f"sections[{name!r}].{key} must be a list of strings")
+    if not any(fb.get(k) for k in TOP_KEYS):
+        raise ShapeError("the answer has none of overall_summary, top_priorities, cross_department_insights, "
+                         "action_plan, sections")
+    # --- numbers: only what the AI wrote is checked, before any gap is filled from the rules ---
+    bad = check_numbers(fb, inp)
+    if bad:
+        raise NumberError(f"{len(bad)} number(s) not in the input: " + "; ".join(bad[:5]))
+    # --- fill the gaps ---
+    rules = rules or {}
+    rsec = rules.get("sections") or {}
+    if not (fb.get("overall_summary") or "").strip():
+        fb["overall_summary"] = rules.get("overall_summary", "")
+        fixes.append("overall_summary missing: rule-based summary used")
+    for key in (*LIST_KEYS, "action_plan"):
+        if key not in fb:
+            fb[key] = []
+            fixes.append(f"{key} missing: empty list")
+    sec = fb.get("sections") or {}
+    if "sections" not in fb:
+        fixes.append("sections missing: rule-based sections used")
+    for name in [n for n in sec if n not in dept_names]:
+        fixes.append(f"sections[{name!r}] is not a department: ignored")
+    out = {}
+    for name in dept_names:
+        rs = {k: v for k, v in (rsec.get(name) or {}).items() if k in SECTION_KEYS}
+        s = sec.get(name)
+        if s is None:
+            out[name] = {"summary": rs.get("summary", ""), **{k: list(rs.get(k, [])) for k in SECTION_KEYS[1:]}}
+            if "sections" in fb:
+                fixes.append(f"sections[{name!r}] missing: rule-based section used")
+            continue
+        for k in [k for k in s if k not in SECTION_KEYS]:
+            fixes.append(f"sections[{name!r}]: ignored unknown key {k!r}")
+        new = {"summary": s.get("summary") or ""}
+        if not new["summary"].strip():
+            new["summary"] = rs.get("summary", "")
+            fixes.append(f"sections[{name!r}].summary missing: rule-based summary used")
+        for key in SECTION_KEYS[1:]:
+            if key in s:
+                new[key] = s[key]
+            else:
+                new[key] = []
+                fixes.append(f"sections[{name!r}].{key} missing: empty list")
+        out[name] = new
+    fb["sections"] = out
+    return {k: fb[k] for k in TOP_KEYS}, fixes
+
+
 # ---------- entry point ----------
+RETRY_NOTE = ("\n\nYour previous answer could not be used: {reason}. Return the complete review again as "
+              "one JSON object, in exactly the requested shape, with every key present (lists may be empty).")
+
+
+def save_responses(path: Path | None, provider: str, model: str, attempts: list[dict]) -> Path | None:
+    """The raw model answers (no keys, no prompts) for checking what the model returned."""
+    if path is None or not attempts:
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"saved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                                "provider": provider, "model": model, "attempts": attempts},
+                               ensure_ascii=False, indent=1), encoding="utf-8")
+    return path
+
+
 def build(data: dict, res: dict | None = None, env: dict | None = None,
-          callers: dict[str, Callable] | None = None) -> dict:
-    """Feedback for the dashboard's default period: AI if configured and valid, else rules."""
+          callers: dict[str, Callable] | None = None, log_dir: Path | None = None) -> dict:
+    """Feedback for the dashboard's default period: AI if configured and valid, else rules.
+
+    log_dir: where to save the raw AI answers as <YYYY-MM>-ai-response.json (None: not saved).
+    """
     env = read_env() if env is None else env
     if res is None:
         res = analyze_period(data, data["default"]["from"], data["default"]["to"], data["default"]["compare"])
@@ -441,17 +565,40 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     call = (callers or CALLERS)[provider]
     names = [d["name"] for d in data["depts"]]
     inp = build_input(data, res)
+    schema = json_schema(names)
+    month = (data.get("month_keys") or [None] * (res["to"] + 1))[res["to"]] or "unknown"
+    out_file = log_dir / f"{month[:7]}-ai-response.json" if log_dir else None
+    attempts: list[dict] = []
+    prompt = user_prompt(inp)
+    fb = fixes = None
     try:
-        raw = call(SYSTEM, user_prompt(inp), json_schema(names), env)
-        fb = validate(raw, names, inp)
+        for n in (1, 2):
+            raw = call(SYSTEM, prompt, schema, env)
+            attempts.append({"attempt": n, "response": raw})
+            try:
+                fb, fixes = validate(raw, names, inp, rules)
+                break
+            except ShapeError as e:
+                attempts[-1]["error"] = str(e)
+                if n == 2:
+                    raise ShapeError(f"{e} (still wrong after one retry)") from None
+                prompt = user_prompt(inp) + RETRY_NOTE.format(reason=e)
+            except FeedbackError as e:
+                attempts[-1]["error"] = str(e)
+                raise
     except FeedbackError as e:
         rules["fallback_reason"] = str(e)
         return rules
     except requests.RequestException as e:      # timeout, DNS, connection refused...
         rules["fallback_reason"] = f"{provider}: {type(e).__name__}: {str(e)[:200]}"
         return rules
+    finally:
+        saved = save_responses(out_file, provider, model, attempts)
+        if saved:
+            rules["ai_response_file"] = str(saved)
     fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
-          "ai_provider": provider, "ai_model": model or None,
+          "ai_provider": provider, "ai_model": model or None, "ai_attempts": len(attempts), "ai_fixes": fixes,
+          "ai_response_file": rules.get("ai_response_file"),
           "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
     for name, s in fb["sections"].items():
         s["housekeeping"] = rules["sections"][name]["housekeeping"]

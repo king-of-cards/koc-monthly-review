@@ -10,7 +10,7 @@ feedback (AI or rules) -> render dashboard -> save history -> email.
   - An expired login, a fetch that can't start, or any other error before the dashboard exists
     fails the run: the admin gets a failure email with the fix. Nothing goes to management.
   - Exit code 0 ok, 1 partial, 2 failed.
-  - Log: output/logs/<YYYY-MM-DD>.log. Lock: output/run.lock (a lock older than 12 hours is stale).
+  - Log: output/logs/<YYYY-MM-DD>.log; raw AI answers: output/logs/<YYYY-MM>-ai-response.json. Lock: output/run.lock (a lock older than 12 hours is stale).
   - --dry-run writes the emails to output/email/*.eml instead of sending them (Power BI is still
     read, read-only as always). --no-email skips email entirely.
 """
@@ -219,13 +219,19 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("Overall health %s/100 (%s)", rr.score, score_text(res["score"]))
 
         # 4. feedback
-        fb = ai.build(data, res, env=env, callers=feedback_callers)
+        fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs")
         data["fb"] = fb
         rr.feedback_source, rr.feedback_model = fb["source"], fb.get("ai_model")
         if fb.get("ai_provider"):
             log.info("AI feedback: provider %s, model %s", fb["ai_provider"], fb.get("ai_model") or "(not set)")
+        for gap in fb.get("ai_fixes") or []:
+            log.info("AI feedback gap filled: %s", gap)
+        if (fb.get("ai_attempts") or 0) > 1:
+            log.info("AI feedback needed a retry (%s attempts)", fb["ai_attempts"])
         if fb.get("fallback_reason"):
             log.warning("AI feedback not used (model %s): %s", fb.get("ai_model") or "(not set)", fb["fallback_reason"])
+        if fb.get("ai_response_file"):
+            log.info("Raw AI answer saved: %s", fb["ai_response_file"])
         log.info("Feedback by %s", fb["source"])
 
         # 5. dashboard

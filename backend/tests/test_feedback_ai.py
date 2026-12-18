@@ -90,15 +90,16 @@ def test_invented_number_falls_back_to_rules(data):
 
 @pytest.mark.parametrize("raw,why", [
     ("not json at all", "not valid JSON"),
-    (json.dumps({"overall_summary": "x"}), "wrong keys"),
-    (json.dumps(answer(sections={"Shop": answer()["sections"]["Shop"]})), "one entry per department"),
+    (json.dumps([1, 2]), "not a JSON object"),
+    (json.dumps({"verdict": "fine"}), "has none of"),
+    (json.dumps(answer(sections=["Shop"])), "sections must be an object"),
     (json.dumps(answer(action_plan=[{"priority": "Urgent", "department": "Shop", "action": "a", "owner": "o"}])),
      "High, Medium or Low"),
     (json.dumps(answer(top_priorities="one string")), "list of strings"),
 ])
 def test_bad_json_or_shape_falls_back(data, raw, why):
-    fb, _ = run(data, raw)
-    assert fb["source"] == "rules" and why in fb["fallback_reason"]
+    fb, _ = run(data, raw)          # the same bad answer twice: retried once, then the rules
+    assert fb["source"] == "rules" and why in fb["fallback_reason"] and "after one retry" in fb["fallback_reason"]
     assert fb["overall_summary"] and isinstance(fb["sections"], dict)   # the rule-based feedback
 
 
@@ -197,3 +198,123 @@ def test_retired_model_404_falls_back_and_says_which_model(data, monkeypatch):
 def test_rules_only_records_no_model(data):
     fb = ai.build(data, env={"FEEDBACK_PROVIDER": "rules"})
     assert "ai_model" not in fb and fb["source"] == "rules"
+
+
+# ---------- tolerant of shape, strict on numbers, one retry ----------
+def run_seq(data, answers, tmp_path=None, provider="gemini"):
+    """Feed the answers in turn (str or dict); returns (fb, prompts seen)."""
+    prompts, queue = [], list(answers)
+
+    def fake(system, prompt, schema, env):
+        prompts.append(prompt)
+        a = queue.pop(0)
+        return a if isinstance(a, str) else json.dumps(a)
+    env = {"FEEDBACK_PROVIDER": provider, "GEMINI_MODEL": "gemini-3.5-flash-lite"}
+    return ai.build(data, env=env, callers={provider: fake}, log_dir=tmp_path), prompts
+
+
+def rules_fb(data):
+    return ai.build(data, env={"FEEDBACK_PROVIDER": "rules"})
+
+
+def test_missing_list_fields_become_empty_lists(data):
+    a = answer()
+    del a["cross_department_insights"], a["action_plan"]
+    del a["sections"]["Shop"]["recommendations"]
+    fb, prompts = run_seq(data, [a])
+    assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and len(prompts) == 1
+    assert fb["cross_department_insights"] == [] and fb["action_plan"] == []
+    assert fb["sections"]["Shop"]["recommendations"] == []
+    assert fb["sections"]["Shop"]["went_well"] == ["Store Sales on target."]        # the AI's own text kept
+    assert fb["ai_fixes"] == ["cross_department_insights missing: empty list", "action_plan missing: empty list",
+                              "sections['Shop'].recommendations missing: empty list"]
+
+
+def test_missing_section_summary_takes_the_rule_based_summary(data):
+    a = answer()
+    del a["sections"]["HR"]["summary"]
+    a["sections"]["Shop"]["summary"] = "  "
+    fb, _ = run_seq(data, [a])
+    rules = rules_fb(data)
+    assert fb["source"].startswith("gemini")
+    assert fb["sections"]["HR"]["summary"] == rules["sections"]["HR"]["summary"]
+    assert fb["sections"]["Shop"]["summary"] == rules["sections"]["Shop"]["summary"]
+    assert fb["sections"]["Shop"]["went_well"] == ["Store Sales on target."]
+    assert "sections['HR'].summary missing: rule-based summary used" in fb["ai_fixes"]
+
+
+def test_missing_section_takes_the_rule_based_section(data):
+    a = answer()
+    del a["sections"]["HR"]
+    a["sections"]["Marketing"] = {"summary": "Invented department."}
+    fb, _ = run_seq(data, [a])
+    rules = rules_fb(data)
+    hr = {k: v for k, v in rules["sections"]["HR"].items() if k != "housekeeping"}
+    assert {k: v for k, v in fb["sections"]["HR"].items() if k != "housekeeping"} == hr
+    assert set(fb["sections"]) == {"Shop", "HR"}
+    assert "sections['HR'] missing: rule-based section used" in fb["ai_fixes"]
+    assert "sections['Marketing'] is not a department: ignored" in fb["ai_fixes"]
+    # and with no sections at all, every section comes from the rules
+    a = answer()
+    del a["sections"]
+    fb, _ = run_seq(data, [a])
+    assert fb["sections"]["Shop"]["summary"] == rules["sections"]["Shop"]["summary"]
+    assert fb["ai_fixes"] == ["sections missing: rule-based sections used"]
+
+
+def test_invalid_json_is_retried_once_with_the_reason(data, tmp_path):
+    fb, prompts = run_seq(data, ['{"overall_summary": "November 2026', answer()], tmp_path)
+    assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and fb["ai_attempts"] == 2
+    assert len(prompts) == 2 and "could not be used" not in prompts[0]
+    assert "Your previous answer could not be used: answer is not valid JSON" in prompts[1]
+    saved = json.loads((tmp_path / "2026-11-ai-response.json").read_text(encoding="utf-8"))
+    assert saved["provider"] == "gemini" and saved["model"] == "gemini-3.5-flash-lite"
+    assert [x["attempt"] for x in saved["attempts"]] == [1, 2]
+    assert saved["attempts"][0]["response"] == '{"overall_summary": "November 2026'
+    assert "not valid JSON" in saved["attempts"][0]["error"] and "error" not in saved["attempts"][1]
+    assert fb["ai_response_file"] == str(tmp_path / "2026-11-ai-response.json")
+
+
+def test_still_invalid_after_the_retry_falls_back(data, tmp_path):
+    fb, prompts = run_seq(data, ["nope", "still nope"], tmp_path)
+    assert len(prompts) == 2 and fb["source"] == "rules"
+    assert fb["fallback_reason"].startswith("answer is not valid JSON") and "after one retry" in fb["fallback_reason"]
+    saved = json.loads((tmp_path / "2026-11-ai-response.json").read_text(encoding="utf-8"))
+    assert [x["response"] for x in saved["attempts"]] == ["nope", "still nope"]
+
+
+def test_invented_number_is_rejected_without_a_retry_even_when_gaps_are_filled(data, tmp_path):
+    a = answer(top_priorities=["Delivered % could reach 72.5% next month."])
+    del a["sections"]["HR"]
+    fb, prompts = run_seq(data, [a, answer()], tmp_path)
+    assert len(prompts) == 1 and fb["source"] == "rules"
+    assert "'72.5%' in top_priorities[0]" in fb["fallback_reason"]
+    saved = json.loads((tmp_path / "2026-11-ai-response.json").read_text(encoding="utf-8"))
+    assert "not in the input" in saved["attempts"][0]["error"]
+
+
+def test_no_response_file_without_a_log_dir_or_an_answer(data, tmp_path):
+    fb, _ = run_seq(data, [answer()])                       # no log_dir: nothing written
+    assert fb["ai_response_file"] is None
+    fb = ai.build(data, env={"FEEDBACK_PROVIDER": "claude"}, log_dir=tmp_path)   # no key: no call
+    assert "ANTHROPIC_API_KEY" in fb["fallback_reason"] and list(tmp_path.iterdir()) == []
+
+
+def test_gemini_is_asked_for_structured_json(data, monkeypatch):
+    seen = {}
+
+    def post(url, json=None, headers=None, timeout=None):
+        seen.update(body=json, headers=headers)
+        return FakeResp(200, {"candidates": [{"content": {"parts": [{"text": __import__("json").dumps(answer())}]}}]})
+    monkeypatch.setattr(ai.requests, "post", post)
+    ai.build(data, env={"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "secret-key"})
+    cfg = seen["body"]["generationConfig"]
+    assert cfg["responseMimeType"] == "application/json"
+    s = cfg["responseSchema"]
+    assert s["type"] == "OBJECT" and set(s["required"]) == {
+        "overall_summary", "top_priorities", "cross_department_insights", "action_plan", "sections"}
+    shop = s["properties"]["sections"]["properties"]["Shop"]
+    assert shop["required"] == ["summary", "went_well", "needs_attention", "recommendations"]
+    assert shop["properties"]["went_well"] == {"type": "ARRAY", "items": {"type": "STRING"}}
+    assert "additionalProperties" not in json.dumps(s)
+    assert "secret-key" not in json.dumps(seen["body"])                # the key only travels in the header

@@ -139,6 +139,13 @@ must appear in the input. If it doesn't, or the call fails, the rule-based feedb
 instead. The reason is in the log and in the history (`feedback_source`), and the dashboard shows
 "Feedback by rules". Switch back at any time with `FEEDBACK_PROVIDER=rules`.
 
+Small gaps in the AI's answer are filled, not rejected: a missing list becomes empty, a missing
+summary or department section comes from the rule-based feedback. Each gap is logged as
+"AI feedback gap filled: …". An answer that isn't usable JSON is retried once with the reason;
+after that the rules are used. What the model actually returned is saved to
+`backend/output/logs/<YYYY-MM>-ai-response.json` (git-ignored; it holds only the model's answers,
+no keys or prompts).
+
 ## Email problems
 
 - **Authentication failed**: check `SMTP_USER` / `SMTP_PASSWORD`. Microsoft 365 needs SMTP AUTH

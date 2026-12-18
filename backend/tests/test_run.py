@@ -159,3 +159,22 @@ def test_old_history_database_gets_the_model_column(tmp_path):
     assert run["feedback_model"] is None and run["month"] == "2026-10"
     H.finish_run(H.start_run("2026-11", db), "failed", feedback_model="claude-opus-5-5", db=db)
     assert H.list_runs(db)[0]["feedback_model"] == "claude-opus-5-5"
+
+
+def test_ai_gaps_are_logged_and_the_raw_answer_saved(setup):
+    names = ["Shop", "Missing"]
+
+    def gemini(system, prompt, schema, env):
+        return json.dumps({"overall_summary": "November 2026 review.", "top_priorities": [],
+                           "sections": {"Shop": {"went_well": [], "needs_attention": [], "recommendations": []}}})
+    env = ENV | {"FEEDBACK_PROVIDER": "gemini"}
+    rr = R.run_monthly("2026-11", dry_run=True, **(setup | {"env": env}), feedback_callers={"gemini": gemini})
+    assert rr.feedback_source == "gemini (gemini-3.5-flash-lite)"
+    log = rr.log_file.read_text(encoding="utf-8")
+    assert "AI feedback gap filled: sections['Shop'].summary missing: rule-based summary used" in log
+    assert "AI feedback gap filled: sections['Missing'] missing: rule-based section used" in log
+    raw = setup["out_dir"] / "logs" / "2026-11-ai-response.json"
+    assert f"Raw AI answer saved: {raw}" in log
+    saved = json.loads(raw.read_text(encoding="utf-8"))
+    assert saved["model"] == "gemini-3.5-flash-lite" and len(saved["attempts"]) == 1
+    assert set(json.loads(saved["attempts"][0]["response"])["sections"]) <= set(names)
