@@ -17,7 +17,7 @@ backend/                 Python pipeline
   config/kpis.yaml       KPIs, targets, owners, Power BI measures (no code changes needed)
   src/koc_review/
     powerbi/             Step 1  fetch data (auth, DAX queries, discovery)
-    analysis/            Steps 2-4  compare, rate, health scores, streaks
+    analysis/            Steps 2-4  any From-To period: combine months, compare, rate, score
     feedback/            Step 5  rule-based + AI feedback
     render/              fill the dashboard template with the month's data
     delivery/            Step 6  save history, send email
@@ -27,8 +27,9 @@ backend/                 Python pipeline
 frontend/                Dashboard UI (Vite, vanilla JS)
   index.html             page shell with the __KOC_DATA__ placeholder
   src/main.js            dashboard logic (views, filters, charts)
+  src/analysis.js        period rules, a port of backend analysis/period.py (parity-tested)
   src/styles.css
-  src/sample-data.json   demo data, used by `npm run dev` only
+  src/sample-data.json   dev data: real structure, random numbers (`make-sample`), `npm run dev` only
 ```
 
 `npm run build` produces **one self-contained `frontend/dist/index.html`** (works offline,
@@ -49,9 +50,9 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 cp ../.env.example ../.env
 python -m koc_review check     # validate kpis.yaml
-python -m koc_review sample    # render output/sample-dashboard.html from sample data
-python -m koc_review analyze --sample   # status table per department (Steps 2-4) from sample data
-python -m pytest
+python -m koc_review sample    # render output/sample-dashboard.html from the dev sample
+python -m koc_review analyze --sample   # status table per department (Steps 2-4) from the dev sample
+python -m pytest                # the analysis.js parity test needs node; skipped without it
 ```
 
 ### Power BI (read-only)
@@ -61,7 +62,27 @@ Needs `POWERBI_TENANT_ID`, `POWERBI_CLIENT_ID` and `POWERBI_WORKSPACE_ID` in `.e
 ```bash
 python -m koc_review login      # device code: open the URL, enter the code; cached in backend/.token_cache.json
 python -m koc_review discover   # -> backend/output/discovery/discovery.json + discovery.md
+python -m koc_review check      # kpis.yaml against discovery: pages, measures, columns
+python -m koc_review fetch --months 25 --end 2026-11   # -> output/fetch/2026-11.json, fetch.md, verify.md
+python -m koc_review analyze --from 2026-09 --to 2026-11 --compare prev   # prev | ly | target | custom
+python -m koc_review render     # -> output/reports/2026-11-dashboard.html (latest fetch)
+python -m koc_review make-sample   # rebuild frontend/src/sample-data.json, numbers randomised
 ```
+
+`verify.md` is a checklist of one or two headline KPIs per page with an empty "Power BI value"
+column, for checking our numbers against the reports by hand.
+
+### How KPIs are scored
+
+- A period is any From-To range of months. Months combine per KPI (`combine` in kpis.yaml):
+  sum, average, ratio (sum of numerators / sum of denominators) or last. Months without data
+  are skipped, never counted as 0; a period with no data shows "no data".
+- Compare with the previous period (default), the same period last year, the target, or a
+  custom range. A comparison with no data shows "no data".
+- Points: on track 1, watch 0.5, off track 0. Score = points / scored KPIs x 100, shown with
+  its working ("4.5 of 6 = 75").
+- Shown but never scored: KPIs marked `confirm`, `info_only`, `hidden`, `unavailable`, neutral
+  (`direction: neutral`), with a `source_error`, or without a target or data.
 
 The client only sends GET requests and `POST datasets/{id}/executeQueries` (DAX reads);
 anything else is refused in code. Discovery lists every page and measure of the 8 configured
@@ -73,16 +94,18 @@ blocks pip's `.exe` launchers; where launchers aren't blocked, `koc-review check
 
 ## Data contract (backend → frontend)
 
-The JSON injected into the page has: `month_label`, `months` / `months_full` (13 months,
-oldest first, last = report month), `generated`, `depts[]` (name, report, owner, `kpis[]`
-with `name, format, hib, target, warn, trend[13]`, `breakdowns[]`), and `fb` (feedback:
-overall summary, priorities, insights, action plan, per-department sections, source).
-See `frontend/src/sample-data.json` for a full example.
+Version 2, built by `analysis/dashboard.py` from a fetch: `month_keys` / `months` /
+`months_full` (oldest first), `data_range {first, last}`, `default {from, to, compare}`,
+`depts[]` (name, report, owner, `pages[]`, `kpis[]` with monthly `values` (null = no data),
+`num`/`den` for ratios, flags, target and `src`, `breakdowns[]` with `rows`), and `fb`
+(feedback for the default period). See `frontend/src/sample-data.json` for a full example.
 
 ## Status
 
 - [x] Repo scaffold, dashboard UI, config loader, template rendering
-- [ ] Power BI auth + discovery + fetch
-- [ ] Analysis (status, health, streaks)
-- [ ] Rule-based feedback, then AI providers
+- [x] Power BI auth + discovery + fetch
+- [x] Analysis for any period (status, points, health with working)
+- [x] Rule-based feedback
+- [ ] Targets in kpis.yaml; confirm the "to confirm" KPIs against Power BI
+- [ ] AI feedback providers
 - [ ] Email delivery + history, cron
