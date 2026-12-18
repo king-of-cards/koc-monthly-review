@@ -8,6 +8,11 @@
 settings:
   history_months: 13
   default_warn_pct: 10
+  # Workspace reports that are deliberately not part of the review (skipped by discovery).
+  excluded_reports:
+  - POS dashboard_final
+  - KOC Daily stock adding Report
+  - KOC Cross selling report
 departments:
 - name: Amazon
   report: Amazon order shipment details
@@ -102,22 +107,6 @@ departments:
     format: currency
     higher_is_better: true
     target: 2000
-    warn_pct: 10
-- name: Inventory
-  report: KOC Daily stock adding Report
-  owner: Inventory head
-  kpis:
-  - name: Stock Units Added
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 5000
-    warn_pct: 10
-  - name: New SKUs Added
-    measure: null
-    format: number
-    higher_is_better: true
-    target: 50
     warn_pct: 10
 - name: Customer Support
   report: KOC customer support

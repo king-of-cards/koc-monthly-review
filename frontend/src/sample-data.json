@@ -400,58 +400,6 @@
       "breakdowns": []
     },
     {
-      "name": "Inventory",
-      "report": "KOC Daily stock adding Report",
-      "owner": "Inventory head",
-      "kpis": [
-        {
-          "name": "Stock Units Added",
-          "format": "number",
-          "hib": true,
-          "target": 5000,
-          "warn": 10,
-          "trend": [
-            3880.4930553438485,
-            3895.0711885083547,
-            3812.5453588415858,
-            3776.0791112444463,
-            3700.0991251489345,
-            3536.8499608108973,
-            3539.933283765914,
-            3686.7833812120866,
-            3743.598471849325,
-            3670.480663769429,
-            3727.1668836045615,
-            3900.086124934057,
-            4184.433234286886
-          ]
-        },
-        {
-          "name": "New SKUs Added",
-          "format": "number",
-          "hib": true,
-          "target": 50,
-          "warn": 10,
-          "trend": [
-            40.8983185461476,
-            42.81943789488442,
-            40.01772641291351,
-            39.76137886372549,
-            39.71462027825464,
-            41.25028761724954,
-            40.33525706477108,
-            41.69201564656897,
-            41.71967009638378,
-            43.318279364192165,
-            44.80500463176856,
-            46.07425561108563,
-            49.839730446228316
-          ]
-        }
-      ],
-      "breakdowns": []
-    },
-    {
       "name": "Customer Support",
       "report": "KOC customer support",
       "owner": "Support lead",
@@ -820,7 +768,7 @@
     }
   ],
   "fb": {
-    "overall_summary": "Overall business health is 57/100 this month (unchanged from last month): 12 of 28 KPIs are on track, 7 need watching and 8 are off track. Strongest department: Logistics (88). Weakest: Inventory (25).",
+    "overall_summary": "Overall business health is 60/100 this month (unchanged from last month): 12 of 26 KPIs are on track, 6 need watching and 7 are off track. Strongest department: Logistics (88). Weakest: Customer Support and Social Media Ads (33).",
     "top_priorities": [
       "Customer Support · Avg Resolution Time: 32.5 hrs vs target 24.0 hrs (35.6% worse).",
       "Store Sales (POS) · Avg Bill Value: ₹1,483 vs target ₹2,000 (25.9% worse).",
@@ -828,7 +776,7 @@
     ],
     "cross_department_insights": [
       "Most off-track KPIs: Customer Support (2), Social Media Ads (2), Store Sales (POS) (1).",
-      "Biggest improvement vs last month: Inventory · New SKUs Added (+8.2%).",
+      "Biggest improvement vs last month: Sales Calls · Connected % (+8.0%).",
       "Biggest decline vs last month: Social Media Ads · Cost per Lead (up 7.3%, which is worse).",
       "Getting worse 3+ months in a row: Amazon · Shipped On Time %.",
       "On target 6+ months running: Amazon · Cancelled / Returned, Logistics · Avg Delivery Days, Logistics · RTO %, Production Workflow · Orders Completed."
@@ -839,12 +787,6 @@
         "department": "Store Sales (POS)",
         "action": "Bring Avg Bill Value back to target (₹2,000); find the root cause and review weekly.",
         "owner": "Store manager"
-      },
-      {
-        "priority": "High",
-        "department": "Inventory",
-        "action": "Bring Stock Units Added back to target (5,000); find the root cause and review weekly.",
-        "owner": "Inventory head"
       },
       {
         "priority": "High",
@@ -936,20 +878,6 @@
         "recommendations": [
           "Agree a recovery plan for Avg Bill Value: find the main driver with the owner and review it weekly until it is back within target.",
           "Keep Store Sales on weekly watch: it is within 10% of target and can still be recovered."
-        ]
-      },
-      "Inventory": {
-        "summary": "Health score 25/100: 0 on track, 1 to watch, 1 off track. Biggest gap: Stock Units Added.",
-        "went_well": [
-          "No KPI met its target this month."
-        ],
-        "needs_attention": [
-          "Stock Units Added at 4,184, 16.3% worse than the 5,000 target (better than last month by 7.3%).",
-          "New SKUs Added at 50, 0.3% worse than the 50 target (better than last month by 8.2%)."
-        ],
-        "recommendations": [
-          "Agree a recovery plan for Stock Units Added: find the main driver with the owner and review it weekly until it is back within target.",
-          "Keep New SKUs Added on weekly watch: it is within 10% of target and can still be recovered."
         ]
       },
       "Customer Support": {

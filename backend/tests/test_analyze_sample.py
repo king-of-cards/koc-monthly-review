@@ -12,18 +12,26 @@ def report():
 
 
 def test_overall(report):
-    assert report.score == 57
-    assert report.prev_score == 57
-    assert report.counts == {"good": 12, "watch": 7, "bad": 8, "none": 1}
+    # 8 departments / 26 KPIs (Inventory removed). Numbers computed by analyze(), not by hand.
+    assert report.score == 60
+    assert report.prev_score == 60
+    assert report.counts == {"good": 12, "watch": 6, "bad": 7, "none": 1}
 
 
 @pytest.mark.parametrize("dept,score", [
     ("Amazon", 83), ("Logistics", 88), ("Production Workflow", 83),
-    ("Store Sales (POS)", 50), ("Inventory", 25), ("Customer Support", 33),
+    ("Store Sales (POS)", 50), ("Customer Support", 33),
     ("Sales Calls", 50), ("Social Media Ads", 33), ("HR", 50),
 ])
 def test_department_scores(report, dept, score):
     assert report.dept(dept).score == score
+
+
+def test_inventory_is_gone(report):
+    assert [d.name for d in report.departments] == [
+        "Amazon", "Logistics", "Production Workflow", "Store Sales (POS)",
+        "Customer Support", "Sales Calls", "Social Media Ads", "HR"]
+    assert len(report.results) == 26
 
 
 def test_shipped_on_time_worse_3_months(report):
@@ -54,8 +62,8 @@ def test_cli_analyze_sample(capsys):
     from koc_review.main import main
     assert main(["analyze", "--sample"]) == 0
     out = capsys.readouterr().out
-    assert "Overall health 57/100" in out
-    assert "12 on track / 7 watch / 8 off track / 1 no target" in out
+    assert "Overall health 60/100" in out
+    assert "26 KPIs: 12 on track / 6 watch / 7 off track / 1 no target" in out
     assert "worse 3 mo" in out and "improving 7 mo" in out
 
 

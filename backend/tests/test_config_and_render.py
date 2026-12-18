@@ -6,8 +6,34 @@ from koc_review.render.dashboard import PLACEHOLDER, render_dashboard
 
 def test_config_loads():
     cfg = load_config()
-    assert len(cfg.departments) == 9
+    assert len(cfg.departments) == 8
     assert all(d.kpis for d in cfg.departments)
+    assert "Inventory" not in {d.name for d in cfg.departments}
+    assert cfg.excluded_reports == [
+        "POS dashboard_final", "KOC Daily stock adding Report", "KOC Cross selling report"]
+
+
+def test_config_reports_are_the_8_power_bi_reports():
+    reports = {d.name: d.report for d in load_config().departments}
+    assert reports == {
+        "Amazon": "Amazon order shipment details",
+        "Logistics": "KOC Logistics",
+        "Production Workflow": "KOC Work flow Dashboard",
+        "Store Sales (POS)": "KOC POS Analytics Dashboard (Beta)",
+        "Customer Support": "KOC customer support",
+        "Sales Calls": "KOC Callyzer Analytics",
+        "Social Media Ads": "Social media ads report",
+        "HR": "HR Analytics Dashboard",
+    }
+
+
+def test_config_rejects_report_that_is_also_excluded(tmp_path):
+    import pytest
+    p = tmp_path / "kpis.yaml"
+    p.write_text("settings:\n  excluded_reports: [R1]\n"
+                 "departments:\n- name: D\n  report: R1\n  kpis: [{name: K}]\n")
+    with pytest.raises(ValueError, match="R1"):
+        load_config(p)
 
 
 def test_render_injects_data_safely(tmp_path):

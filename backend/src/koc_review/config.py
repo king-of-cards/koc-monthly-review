@@ -33,6 +33,8 @@ class Department:
 class Config:
     departments: list[Department]
     history_months: int = 13
+    # Workspace reports deliberately left out of the review (skipped by discovery).
+    excluded_reports: list[str] = field(default_factory=list)
 
 
 def load_config(path: Path = CONFIG_FILE) -> Config:
@@ -54,4 +56,8 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                 measure=k.get("measure"),
             ))
         depts.append(Department(d["name"], d["report"], d.get("owner", ""), kpis))
-    return Config(depts, settings.get("history_months", 13))
+    excluded = list(settings.get("excluded_reports") or [])
+    clash = sorted({d.report for d in depts} & set(excluded))
+    if clash:
+        raise ValueError(f"report(s) both configured and excluded: {', '.join(clash)}")
+    return Config(depts, settings.get("history_months", 13), excluded)

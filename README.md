@@ -1,12 +1,12 @@
 # KOC Monthly Review
 
 Automated monthly performance review for King of Cards. Every month it pulls KPIs from
-the 9 Power BI reports in **Internal Reports**, compares them with targets, last month and
+the 8 Power BI reports in **Internal Reports**, compares them with targets, last month and
 last year, rates each KPI (on track / watch / off track), writes feedback, and emails
 management one interactive dashboard plus a PDF-ready report.
 
 ```
-Power BI (9 reports) → backend (Python, cron on the 1st) → feedback (rules / AI)
+Power BI (8 reports) → backend (Python, cron on the 1st) → feedback (rules / AI)
                      → dashboard HTML (built from frontend/) → email
 ```
 
