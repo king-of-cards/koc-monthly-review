@@ -28,7 +28,12 @@ def test_real_config_shape():
         "Amazon", "Logistics", "Production Workflow", "Store Sales (POS)",
         "Customer Support", "Sales Calls", "Social Media Ads", "HR"]
     assert sum(len(d.pages) for d in cfg.departments) == 31
-    assert all(k.target is None for d in cfg.departments for k in d.kpis)
+    from koc_review.targets import scorable
+    targeted = [k for d in cfg.departments for k in d.kpis if k.target is not None]
+    # Every target is a baseline or agreed one, set only on KPIs that are scored.
+    assert targeted
+    assert all(k.target_source in ("baseline", "agreed") and k.target_basis for k in targeted)
+    assert all(scorable(k) for k in targeted)
 
 
 def test_prototype_kpis_come_first():
