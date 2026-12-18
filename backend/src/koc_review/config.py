@@ -30,6 +30,9 @@ FILTER_OPS = {"eq", "ne", "in", "not_in", "not_blank", "blank"}
 # in_month: date in the month; up_to_month_end: everything up to the month end;
 # snapshot: no date filter, today's value, shown for the last fetched month only
 DATE_FILTERS = {"in_month", "up_to_month_end", "snapshot"}
+# where a target comes from: baseline = recent average (python -m koc_review targets --baseline),
+# agreed = set by the department head (targets sheet, --import); agreed is never overwritten
+TARGET_SOURCES = {"", "baseline", "agreed"}
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 _COLREF = re.compile(r"^'?(?P<table>.+?)'?\[(?P<column>[^\]]+)\]$")
@@ -75,6 +78,8 @@ class KPI:
     higher_is_better: bool = True
     target: float | None = None
     warn_pct: float = 10
+    target_source: str = ""                 # baseline | agreed ("" = typed in by hand)
+    target_basis: str = ""                  # e.g. "avg Aug–Oct 2026"
     measure: str | None = None              # Power BI measure name
     # --- Power BI source and placement ---
     page: str = ""
@@ -210,6 +215,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
     kpi = KPI(
         name=k["name"], format=get("format", "number"), target=k.get("target"),
         warn_pct=k.get("warn_pct", default_warn), measure=k.get("measure"),
+        target_source=str(k.get("target_source") or ""), target_basis=str(k.get("target_basis") or ""),
         page=k.get("page", ""), direction=direction or defaults.get("direction", "higher"),
         column=_column(k.get("column"), where), ratio=ratio,
         filters=_filters(k.get("filter"), where),
@@ -232,6 +238,11 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
     _check_choice(kpi.combine, COMBINES, "combine", where)
     _check_choice(kpi.date_filter, DATE_FILTERS, "date_filter", where)
+    _check_choice(kpi.target_source, TARGET_SOURCES, "target_source", where)
+    if kpi.target is not None and not isinstance(kpi.target, (int, float)):
+        raise ValueError(f"{where}: target must be a number")
+    if kpi.target_source and kpi.target is None:
+        raise ValueError(f"{where}: target_source without a target")
     sources = [s for s in ("measure", "column", "ratio") if k.get(s)]
     if kpi.unavailable:
         if sources:

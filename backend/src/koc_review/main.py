@@ -6,6 +6,9 @@
         [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|target|custom]
         [--custom-from YYYY-MM --custom-to YYYY-MM]
   python -m koc_review render           dashboard HTML from the latest fetch -> output/reports/
+  python -m koc_review targets --baseline --end 2026-10   baseline targets (avg of 3 months) -> kpis.yaml
+  python -m koc_review targets --sheet  targets sheet for department heads -> output/targets/
+  python -m koc_review targets --import FILE   agreed targets from the filled-in sheet -> kpis.yaml
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
@@ -128,6 +131,60 @@ def cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_targets(args: argparse.Namespace) -> int:
+    from . import targets as T
+    from .paths import CONFIG_FILE
+
+    cfg = load_config()
+    if args.import_file:
+        items, problems = T.read_sheet(Path(args.import_file), cfg)
+        text = T.apply_import(CONFIG_FILE.read_text(encoding="utf-8"), cfg, items)
+        CONFIG_FILE.write_text(text, encoding="utf-8")
+        load_config()  # the edited file must still load
+        for it in items:
+            parts = ([f"target {it.target:g}"] if it.target is not None else []) + \
+                    ([f"margin {it.warn_pct:g}%"] if it.warn_pct is not None else [])
+            print(f"  {it.dept} / {it.kpi}: {', '.join(parts)}")
+        print(f"Imported {len(items)} KPI(s) into {CONFIG_FILE} (target_source: agreed)")
+        for p in problems:
+            print(f"  ! {p}")
+        return 1 if problems else 0
+    try:
+        result = json.loads(_fetch_file(args.fetch).read_text(encoding="utf-8"))
+    except OSError as e:
+        print(e, file=sys.stderr)
+        return 1
+    if args.sheet:
+        out = T.write_sheet(cfg, result)
+        print(f"Targets sheet written to {out}")
+        return 0
+    if not args.baseline:
+        print("Use --baseline, --sheet or --import FILE", file=sys.stderr)
+        return 2
+    end = args.end or result["months"][-2]
+    try:
+        bases = T.compute_baselines(cfg, result, end)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    text, written, kept = T.apply_baselines(CONFIG_FILE.read_text(encoding="utf-8"), cfg, bases)
+    CONFIG_FILE.write_text(text, encoding="utf-8")
+    load_config()
+    from .powerbi.fetch import fmt_value
+    fmts = {(d.name, k.name): k.format for d in cfg.departments for k in d.kpis}
+    for b in written:
+        print(f"  {b.dept} / {b.kpi}: {fmt_value(b.target, fmts[(b.dept, b.kpi)])} ({b.basis})")
+    print(f"Baseline targets written for {len(written)} KPI(s) into {CONFIG_FILE}")
+    for b in kept:
+        print(f"  kept agreed target: {b.dept} / {b.kpi}")
+    skipped = [b for b in bases if b.skipped]
+    if skipped:
+        print(f"Skipped {len(skipped)} KPI(s):")
+        for b in skipped:
+            print(f"  - {b.dept} / {b.kpi}: {b.skipped}")
+    return 0
+
+
 def cmd_make_sample(args: argparse.Namespace) -> int:
     from .analysis.sample_data import make_sample
 
@@ -245,6 +302,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     r.add_argument("--out", help="file name in output/reports (default: <month>-dashboard.html)")
     r.set_defaults(fn=cmd_render)
+    t = sub.add_parser("targets", help="baseline targets, the targets sheet, or import agreed targets")
+    t.add_argument("--baseline", action="store_true", help="write baseline targets (avg of 3 months up to --end)")
+    t.add_argument("--end", help="last month of the baseline window, YYYY-MM (default: the month before the fetch end)")
+    t.add_argument("--sheet", action="store_true", help="write output/targets/KOC_KPI_Targets.xlsx")
+    t.add_argument("--import", dest="import_file", metavar="XLSX", help="read agreed targets from a filled-in sheet")
+    t.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
+    t.set_defaults(fn=cmd_targets)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
     m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     m.add_argument("--seed", type=int, default=7)
