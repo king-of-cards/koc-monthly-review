@@ -57,7 +57,7 @@ def test_management_email_dry_run(data, settings, tmp_path):
     assert "Low confidence" in body and "based on 1 KPI" in body                        # HR: 1 KPI
     assert "based on 3 KPIs" in body
     assert "Fix B." in body and "Bring B back." in body and "Keep it up." in body       # full action plan
-    assert "To confirm (1): Shop · D" in body and "Low confidence (fewer than 3 KPIs scored): HR &lt;&amp;&gt;" in body
+    assert "Low confidence (fewer than 3 KPIs scored): HR &lt;&amp;&gt;" in body
     assert "Reports that failed this month" in body and "Sales Calls: report failed (HTTP 500)" in body
     assert "▼ 12 pts vs October 2026" in body                                          # Oct: 3 of 4 = 75
     (att,) = list(m.iter_attachments())
@@ -120,3 +120,20 @@ def test_settings_from_env():
                               "MAIL_FROM": "f@x.com", "ADMIN_EMAIL": "it@x.com"})
     assert (s.host, s.port, s.to, s.admin) == ("h", 465, ["a@x.com", "b@x.com"], "it@x.com")
     assert M.load_mail_settings({"SMTP_PORT": "abc"}).port == 587
+
+
+def test_priority_groups_and_housekeeping_last(data, settings, tmp_path):
+    res = analyze_period(data, 1, 1, "prev")
+    f = fb() | {"priority_groups": [{"title": "Off track", "items": ["Shop · B · 1 vs target 2"]},
+                                    {"title": "Watch", "items": ["HR · H · 9 vs target 10"]}],
+                "housekeeping": ["Shop · D: to confirm against Power BI before it is scored."]}
+    msg = M.build_management_email(data, res, f, settings, None)
+    html = msg.get_body(("html",)).get_content()
+    assert html.index("Off track") < html.index("Shop · B · 1 vs target 2") < html.index("Watch")
+    assert html.index("Data housekeeping") > html.index("Action plan")
+    assert html.index("Shop · D: to confirm") > html.index("Data housekeeping")
+    assert "<h3" not in html[html.index("Data housekeeping"):]                  # the last section
+    text = msg.get_body(("plain",)).get_content()
+    assert "  Off track:\n    1. Shop · B · 1 vs target 2\n  Watch:\n    1. HR · H · 9 vs target 10" in text
+    assert text.index("Data housekeeping:") > text.index("Top priorities:")
+    assert "  - Shop · D: to confirm against Power BI before it is scored." in text

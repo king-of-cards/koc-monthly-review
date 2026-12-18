@@ -114,7 +114,18 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
             f"<td {td}>{c['good']} / {c['watch']} / {c['bad']}</td>"
             f"<td {td}>{_e(_change(s, rd.get('base_score'), cmp_label))}</td></tr>")
 
-    prio = "".join(f"<li>{_e(p)}</li>" for p in fb.get("top_priorities") or []) or "<li>None.</li>"
+    groups = fb.get("priority_groups")
+    if groups:
+        prio = "".join(f"<h4 style=\"margin:10px 0 2px\">{_e(g['title'])}</h4><ol style=\"margin-top:0\">"
+                       + "".join(f"<li>{_e(p)}</li>" for p in g["items"]) + "</ol>" for g in groups)
+    else:
+        prio = "<ol>" + ("".join(f"<li>{_e(p)}</li>" for p in fb.get("top_priorities") or [])
+                         or "<li>None.</li>") + "</ol>"
+    if groups == []:
+        prio = "<p>None: every scored KPI is on target.</p>"
+    hk = fb.get("housekeeping") or []
+    housekeeping = ("<ul style=\"font-size:13px;color:#535a67\">" + "".join(f"<li>{_e(h)}</li>" for h in hk)
+                    + "</ul>") if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
     plan = "".join(
         f"<tr><td {td}>{n}</td><td {td}><b>{_e(a['priority'])}</b></td><td {td}>{_e(a['department'])}</td>"
         f"<td {td}>{_e(a['action'])}</td><td {td}>{_e(a['owner'])}</td></tr>"
@@ -123,14 +134,10 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 
     c = res["counts"]
     not_scored = {STATE_LABELS[s]: n for s, n in c.items() if n and s not in ("good", "watch", "bad")}
-    to_confirm = [f"{d['name']} · {k['name']}" for d, rd in zip(data["depts"], res["depts"])
-                  for k, r in zip(d["kpis"], rd["kpis"]) if r["state"] == "to_confirm"]
     low = [d["name"] for d, rd in zip(data["depts"], res["depts"]) if low_confidence(rd["score"])]
     notes = []
     if not_scored:
         notes.append("Shown but not scored: " + ", ".join(f"{n} {k.lower()}" for k, n in not_scored.items()) + ".")
-    if to_confirm:
-        notes.append(f"To confirm ({len(to_confirm)}): " + ", ".join(to_confirm) + ".")
     if low:
         notes.append("Low confidence (fewer than 3 KPIs scored): " + ", ".join(low) + ".")
     if fb.get("fallback_reason"):
@@ -150,13 +157,15 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 <table style="border-collapse:collapse;font-size:13px;width:100%">
 <tr><th {th}>Department</th><th {th}>Health</th><th {th}>Verdict</th><th {th}>Working</th><th {th}>On track / watch / off</th><th {th}>Change</th></tr>
 {''.join(rows)}</table>
-<h3 style="margin:22px 0 6px">Top priorities</h3><ol>{prio}</ol>
+<h3 style="margin:22px 0 6px">Top priorities</h3>{prio}
 <h3 style="margin:22px 0 6px">Action plan</h3>
 <table style="border-collapse:collapse;font-size:13px;width:100%">
 <tr><th {th}>#</th><th {th}>Priority</th><th {th}>Department</th><th {th}>Action</th><th {th}>Owner</th></tr>
 {plan}</table>
-<h3 style="margin:22px 0 6px">Not scored / to confirm</h3>
+<h3 style="margin:22px 0 6px">Notes</h3>
 <p style="font-size:13px;color:#535a67">{'<br>'.join(_e(n) for n in notes) or 'Everything shown is scored.'}</p>
+<h3 style="margin:22px 0 6px">Data housekeeping</h3>
+{housekeeping}
 <p style="font-size:12px;color:#8a909c;margin-top:24px">The full interactive dashboard is attached ({_e(data['month_keys'][b])}-dashboard.html: open it in a browser).
 Feedback by {_e(fb.get('source') or 'rules')}. Generated automatically from Power BI.</p>
 </body></html>"""
@@ -173,7 +182,14 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
                      f"{' LOW CONFIDENCE' if low_confidence(s) else ''}")
     if problems:
         lines += ["", "Reports that failed:"] + [f"  - {p}" for p in problems]
-    lines += ["", "Top priorities:"] + [f"  {n}. {p}" for n, p in enumerate(fb.get("top_priorities") or [], 1)]
+    lines += ["", "Top priorities:"]
+    if fb.get("priority_groups") is not None:
+        for g in fb["priority_groups"]:
+            lines += [f"  {g['title']}:"] + [f"    {n}. {p}" for n, p in enumerate(g["items"], 1)]
+    else:
+        lines += [f"  {n}. {p}" for n, p in enumerate(fb.get("top_priorities") or [], 1)]
+    if fb.get("housekeeping"):
+        lines += ["", "Data housekeeping:"] + [f"  - {h}" for h in fb["housekeeping"]]
     lines += ["", "The dashboard is attached (open it in a browser)."]
     return "\n".join(lines)
 
