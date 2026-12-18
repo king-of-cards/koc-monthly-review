@@ -1,0 +1,108 @@
+"""Dev sample (frontend/src/sample-data.json) made from a real fetch, with every number replaced.
+
+Kept: departments, reports, pages, KPI names, formats, flags, sources, which months have data
+(nulls stay null). Changed: every value is random (seeded), scorable KPIs get made-up targets so
+the dashboard shows statuses, and person names in breakdowns become "Executive 1", "Executive 2"...
+"""
+from __future__ import annotations
+
+import copy
+import random
+
+from ..config import Config
+from .dashboard import build_dashboard_data
+from .period import analyze_period
+
+PERSON_BREAKDOWN_WORDS = ("executive", "employee", "person", "staff", "agent")
+
+
+def _is_int_series(vals: list | None) -> bool:
+    return all(v is None or float(v).is_integer() for v in vals or [])
+
+
+def _scale(rng: random.Random, vals: list | None, base: float, as_int: bool) -> list | None:
+    """New series with nulls kept: base * a gentle random walk."""
+    if vals is None:
+        return None
+    out, level = [], base
+    for v in vals:
+        level *= rng.uniform(0.9, 1.12)
+        if v is None:
+            out.append(None)
+            continue
+        x = level * rng.uniform(0.85, 1.15)
+        out.append(float(round(x)) if as_int else round(x, 4))
+    return out
+
+
+def _real_mean(vals: list | None) -> float:
+    xs = [abs(v) for v in vals or [] if v is not None]
+    return sum(xs) / len(xs) if xs else 1.0
+
+
+def _random_kpi(rng: random.Random, k: dict) -> None:
+    if k["combine"] == "ratio":
+        den = _scale(rng, k.get("den"), rng.uniform(50, 5000), True)
+        rate = rng.uniform(0.05, 0.9) if k["format"] == "percent" else _real_mean(k.get("values")) * rng.uniform(0.5, 2)
+        num = [None if d is None or k["num"][i] is None else round(d * rate * rng.uniform(0.85, 1.15), 2)
+               for i, d in enumerate(den or [])] if den is not None and k.get("num") is not None else None
+        if k["format"] == "percent" and num is not None:
+            num = [None if n is None else float(min(round(n), den[i])) for i, n in enumerate(num)]
+        k["num"], k["den"] = num, den
+        k["values"] = None if num is None else [
+            None if n is None or not den[i] else n / den[i] for i, n in enumerate(num)]
+        return
+    vals = k.get("values")
+    if k["format"] == "percent":
+        base = rng.uniform(0.1, 0.8)
+        k["values"] = None if vals is None else [
+            None if v is None else round(min(1.0, base * rng.uniform(0.8, 1.2)), 4) for v in vals]
+    else:
+        k["values"] = _scale(rng, vals, _real_mean(vals) * rng.uniform(0.3, 3), _is_int_series(vals))
+
+
+def _made_up_target(rng: random.Random, k: dict) -> float | None:
+    recent = [v for v in (k.get("values") or [])[-3:] if v is not None]
+    if not recent or not k["scored"] or k["dir"] == "neutral":
+        return None
+    avg = sum(recent) / len(recent)
+    t = avg * rng.uniform(0.85, 1.15)
+    return round(t, 4) if k["format"] == "percent" or abs(t) < 100 else float(round(t, -1))
+
+
+def _anonymize(rows: list) -> list:
+    names: dict[str, str] = {}
+    for r in rows:
+        if r[1] not in names:
+            names[r[1]] = f"Executive {len(names) + 1}"
+    return [[m, names[key], v] for m, key, v in rows]
+
+
+def make_sample(result: dict, config: Config, seed: int = 7) -> dict:
+    rng = random.Random(seed)
+    data = copy.deepcopy(build_dashboard_data(result, config, with_feedback=False))
+    data["generated"] = "sample"
+    for d in data["depts"]:
+        for k in d["kpis"]:
+            _random_kpi(rng, k)
+            k["target"] = _made_up_target(rng, k)
+        for b in d["breakdowns"]:
+            rows = b["rows"]
+            if any(w in b["name"].lower() for w in PERSON_BREAKDOWN_WORDS):
+                rows = _anonymize(rows)
+            per_key: dict[str, float] = {}
+            new = []
+            for m, key, v in rows:
+                if v is None:
+                    new.append([m, key, None])
+                    continue
+                base = per_key.setdefault(key, rng.uniform(0.5, 1.5) * max(_real_mean([r[2] for r in rows]), 1))
+                x = base * rng.uniform(0.8, 1.2)
+                if b["format"] == "percent":
+                    x = min(1.0, rng.uniform(0.05, 0.6))
+                new.append([m, key, float(round(x)) if float(v).is_integer() else round(x, 4)])
+            b["rows"] = new
+    from ..feedback.rules import build_feedback
+    last = data["default"]["to"]
+    data["fb"] = build_feedback(data, analyze_period(data, last, last, "prev"))
+    return data

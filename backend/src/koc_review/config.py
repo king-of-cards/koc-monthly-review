@@ -298,18 +298,3 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
     if clash:
         raise ValueError(f"report(s) both configured and excluded: {', '.join(clash)}")
     return Config(depts, settings.get("history_months", 13), excluded)
-
-
-def config_from_dashboard_data(data: dict) -> Config:
-    """Config built from a dashboard data object (targets/directions travel with the data).
-
-    Used for the demo sample, so the analysis tests don't depend on kpis.yaml.
-    """
-    depts = []
-    for d in data["depts"]:
-        kpis = [KPI(name=k["name"], format=k.get("format", "number"),
-                    higher_is_better=k.get("hib", True), target=k.get("target"),
-                    warn_pct=k.get("warn", 10), page=k.get("page", ""))
-                for k in d["kpis"]]
-        depts.append(Department(d["name"], d.get("report", ""), d.get("owner", ""), kpis))
-    return Config(depts, len(data.get("months", [])) or 13)

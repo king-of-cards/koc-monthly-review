@@ -1,8 +1,12 @@
 """Command line entry point.
 
   python -m koc_review check            validate config/kpis.yaml
-  python -m koc_review sample           render the dashboard from the demo sample data
-  python -m koc_review analyze --sample status table per department from the demo data
+  python -m koc_review sample           render the dashboard from the dev sample (random numbers)
+  python -m koc_review analyze          status table for a period, from the latest fetch
+        [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|target|custom]
+        [--custom-from YYYY-MM --custom-to YYYY-MM]
+  python -m koc_review render           dashboard HTML from the latest fetch -> output/reports/
+  python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
   python -m koc_review fetch --months 25 --end 2026-11   monthly KPI values -> output/fetch/
@@ -15,7 +19,9 @@ import argparse
 import json
 import sys
 
-from .config import config_from_dashboard_data, load_config
+from pathlib import Path
+
+from .config import load_config
 from .paths import OUTPUT_DIR, SAMPLE_DATA_FILE
 from .render.dashboard import render_dashboard
 
@@ -58,18 +64,80 @@ def cmd_sample(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_analyze(args: argparse.Namespace) -> int:
-    from .analysis import analyze
-    from .analysis.report_text import format_report
-    from .analysis.sample import load_sample_data, trends_from_data
+def _fetch_file(arg: str | None) -> Path:
+    from .powerbi.fetch import FETCH_DIR
+    if arg:
+        return Path(arg)
+    files = sorted(FETCH_DIR.glob("[0-9][0-9][0-9][0-9]-[0-9][0-9].json"))
+    if not files:
+        raise FileNotFoundError(f"No fetch output in {FETCH_DIR}. Run: python -m koc_review fetch")
+    return files[-1]
 
-    if not args.sample:
-        print("Live Power BI data isn't wired up yet. Use: python -m koc_review analyze --sample",
-              file=sys.stderr)
+
+def _load_data(args: argparse.Namespace) -> dict:
+    """Dashboard data object from the dev sample or a fetch file."""
+    if getattr(args, "sample", False):
+        return json.loads(SAMPLE_DATA_FILE.read_text(encoding="utf-8"))
+    from .analysis.dashboard import build_dashboard_data
+    result = json.loads(_fetch_file(args.fetch).read_text(encoding="utf-8"))
+    return build_dashboard_data(result, load_config())
+
+
+def _month_index(data: dict, key: str | None, default: int) -> int:
+    if key is None:
+        return default
+    if key not in data["month_keys"]:
+        raise ValueError(f"{key} is not in the data ({data['month_keys'][0]} to {data['month_keys'][-1]})")
+    return data["month_keys"].index(key)
+
+
+def cmd_analyze(args: argparse.Namespace) -> int:
+    from .analysis.period import analyze_period
+    from .analysis.text import format_period
+
+    try:
+        data = _load_data(args)
+        b = _month_index(data, args.to, data["default"]["to"])
+        a = _month_index(data, args.from_, b)
+        custom = None
+        if args.compare == "custom":
+            if not (args.custom_from and args.custom_to):
+                raise ValueError("--compare custom needs --custom-from and --custom-to")
+            custom = (_month_index(data, args.custom_from, 0), _month_index(data, args.custom_to, 0))
+        if a > b:
+            raise ValueError("--from is after --to")
+    except (OSError, ValueError) as e:
+        print(e, file=sys.stderr)
         return 2
-    data = load_sample_data()
-    report = analyze(config_from_dashboard_data(data), trends_from_data(data))
-    print(format_report(report, data.get("months_full", [None])[-1] or "Sample data"))
+    print(format_period(data, analyze_period(data, a, b, args.compare, custom)))
+    return 0
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    try:
+        src = _fetch_file(args.fetch)
+        args.fetch = str(src)
+        data = _load_data(args)
+        out = OUTPUT_DIR / "reports" / (args.out or f"{src.stem}-dashboard.html")
+        render_dashboard(data, out)
+    except (OSError, ValueError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    print(f"Dashboard for {data['month_label']} written to {out}")
+    return 0
+
+
+def cmd_make_sample(args: argparse.Namespace) -> int:
+    from .analysis.sample_data import make_sample
+
+    try:
+        result = json.loads(_fetch_file(args.fetch).read_text(encoding="utf-8"))
+    except OSError as e:
+        print(e, file=sys.stderr)
+        return 1
+    data = make_sample(result, load_config(), args.seed)
+    SAMPLE_DATA_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"Sample data (random numbers, real structure) written to {SAMPLE_DATA_FILE}")
     return 0
 
 
@@ -162,9 +230,24 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("sample", help="render dashboard from sample data")
     s.add_argument("--out", default="sample-dashboard.html")
     s.set_defaults(fn=cmd_sample)
-    a = sub.add_parser("analyze", help="compare, rate and score every KPI")
-    a.add_argument("--sample", action="store_true", help="use the demo data in frontend/src/sample-data.json")
+    a = sub.add_parser("analyze", help="compare, rate and score every KPI for a period")
+    src = a.add_mutually_exclusive_group()
+    src.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
+    src.add_argument("--sample", action="store_true", help="use frontend/src/sample-data.json")
+    a.add_argument("--from", dest="from_", help="first month, YYYY-MM (default: same as --to)")
+    a.add_argument("--to", help="last month, YYYY-MM (default: the last month with data)")
+    a.add_argument("--compare", choices=("prev", "ly", "target", "custom"), default="prev")
+    a.add_argument("--custom-from")
+    a.add_argument("--custom-to")
     a.set_defaults(fn=cmd_analyze)
+    r = sub.add_parser("render", help="dashboard HTML from a fetch -> output/reports/")
+    r.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
+    r.add_argument("--out", help="file name in output/reports (default: <month>-dashboard.html)")
+    r.set_defaults(fn=cmd_render)
+    m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
+    m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
+    m.add_argument("--seed", type=int, default=7)
+    m.set_defaults(fn=cmd_make_sample)
     sub.add_parser("login", help="sign in to Power BI (device code)").set_defaults(fn=cmd_login)
     sub.add_parser("discover", help="list reports, pages, datasets and measures in the workspace"
                    ).set_defaults(fn=cmd_discover)

@@ -284,8 +284,21 @@ def month_label(m: str) -> str:
     return date(int(m[:4]), int(m[5:]), 1).strftime("%b %Y")
 
 
+def group_in(n: float) -> str:
+    """Indian digit grouping, like the dashboard's en-IN format: 12,34,567 (rounded half up)."""
+    r = int(abs(n) + 0.5)
+    s = str(r)
+    head, tail = s[:-3], s[-3:]
+    parts = []
+    while len(head) > 2:
+        parts.insert(0, head[-2:])
+        head = head[:-2]
+    if head:
+        parts.insert(0, head)
+    return ("-" if n < 0 and r else "") + ",".join(parts + [tail])
+
+
 def fmt_value(v: float | None, fmt: str) -> str:
-    from ..analysis.report_text import group_in
     if v is None:
         return "—"
     if fmt == "percent":
