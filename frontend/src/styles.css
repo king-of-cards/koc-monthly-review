@@ -323,6 +323,8 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 /* low-confidence department scores (fewer than 3 KPIs scored) */
 .lctag{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
   border:1px dashed var(--text3);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;letter-spacing:.02em}
+.keyb{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 5px;border-radius:4px;margin-right:6px;
+  background:color-mix(in srgb,var(--gold1, #c9a227) 22%,transparent);color:var(--text);vertical-align:1px}
 .mom{font-size:11px;font-weight:700;white-space:nowrap} .mom.improving{color:var(--good)} .mom.worsening{color:var(--bad)}
 .kv .mom{font-size:12px;vertical-align:middle;margin-left:6px}
 .momc{margin-left:6px} .momc .mom{margin-left:4px}
