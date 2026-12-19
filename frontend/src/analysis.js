@@ -14,6 +14,11 @@
 //            unreliable when one month of its window is more than 2x the median of the other
 //            months (needs 3+ months with data): "baseline unreliable, not scored", 0 points, out of
 //            every score and count. Agreed targets are never checked.
+//   momentum indicator only (never in a score): "improving" / "worsening" when the KPI moved the
+//            better / worse way in each of its last 2+ month-to-month changes up to the period's
+//            last month (months without data are skipped; unsettled months are left out; the last
+//            month needs data). Neutral, info and hidden KPIs get none.
+//   trust    indicator only: verified KPIs of all KPIs, and scored KPIs with an agreed target.
 //   score    round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
 //   compare  prev (same length, just before) | ly (12 months earlier) | target | custom range.
 
@@ -102,6 +107,40 @@ export function baselineOutlier(k, monthKeys) {
   return null;
 }
 
+export const MOMENTUM_MIN = 2;
+
+export function momentum(k, i) {
+  if (k.dir === "neutral" || k.info || k.hidden) return null;
+  const st = k.settled_to;
+  const end = st == null ? i : Math.min(i, st);
+  if (end < 0 || periodValue(k, end, end).value == null) return null;
+  const vals = [];
+  for (let j = end; j >= 0; j--) { const v = periodValue(k, j, j).value; if (v != null) vals.push(v); }
+  let run = 0, sign = 0;
+  for (let n = 0; n + 1 < vals.length; n++) {
+    const b = better(k.dir, pct(vals[n], vals[n + 1]));
+    if (!b) break;
+    const s = b > 0 ? 1 : -1;
+    if (sign && s !== sign) break;
+    sign = s; run++;
+  }
+  if (run < MOMENTUM_MIN) return null;
+  return { dir: sign > 0 ? "improving" : "worsening", months: run };
+}
+
+export function trust(kpis, results) {
+  const shown = kpis.map((k, n) => [k, results[n]]).filter(([k]) => !k.hidden);
+  const scored = shown.filter(([, r]) => SCORED_STATES.includes(r.state));
+  return { verified: shown.filter(([k]) => k.verified).length, kpis: shown.length,
+    agreed: scored.filter(([k]) => k.target_source === "agreed").length, scored: scored.length };
+}
+
+export const addTrust = (a, b) => Object.fromEntries(Object.keys(a).map(x => [x, a[x] + b[x]]));
+
+export function trustText(t) {
+  return `${t.verified} of ${t.kpis} KPI${t.kpis === 1 ? "" : "s"} verified · ${t.agreed} of ${t.scored} scored KPI${t.scored === 1 ? "" : "s"} ${t.scored === 1 ? "has" : "have"} agreed targets`;
+}
+
 export function state(k, pv, unreliable = false) {
   if (k.unavailable) return "no_source";
   if (k.error) return "error";
@@ -156,6 +195,7 @@ export function analyzeKpi(k, a, b, mode, custom = null, unreliable = false) {
     name: k.name, value: pv.value, have: pv.have, n: pv.n,
     target: periodTarget(k, pv), base, delta_pct: p, better: better(k.dir, p),
     state: st, points: st === "baseline_unreliable" ? 0 : st in POINTS ? POINTS[st] : null, base_state: baseState,
+    momentum: momentum(k, b),
   };
 }
 
@@ -163,20 +203,26 @@ const countStates = states => Object.fromEntries(Object.keys(STATE_LABELS).map(s
 
 export function analyzePeriod(data, a, b, mode = "prev", custom = null) {
   const depts = [], allStates = [], allBase = [], keys = data.month_keys || [];
+  let allTrust = null;
   for (const d of data.depts) {
     const ks = d.kpis.map(k => analyzeKpi(k, a, b, mode, custom, baselineOutlier(k, keys) != null));
     const states = ks.map(x => x.state);
     const baseStates = ks.map(x => x.base_state).filter(x => x != null);
     const sc = score(states);
     const bsc = mode !== "target" && baseStates.length ? score(baseStates) : null;
-    depts.push({ name: d.name, kpis: ks, score: sc, base_score: bsc, counts: countStates(states) });
+    const tr = trust(d.kpis, ks);
+    const mom = dir => ks.filter(x => x.momentum && x.momentum.dir === dir).length;
+    depts.push({ name: d.name, kpis: ks, score: sc, base_score: bsc, counts: countStates(states), trust: tr,
+      momentum: { improving: mom("improving"), worsening: mom("worsening") } });
     allStates.push(...states);
     allBase.push(...baseStates);
+    allTrust = allTrust ? addTrust(allTrust, tr) : tr;
   }
   return {
     from: a, to: b, compare: mode, compare_range: compareRange(mode, a, b, custom),
     depts, score: score(allStates),
     base_score: mode !== "target" && allBase.length ? score(allBase) : null,
     counts: countStates(allStates),
+    trust: allTrust || { verified: 0, kpis: 0, agreed: 0, scored: 0 },
   };
 }

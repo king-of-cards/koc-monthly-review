@@ -18,6 +18,11 @@ Rules
              unreliable when one month of its window is more than 2x the median of the other
              months (needs 3+ months with data): "baseline unreliable, not scored", 0 points, out of
              every score and count. Agreed targets are never checked.
+  momentum   indicator only (never in a score): "improving" / "worsening" when the KPI moved the
+             better / worse way in each of its last 2+ month-to-month changes up to the period's
+             last month (months without data are skipped; unsettled months are left out; the last
+             month needs data). Neutral, info and hidden KPIs get none.
+  trust      indicator only: verified KPIs of all KPIs, and scored KPIs with an agreed target.
   score      round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
   compare    prev (same length, just before) | ly (12 months earlier) | target | custom range.
 """
@@ -133,6 +138,52 @@ def baseline_outlier(k: dict, month_keys: list[str]) -> dict | None:
     return None
 
 
+MOMENTUM_MIN = 2   # month-to-month moves in a row
+
+
+def momentum(k: dict, i: int) -> dict | None:
+    """{"dir": "improving" | "worsening", "months": n} for the moves ending at month i, else None."""
+    if k["dir"] == "neutral" or k.get("info") or k.get("hidden"):
+        return None
+    st = k.get("settled_to")
+    end = i if st is None else min(i, st)
+    if end < 0 or period_value(k, end, end)["value"] is None:
+        return None
+    vals = [period_value(k, j, j)["value"] for j in range(end, -1, -1)]
+    vals = [v for v in vals if v is not None]            # newest first, months without data skipped
+    run, sign = 0, 0
+    for cur, prev in zip(vals, vals[1:]):
+        b = better(k["dir"], pct(cur, prev))
+        if not b:
+            break
+        s = 1 if b > 0 else -1
+        if sign and s != sign:
+            break
+        sign, run = s, run + 1
+    if run < MOMENTUM_MIN:
+        return None
+    return {"dir": "improving" if sign > 0 else "worsening", "months": run}
+
+
+def trust(kpis: list[dict], results: list[dict]) -> dict:
+    """{verified, kpis, agreed, scored}: verified of all (not hidden) KPIs; scored KPIs with an agreed target."""
+    shown = [(k, r) for k, r in zip(kpis, results) if not k.get("hidden")]
+    scored = [(k, r) for k, r in shown if r["state"] in SCORED_STATES]
+    return {"verified": sum(1 for k, _ in shown if k.get("verified")), "kpis": len(shown),
+            "agreed": sum(1 for k, _ in scored if k.get("target_source") == "agreed"), "scored": len(scored)}
+
+
+def add_trust(a: dict, b: dict) -> dict:
+    return {x: a[x] + b[x] for x in a}
+
+
+def trust_text(t: dict) -> str:
+    """'5 of 8 KPIs verified · 0 of 4 scored KPIs have agreed targets'."""
+    return (f"{t['verified']} of {t['kpis']} KPI{'' if t['kpis'] == 1 else 's'} verified · "
+            f"{t['agreed']} of {t['scored']} scored KPI{'' if t['scored'] == 1 else 's'} "
+            f"{'has' if t['scored'] == 1 else 'have'} agreed targets")
+
+
 def state(k: dict, pv: dict, unreliable: bool = False) -> str:
     if k.get("unavailable"):
         return "no_source"
@@ -216,13 +267,15 @@ def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | No
     p = pct(pv["value"], base)
     return {"name": k["name"], "value": pv["value"], "have": pv["have"], "n": pv["n"],
             "target": period_target(k, pv), "base": base, "delta_pct": p, "better": better(k["dir"], p),
-            "state": st, "points": 0.0 if st == "baseline_unreliable" else POINTS.get(st), "base_state": base_state}
+            "state": st, "points": 0.0 if st == "baseline_unreliable" else POINTS.get(st), "base_state": base_state,
+            "momentum": momentum(k, b)}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
                    custom: tuple[int, int] | None = None) -> dict:
     """Every department and KPI for months a..b, compared by mode."""
     depts, all_states, all_base = [], [], []
+    all_trust: dict | None = None
     keys = data.get("month_keys") or []
     for d in data["depts"]:
         ks = [analyze_kpi(k, a, b, mode, custom, baseline_outlier(k, keys) is not None) for k in d["kpis"]]
@@ -230,12 +283,17 @@ def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
         base_states = [x["base_state"] for x in ks if x["base_state"] is not None]
         sc = score(states)
         bsc = score(base_states) if mode != "target" and base_states else None
+        tr = trust(d["kpis"], ks)
         depts.append({"name": d["name"], "kpis": ks, "score": sc, "base_score": bsc,
-                      "counts": {s: states.count(s) for s in STATE_LABELS}})
+                      "counts": {s: states.count(s) for s in STATE_LABELS}, "trust": tr,
+                      "momentum": {"improving": sum(1 for x in ks if (x["momentum"] or {}).get("dir") == "improving"),
+                                   "worsening": sum(1 for x in ks if (x["momentum"] or {}).get("dir") == "worsening")}})
         all_states += states
         all_base += base_states
+        all_trust = add_trust(all_trust, tr) if all_trust else tr
     sc = score(all_states)
     return {"from": a, "to": b, "compare": mode, "compare_range": compare_range(mode, a, b, custom),
             "depts": depts, "score": sc,
             "base_score": score(all_base) if mode != "target" and all_base else None,
-            "counts": {s: all_states.count(s) for s in STATE_LABELS}}
+            "counts": {s: all_states.count(s) for s in STATE_LABELS},
+            "trust": all_trust or {"verified": 0, "kpis": 0, "agreed": 0, "scored": 0}}

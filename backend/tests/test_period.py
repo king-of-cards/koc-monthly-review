@@ -233,3 +233,50 @@ def test_unreliable_comes_after_no_data_and_settling():
         intl() | {"values": [12_710, 12_162.6, 58_677.6, 20_575, None]}, intl() | {"settled_to": 3}]}]}
     ks = analyze_period(data, 4, 4, "prev")["depts"][0]["kpis"]
     assert [x["state"] for x in ks] == ["no_data", "not_settled"]
+
+
+# ---- momentum and trust (indicators, never in a score) -------------------------------------
+from koc_review.analysis.period import momentum, trust, trust_text  # noqa: E402
+
+
+@pytest.mark.parametrize("values,direction,expected", [
+    ([1, 2, 3, 4], "higher", {"dir": "improving", "months": 3}),
+    ([4, 3, 2, 1], "higher", {"dir": "worsening", "months": 3}),
+    ([4, 3, 2, 1], "lower", {"dir": "improving", "months": 3}),
+    ([1, 5, 3, 2], "higher", {"dir": "worsening", "months": 2}),      # the up-move before doesn't count
+    ([1, 2, 1, 2], "higher", None),                                    # one move only
+    ([1, 2, 2, 3], "higher", None),                                    # unchanged breaks the run
+    ([1, 2, None, 3, 4], "higher", {"dir": "improving", "months": 3}), # months without data skipped
+    ([1, 2, 3, None], "higher", None),                                 # the last month needs data
+    ([1, 2, 3, 4], "neutral", None),
+])
+def test_momentum(values, direction, expected):
+    assert momentum(kpi(values=values, dir=direction), len(values) - 1) == expected
+
+
+def test_momentum_skips_info_hidden_and_unsettled_months():
+    assert momentum(kpi(values=[1, 2, 3], info=True), 2) is None
+    assert momentum(kpi(values=[1, 2, 3], hidden=True), 2) is None
+    # Nov (index 3) is not settled and looks like a drop: momentum ends at Oct instead
+    assert momentum(kpi(values=[1, 2, 3, 0.5], settled_to=2), 3) == {"dir": "improving", "months": 2}
+
+
+def test_momentum_does_not_change_the_score():
+    data = {"depts": [{"name": "D", "kpis": [kpi(values=[10, 8, 6, 5], target=4)]}]}
+    res = analyze_period(data, 3, 3, "prev")
+    r = res["depts"][0]["kpis"][0]
+    assert r["state"] == "good" and r["momentum"] == {"dir": "worsening", "months": 3}   # still on target
+    assert res["score"]["score"] == 100 and res["depts"][0]["momentum"] == {"improving": 0, "worsening": 1}
+
+
+def test_trust_counts_verified_kpis_and_agreed_targets_of_scored_kpis():
+    kpis = [kpi(name="A", values=[1, 2], target=1, verified=True, target_source="agreed"),
+            kpi(name="B", values=[1, 2], target=1, target_source="baseline"),
+            kpi(name="C", values=[1, 2], verified=True, confirm=True, target=1, target_source="agreed"),  # not scored
+            kpi(name="H", values=[1, 2], hidden=True, verified=True)]
+    res = analyze_period({"depts": [{"name": "D", "kpis": kpis}]}, 1, 1, "prev")
+    t = res["depts"][0]["trust"]
+    assert t == {"verified": 2, "kpis": 3, "agreed": 1, "scored": 2} and res["trust"] == t
+    assert trust_text(t) == "2 of 3 KPIs verified · 1 of 2 scored KPIs have agreed targets"
+    assert trust_text({"verified": 1, "kpis": 1, "agreed": 0, "scored": 1}) == \
+        "1 of 1 KPI verified · 0 of 1 scored KPI has agreed targets"

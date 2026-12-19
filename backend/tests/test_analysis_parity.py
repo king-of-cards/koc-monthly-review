@@ -85,3 +85,33 @@ def test_js_and_python_agree_on_unreliable_baselines(tmp_path):
     states = [x["state"] for x in js[0]["res"]["depts"][0]["kpis"]]
     assert states == ["baseline_unreliable", "good", "good", "baseline_unreliable", "good", "good",
                       "baseline_unreliable", "baseline_unreliable", "not_settled"]
+
+
+@pytest.mark.skipif(NODE is None, reason="node not installed")
+def test_js_and_python_agree_on_momentum_and_trust(tmp_path):
+    def k(name, values, **kw):
+        return {"name": name, "combine": "sum", "dir": "higher", "warn": 10, "scored": True, "values": values,
+                "target": 2, **kw}
+    data = {"month_keys": ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], "depts": [
+        {"name": "A", "kpis": [
+            k("up", [1, 2, 3, 4, 5], verified=True, target_source="agreed"),
+            k("down", [5, 4, 3, 2, 1]),
+            k("lower up", [5, 4, 3, 2, 1], dir="lower"),
+            k("gap", [1, None, 3, None, 5]),
+            k("flat", [1, 1, 2, 3, 3]),
+            k("unsettled", [1, 2, 3, 4, 0], settled_to=3),
+            k("no last", [1, 2, 3, 4, None]),
+            k("neutral", [1, 2, 3, 4, 5], dir="neutral"),
+            k("hidden", [1, 2, 3, 4, 5], hidden=True, verified=True),
+            k("ratio", None, combine="ratio", num=[1, 2, 3, 4, 5], den=[10] * 5)]},
+        {"name": "B", "kpis": [k("info", [1, 2, 3, 4, 5], info=True)]}]}
+    cases = [[4, 4, "prev", None], [2, 4, "prev", None], [3, 3, "target", None], [1, 1, "prev", None]]
+    js = run_js(tmp_path, data, cases)
+    for (a, b, mode, custom), got in zip(cases, js):
+        same(json.loads(json.dumps(analyze_period(data, a, b, mode, custom))), got["res"])
+    moms = [(x["name"], x["momentum"]) for x in js[0]["res"]["depts"][0]["kpis"]]
+    assert moms == [("up", {"dir": "improving", "months": 4}), ("down", {"dir": "worsening", "months": 4}),
+                    ("lower up", {"dir": "improving", "months": 4}), ("gap", {"dir": "improving", "months": 2}),
+                    ("flat", None), ("unsettled", {"dir": "improving", "months": 3}), ("no last", None),
+                    ("neutral", None), ("hidden", None), ("ratio", {"dir": "improving", "months": 4})]
+    assert js[0]["res"]["trust"] == {"verified": 1, "kpis": 10, "agreed": 1, "scored": 6}   # "unsettled" is not scored in Nov
