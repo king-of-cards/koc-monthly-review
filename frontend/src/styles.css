@@ -333,3 +333,4 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .sc.lowc{color:var(--text3)!important} .sc.lowc small{font-size:9px;margin-left:3px;text-transform:uppercase}
 .notice.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .notice.bad ul{margin:6px 0 0 18px;padding:0}
+.pilot{display:inline-block;font-size:11px;font-weight:600;color:#b26a00;border:1px solid #b26a00;border-radius:4px;padding:1px 7px;margin-bottom:6px;background:#fff8ec}

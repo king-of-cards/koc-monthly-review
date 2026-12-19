@@ -16,6 +16,20 @@ def read_env(path: Path = ENV_FILE) -> dict[str, str]:
     return {k: v.strip() for k, v in values.items()}
 
 
+TRUE_WORDS = ("1", "true", "yes", "on", "y")
+
+
+def env_flag(env: dict, key: str, default: bool = False) -> bool:
+    """A yes/no setting: true/yes/on/1 are true, anything else set is false, unset is the default."""
+    v = (env.get(key) or "").strip().lower()
+    return default if not v else v in TRUE_WORDS
+
+
+def report_pilot(env: dict | None = None) -> bool:
+    """REPORT_PILOT=true labels the email subject, dashboard and report as a pilot (default false)."""
+    return env_flag(read_env() if env is None else env, "REPORT_PILOT")
+
+
 @dataclass
 class PowerBISettings:
     auth_mode: str = "user"

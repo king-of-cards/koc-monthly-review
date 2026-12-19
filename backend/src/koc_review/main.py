@@ -128,6 +128,8 @@ def cmd_render(args: argparse.Namespace) -> int:
         src = _fetch_file(args.fetch)
         args.fetch = str(src)
         data = _load_data(args)
+        from .settings import report_pilot
+        data["pilot"] = report_pilot()
         out = OUTPUT_DIR / "reports" / (args.out or f"{src.stem}-dashboard.html")
         render_dashboard(data, out)
     except (OSError, ValueError) as e:

@@ -151,7 +151,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     from ..feedback import ai
     from ..powerbi.fetch import month_list, save as save_fetch
     from ..render.dashboard import render_dashboard
-    from ..settings import read_env
+    from ..settings import read_env, report_pilot
     from . import email as mail
     from . import history
 
@@ -214,6 +214,9 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         data["default"] = {"from": i, "to": i, "compare": "prev"}
         data["month_label"] = data["months_full"][i]
         data["problems"] = rr.problems
+        data["pilot"] = report_pilot(env)
+        if data["pilot"]:
+            log.info("Pilot run (REPORT_PILOT=true): emails and dashboard are labelled as a pilot")
         res = analyze_period(data, i, i, "prev")
         rr.score = res["score"]["score"]
         log.info("Overall health %s/100 (%s)", rr.score, score_text(res["score"]))

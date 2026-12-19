@@ -378,7 +378,7 @@ function viewOverview() {
 
   return fbNotice() + `
   <div class="hero">
-    <div><div class="eb">Monthly performance review · ${D.depts.length} Power BI reports · ${esc(cmpText())}</div>
+    <div>${pilotTag()}<div class="eb">Monthly performance review · ${D.depts.length} Power BI reports · ${esc(cmpText())}</div>
       <h1>${esc(periodLabel(S.from, S.to))}</h1><p>${esc(summary)}</p><div class="avail">${esc(avail)}</div></div>
     <div class="hscore">${gauge(sc.score, 132)}<div class="hl"><b>${hlabel(sc.score)}</b>${sc.score == null ? "No KPI scored yet" : esc(scoreText(sc))}<br>${c.good} on track · ${c.watch} watch · ${c.bad} off track${dch ? `<br><span class="ch">${esc(dch)}</span>` : ""}${selTrust() ? `<br><span class="trust">${esc(trustText(selTrust()))}</span>` : ""}</div></div>
   </div>
@@ -548,6 +548,8 @@ function viewCoverage() {
     <div class="kpis3 cov4">${box(D.depts.length, "reports")}${box(nPages, "pages")}${box(nKpis, "KPIs", `${nVer} verified · ${nBd} breakdowns`)}${box(scoredNow, "scored", `of ${scorable} scorable (target + data needed)`)}</div></div>${secs}`;
 }
 
+const pilotTag = () => D.pilot ? '<span class="pilot">Pilot – numbers being verified</span>' : "";
+
 function viewReport() {
   const rows = allRows(), c = countSt(rows.map(x => x.st)), sc = R.score, base = R.base_score;
   const summary = isDefaultSel() && FB.overall_summary ? FB.overall_summary : computedSummary(rows, c, sc);
@@ -571,7 +573,7 @@ function viewReport() {
   }).join("");
   const bch = base == null || base.score == null || sc.score == null ? "" : sc.score === base.score ? "unchanged" : (sc.score > base.score ? "▲ " : "▼ ") + Math.abs(sc.score - base.score) + " pts";
   return `<article class="paper">
-    <div class="eb">King of Cards · Monthly Performance Feedback Report</div>
+    ${pilotTag()}<div class="eb">King of Cards · Monthly Performance Feedback Report</div>
     <h1>${esc(periodLabel(S.from, S.to))}</h1>
     <div class="meta">Prepared automatically from ${D.depts.length} Power BI reports · ${esc(cmpText())} · Generated ${esc(D.generated)} · Feedback by ${esc(FB.source || "—")}${isDefaultSel() ? "" : ` (written for ${esc(FB.period || "")})`}</div>
     ${probNotice()}

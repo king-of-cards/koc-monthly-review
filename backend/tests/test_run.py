@@ -178,3 +178,20 @@ def test_ai_gaps_are_logged_and_the_raw_answer_saved(setup):
     saved = json.loads(raw.read_text(encoding="utf-8"))
     assert saved["model"] == "gemini-3.5-flash-lite" and len(saved["attempts"]) == 1
     assert set(json.loads(saved["attempts"][0]["response"])["sections"]) <= set(names)
+
+
+def test_report_pilot_labels_the_email_and_dashboard_data(setup):
+    setup["env"] = {**ENV, "REPORT_PILOT": "true"}
+    R.run_monthly("2026-11", dry_run=True, **setup)
+    out = setup["out_dir"]
+    assert read_eml(out / "email" / "2026-11.eml")["Subject"].startswith("KOC Monthly Review (pilot) – November 2026")
+    assert json.loads((out / "history" / "2026-11.json").read_text(encoding="utf-8"))["data"]["pilot"] is True
+    assert "Pilot run" in sorted((out / "logs").glob("*.log"))[-1].read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("value, expected", [("", False), ("false", False), ("no", False), ("0", False),
+                                             ("true", True), ("TRUE", True), ("yes", True), ("1", True)])
+def test_report_pilot_setting(value, expected):
+    from koc_review.settings import report_pilot
+    assert report_pilot({"REPORT_PILOT": value}) is expected
+    assert report_pilot({}) is False
