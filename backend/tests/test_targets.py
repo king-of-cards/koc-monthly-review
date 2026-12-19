@@ -221,28 +221,34 @@ def test_sheet_round_trip(cfg, result, tmp_path):
     assert wb.sheetnames == ["Instructions", "Shop", "Calls"]
     ws = wb["Shop"]
     header = [c.value for c in ws[5]]
-    assert header == ["KPI", "Page", "Higher/lower is better", "Format", "Sep 2026", "Oct 2026", "Nov 2026",
-                      "Baseline target", "Agreed target", "Allowed margin % for Watch", "Owner", "Notes"]
+    # the month columns are the baseline window (Aug-Oct for the Nov report), the latest month apart
+    assert header == ["KPI", "Page", "Higher/lower is better", "Format", "Aug 2026", "Sep 2026", "Oct 2026",
+                      "Latest (Nov 2026)", "Baseline (avg Aug–Oct 2026)", "Agreed target",
+                      "Allowed margin % for Watch", "Key KPI? (Y, max 3)", "Owner", "Notes"]
+    c = {h: n for n, h in enumerate(header, 1)}
+    AG, MG = c["Agreed target"], c["Allowed margin % for Watch"]
     rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
     assert list(rows)[:5] == ["Total Orders", "Delivered %", "Pending", "Sales", "Delay"]
     assert T.INFO_MARKER in rows and rows["Walk-ins"] > rows[T.INFO_MARKER] and rows["Returns"] > rows[T.INFO_MARKER]
     r = rows["Total Orders"]
-    assert [ws.cell(r, c).value for c in (5, 6, 7, 8, 9, 10, 11)] == [110, 121, 130, 110, None, 10, "Shop head"]
-    assert ws.cell(r, 9).fill.fgColor.rgb.endswith("FFF59D")      # agreed target is yellow
-    assert ws.cell(rows["Sales"], 9).value == 5000                # an agreed target is prefilled
+    # Aug 100, Sep 110, Oct 121 average to the baseline 110; Nov 130 is the latest month
+    assert [ws.cell(r, n).value for n in range(5, 13)] == [100, 110, 121, 130, 110, None, 10, None]
+    assert ws.cell(r, c["Owner"]).value == "Shop head"
+    assert ws.cell(r, AG).fill.fgColor.rgb.endswith("FFF59D")     # agreed target is yellow
+    assert ws.cell(rows["Sales"], AG).value == 5000               # an agreed target is prefilled
 
     # a department head fills it in
-    ws.cell(rows["Total Orders"], 9).value = 125
-    ws.cell(rows["Total Orders"], 10).value = 5
-    ws.cell(rows["Delivered %"], 9).value = "70%"
-    ws.cell(rows["Pending"], 9).value = "about ten"
-    ws.cell(rows["Delay"], 9).value = 2.5
-    ws.cell(rows["Walk-ins"], 9).value = 4                       # neutral: not scorable
-    ws.cell(rows["Pending"] + 0, 10).value = 150                  # margin out of range
+    ws.cell(rows["Total Orders"], AG).value = 125
+    ws.cell(rows["Total Orders"], MG).value = 5
+    ws.cell(rows["Delivered %"], AG).value = "70%"
+    ws.cell(rows["Pending"], AG).value = "about ten"
+    ws.cell(rows["Delay"], AG).value = 2.5
+    ws.cell(rows["Walk-ins"], AG).value = 4                      # neutral: not scorable
+    ws.cell(rows["Pending"] + 0, MG).value = 150                  # margin out of range
     ws.insert_rows(rows["Delay"] + 1)
     ws.cell(rows["Delay"] + 1, 1).value = "Ghost KPI"
-    ws.cell(rows["Delay"] + 1, 9).value = 3
-    wb["Calls"].cell(6, 9).value = 45
+    ws.cell(rows["Delay"] + 1, AG).value = 3
+    wb["Calls"].cell(6, AG).value = 45
     wb.save(out)
 
     items, problems = T.read_sheet(out, config)
@@ -316,14 +322,15 @@ def test_sheet_asks_for_a_target_on_unscored_kpis_with_ask_target(cfg, result, t
     wb = load_workbook(out)
     ws = wb["Shop"]
     rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
+    c = {ws.cell(5, n).value: n for n in range(1, ws.max_column + 1)}
     r = rows["Walk-ins"]
     assert r < rows[T.INFO_MARKER] < rows["Returns"]              # asked for, above "For information"
-    assert ws.cell(r, 9).fill.fgColor.rgb.endswith("FFF59D")
-    assert ws.cell(r, 12).value.startswith("PLEASE PROVIDE: the monthly budget (₹). Not scored until then (neutral)")
-    assert ws.cell(rows["Returns"], 12).value == "Not scored (to confirm)."
+    assert ws.cell(r, c["Agreed target"]).fill.fgColor.rgb.endswith("FFF59D")
+    assert ws.cell(r, c["Notes"]).value.startswith("PLEASE PROVIDE: the monthly budget (₹). Not scored until then (neutral)")
+    assert ws.cell(rows["Returns"], c["Notes"]).value == "Not scored (to confirm)."
 
-    ws.cell(r, 9).value = 150000
-    ws.cell(rows["Returns"], 9).value = 3                         # not asked for: ignored, reported
+    ws.cell(r, c["Agreed target"]).value = 150000
+    ws.cell(rows["Returns"], c["Agreed target"]).value = 3        # not asked for: ignored, reported
     wb.save(out)
     items, problems = T.read_sheet(out, config)
     # (Sales comes back too: its agreed target is prefilled on the sheet)
@@ -349,3 +356,93 @@ def test_number_parsing(raw, fmt, expected):
 def test_number_parsing_rejects(raw):
     with pytest.raises(ValueError):
         T._number(raw, "number")
+
+
+# ---------- months on the sheet, Key KPIs ----------
+def test_sheet_months_are_the_baseline_window_and_the_latest_month(result):
+    assert T.sheet_months(result) == (["2026-08", "2026-09", "2026-10"], "2026-11")
+    assert T.sheet_months(result, "2026-09") == (["2026-07", "2026-08", "2026-09"], "2026-11")
+    with pytest.raises(ValueError):
+        T.sheet_months(result, "2025-01")
+
+
+def test_sheet_notes_a_kpi_whose_baseline_used_fewer_months(cfg, result, tmp_path):
+    from openpyxl import load_workbook
+
+    config, path = cfg
+    text, _, _ = T.apply_baselines(path.read_text(encoding="utf-8"), config,
+                                   T.compute_baselines(config, result, "2026-10"))
+    text = T.set_kpi_fields(text, "Shop", "Pending", {"target_basis": "avg Sep–Oct 2026"})
+    path.write_text(text, encoding="utf-8")
+    ws = load_workbook(T.write_sheet(load_config(path), result, tmp_path / "t.xlsx"))["Shop"]
+    c = {ws.cell(5, n).value: n for n in range(1, ws.max_column + 1)}
+    rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
+    assert ws.cell(rows["Pending"], c["Notes"]).value.startswith("Baseline is the avg Sep–Oct 2026 (months with data).")
+    assert ws.cell(rows["Total Orders"], c["Notes"]).value in (None, "")
+
+
+def test_key_kpis_round_trip_through_the_sheet(cfg, result, tmp_path):
+    from openpyxl import load_workbook
+
+    config, path = cfg
+    path.write_text(T.set_kpi_fields(path.read_text(encoding="utf-8"), "Shop", "Pending", {"priority": True}),
+                    encoding="utf-8")
+    config = load_config(path)
+    out = T.write_sheet(config, result, tmp_path / "t.xlsx")
+    wb = load_workbook(out)
+    ws = wb["Shop"]
+    c = {ws.cell(5, n).value: n for n in range(1, ws.max_column + 1)}
+    K = c["Key KPI? (Y, max 3)"]
+    rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
+    assert ws.cell(rows["Pending"], K).value == "Y"                 # prefilled from kpis.yaml
+    ws.cell(rows["Pending"], K).value = None                       # no longer key
+    ws.cell(rows["Total Orders"], K).value = "y"
+    ws.cell(rows["Walk-ins"], K).value = "Yes"                      # info KPIs may be key too
+    ws.cell(rows["Delay"], K).value = "maybe"
+    wb.save(out)
+    items, problems = T.read_sheet(out, config)
+    got = {i.kpi: (i.target, i.priority) for i in items if i.dept == "Shop"}
+    assert got["Total Orders"] == (None, True) and got["Walk-ins"] == (None, True)
+    assert got["Pending"] == (None, False) and got["Sales"] == (5000, None)
+    assert any("Shop / Delay" in p and "'maybe' should be Y or empty" in p for p in problems)
+    text = T.apply_import(path.read_text(encoding="utf-8"), config, items, today=date(2026, 12, 18))
+    path.write_text(text, encoding="utf-8")
+    new = {k.name: k for k in load_config(path).departments[0].kpis}
+    assert new["Total Orders"].priority and new["Walk-ins"].priority and not new["Pending"].priority
+    assert "priority: false" not in text                            # cleared = line removed
+    assert new["Total Orders"].target_source == ""                  # a key flag alone sets no target
+
+
+def test_more_than_three_key_kpis_are_refused(cfg, result, tmp_path):
+    from openpyxl import load_workbook
+
+    config, path = cfg
+    out = T.write_sheet(config, result, tmp_path / "t.xlsx")
+    wb = load_workbook(out)
+    ws = wb["Shop"]
+    c = {ws.cell(5, n).value: n for n in range(1, ws.max_column + 1)}
+    rows = {ws.cell(r, 1).value: r for r in range(6, ws.max_row + 1) if ws.cell(r, 1).value}
+    for name in ("Total Orders", "Delivered %", "Pending", "Sales"):
+        ws.cell(rows[name], c["Key KPI? (Y, max 3)"]).value = "Y"
+    wb.save(out)
+    items, problems = T.read_sheet(out, config)
+    assert not any(i.priority for i in items)
+    assert any("4 Key KPIs marked Y" in p and "at most 3" in p for p in problems)
+
+
+def test_config_allows_at_most_three_priority_kpis(cfg):
+    _, path = cfg
+    text = path.read_text(encoding="utf-8")
+    for name in ("Total Orders", "Delivered %", "Pending"):
+        text = T.set_kpi_fields(text, "Shop", name, {"priority": True})
+    path.write_text(text, encoding="utf-8")
+    shop = load_config(path).departments[0]
+    assert [k.name for k in shop.kpis if k.priority] == ["Total Orders", "Delivered %", "Pending"]
+    path.write_text(T.set_kpi_fields(text, "Shop", "Sales", {"priority": True}), encoding="utf-8")
+    with pytest.raises(ValueError, match="4 KPIs have priority: true .* at most 3 per department"):
+        load_config(path)
+    one = T.set_kpi_fields(path.read_text(encoding="utf-8").replace("    priority: true\n", ""), "Shop", "Delivered",
+                           {"priority": True})
+    path.write_text(one, encoding="utf-8")
+    with pytest.raises(ValueError, match="hidden KPI\\(s\\) can't be priority: Delivered"):
+        load_config(path)

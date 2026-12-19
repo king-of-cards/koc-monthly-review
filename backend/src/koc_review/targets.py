@@ -18,7 +18,7 @@ from typing import Any
 
 import yaml
 
-from .config import KPI, Config, Department
+from .config import KPI, MAX_PRIORITY, Config, Department
 from .paths import OUTPUT_DIR
 
 TARGETS_DIR = OUTPUT_DIR / "targets"
@@ -214,8 +214,9 @@ def clear_stale_baselines(text: str, config: Config) -> tuple[str, list[str]]:
 # ---------- the targets sheet ----------
 FORMAT_NAMES = {"number": "count", "currency": "₹", "percent": "%", "days": "days", "hours": "hours",
                 "minutes": "minutes"}
-HEADERS = ["KPI", "Page", "Higher/lower is better", "Format"]  # + 3 months + the rest below
-TAIL = ["Baseline target", "Agreed target", "Allowed margin % for Watch", "Owner", "Notes"]
+KEY_HEAD = "Key KPI? (Y, max 3)"
+HEADERS = ["KPI", "Page", "Higher/lower is better", "Format"]  # + baseline months, latest, baseline, then TAIL
+TAIL = ["Agreed target", "Allowed margin % for Watch", KEY_HEAD, "Owner", "Notes"]
 INFO_MARKER = "For information (not scored)"
 
 
@@ -233,18 +234,34 @@ def _sheet_title(name: str, used: set[str]) -> str:
     return t
 
 
-def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
+def sheet_months(result: dict, end: str | None = None) -> tuple[list[str], str]:
+    """(the baseline window - the WINDOW months ending at end, default the month before the latest -,
+    the latest month). For the Nov 2026 report: (['2026-08', '2026-09', '2026-10'], '2026-11')."""
+    months = result["months"]
+    latest = months[-1]
+    end = end or (months[-2] if len(months) > 1 else latest)
+    if end not in months:
+        raise ValueError(f"{end} is not in the fetched months ({months[0]} to {months[-1]})")
+    e = months.index(end)
+    return months[max(0, e - WINDOW + 1):e + 1], latest
+
+
+def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE, end: str | None = None) -> Path:
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
 
-    months = result["months"][-3:]
+    window, latest = sheet_months(result, end)
+    basis = _basis(window)                                   # "avg Aug–Oct 2026"
     by_dept = {d["name"]: {k["name"]: k for k in d["kpis"]} for d in result["departments"]}
-    idx = {m: result["months"].index(m) for m in months}
+    idx = {m: result["months"].index(m) for m in [*window, latest]}
     yellow = PatternFill("solid", fgColor="FFF59D")
     grey = PatternFill("solid", fgColor="EEEEEE")
     head = PatternFill("solid", fgColor="1D2C52")
     bold = Font(bold=True)
+    label = lambda m: f"{_month_label(m)} {m[:4]}"            # noqa: E731
+    baseline_head = f"Baseline ({basis})"
+    latest_head = f"Latest ({label(latest)})"
 
     wb = Workbook()
     ins = wb.active
@@ -256,21 +273,26 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
         ("Targets are per month. Counts and ₹ amounts add up over longer periods; rates and averages don't.", False),
         ("Percentages: type 45% (or 0.45). '45' is read as 45%.", False),
         ("'Allowed margin % for Watch': how far short of target still counts as Watch instead of Off track (default 10).", False),
-        ("'Baseline target' is the average of recent months, used until an agreed target is set.", False),
+        (f"'{baseline_head}' is the average of the three month columns before it, used until an agreed target is set.", False),
+        (f"'{latest_head}' is the latest month, for reference; it is not part of the baseline.", False),
+        (f"'{KEY_HEAD}': type Y for at most {MAX_PRIORITY} KPIs per department that matter most. They are listed "
+         "first on the dashboard and in the email; scores are not affected.", False),
         ("Leave 'Agreed target' empty to keep the baseline. Don't change the KPI names or the tab layout.", False),
         ("KPIs under 'For information' are shown on the dashboard but not scored, so they need no target.", False),
         ("A few KPIs aren't scored yet but still ask for a number (see Notes): e.g. Ad Spend asks for the monthly ad "
          "budget. They are scored once that number is agreed.", False),
         ("", False),
-        (f"Last 3 months shown: {', '.join(_month_label(m) + ' ' + m[:4] for m in months)}. "
+        (f"Baseline months: {', '.join(label(m) for m in window)}. Latest month: {label(latest)}. "
          f"Generated {date.today().isoformat()}.", False),
     ]
-    for r, (t, b) in enumerate(lines, 1):
-        ins.cell(r, 1, t).font = Font(bold=b, size=14 if r == 1 else 11)
+    for r, (txt, b) in enumerate(lines, 1):
+        ins.cell(r, 1, txt).font = Font(bold=b, size=14 if r == 1 else 11)
     ins.column_dimensions["A"].width = 120
 
     used: set[str] = {"Instructions"}
-    cols = HEADERS + [f"{_month_label(m)} {m[:4]}" for m in months] + TAIL
+    cols = HEADERS + [label(m) for m in window] + [latest_head, baseline_head] + TAIL
+    col = {h: c for c, h in enumerate(cols, 1)}
+    value_cols = range(len(HEADERS) + 1, col[baseline_head] + 2)      # months, latest, baseline, agreed
     for d in config.departments:
         ws = wb.create_sheet(_sheet_title(d.name, used))
         ws.cell(1, 1, "Department").font = bold
@@ -292,9 +314,10 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
 
         def row(r: int, k: KPI, scored: bool) -> None:
             vals = (recs.get(k.name) or {}).get("values") or []
+            at = lambda m: vals[idx[m]] if idx[m] < len(vals) else None   # noqa: E731
             direction = {"higher": "Higher", "lower": "Lower", "neutral": "Neither"}[k.direction]
             data = [k.name, k.page, direction, FORMAT_NAMES[k.format]]
-            data += [vals[idx[m]] if idx[m] < len(vals) else None for m in months]
+            data += [at(m) for m in window] + [at(latest)]
             baseline = k.target if k.target_source == "baseline" else None
             agreed = k.target if k.target_source == "agreed" else None
             note = k.note
@@ -302,18 +325,23 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
                 note = f"PLEASE PROVIDE: {k.ask_target}. Not scored until then ({not_scored_why(k)}). {note}".strip()
             elif not scored:
                 note = f"Not scored ({not_scored_why(k)}). {note}".strip()
-            data += [baseline, agreed, k.warn_pct if scored else None, d.owner, note]
+            if baseline is not None and k.target_basis and k.target_basis != basis:
+                note = f"Baseline is the {k.target_basis} (months with data). {note}".strip()
+            data += [baseline, agreed, k.warn_pct if scored else None, "Y" if k.priority else None, d.owner, note]
             for c, v in enumerate(data, 1):
                 cell = ws.cell(r, c, v)
-                if 5 <= c <= 9 and isinstance(v, (int, float)):
+                if c in value_cols and isinstance(v, (int, float)):
                     cell.number_format = _numfmt(k.format)
-            ag = ws.cell(r, 4 + len(months) + 2)
+            ws.cell(r, col[KEY_HEAD]).fill = yellow
+            ws.cell(r, col[KEY_HEAD]).alignment = Alignment(horizontal="center")
+            ag = ws.cell(r, col["Agreed target"])
             if scored:
                 ag.fill = yellow
                 ag.number_format = _numfmt(k.format)
             else:
                 for c in range(1, len(cols) + 1):
-                    ws.cell(r, c).fill = grey
+                    if c != col[KEY_HEAD]:
+                        ws.cell(r, c).fill = grey
 
         r = hr + 1
         for k in scored_ks:
@@ -326,7 +354,7 @@ def write_sheet(config: Config, result: dict, out: Path = SHEET_FILE) -> Path:
             for k in info_ks:
                 row(r, k, False)
                 r += 1
-        widths = [34, 26, 12, 9] + [12] * len(months) + [14, 14, 14, 20, 60]
+        widths = [34, 26, 12, 9] + [12] * len(window) + [14, 16, 14, 14, 12, 20, 60]
         for c, w in enumerate(widths, 1):
             ws.column_dimensions[get_column_letter(c)].width = w
         ws.freeze_panes = ws.cell(hr + 1, 2)
@@ -342,6 +370,7 @@ class Imported:
     kpi: str
     target: float | None
     warn_pct: float | None
+    priority: bool | None = None      # None: unchanged; True / False: set / clear priority
 
 
 def _number(v: Any, fmt: str) -> float:
@@ -384,6 +413,9 @@ def read_sheet(path: Path, config: Config) -> tuple[list[Imported], list[str]]:
             problems.append(f"tab '{ws.title}': 'Agreed target' / 'Allowed margin % for Watch' column missing")
             continue
         kpis = {k.name: k for k in d.kpis}
+        key_col = next((c for h, c in heads.items() if h.startswith("Key KPI")), None)
+        keys: dict[str, bool] = {}        # KPI -> Y on the sheet (only when the column exists)
+        rows: dict[str, Imported] = {}
         info_section = False
         for r in range(header_row + 1, ws.max_row + 1):
             name = ws.cell(r, 1).value
@@ -398,6 +430,15 @@ def read_sheet(path: Path, config: Config) -> tuple[list[Imported], list[str]]:
             if k is None:
                 problems.append(f"{where}: no such KPI in kpis.yaml")
                 continue
+            if key_col:
+                raw_k = ws.cell(r, key_col).value
+                flag = str(raw_k).strip().lower() if raw_k is not None else ""
+                if flag in ("y", "yes", "x", "true", "1"):
+                    keys[name] = True
+                elif flag in ("", "n", "no", "false", "0"):
+                    keys[name] = False
+                else:
+                    problems.append(f"{where}: Key KPI {raw_k!r} should be Y or empty, ignored")
             raw_t, raw_m = ws.cell(r, heads["Agreed target"]).value, ws.cell(r, heads["Allowed margin % for Watch"]).value
             target = margin = None
             if info_section or not wants_target(k):
@@ -423,7 +464,17 @@ def read_sheet(path: Path, config: Config) -> tuple[list[Imported], list[str]]:
             if margin is not None and margin == k.warn_pct:
                 margin = None
             if target is not None or margin is not None:
-                got.append(Imported(d.name, name, target, margin))
+                rows[name] = Imported(d.name, name, target, margin)
+        chosen = [n for n, v in keys.items() if v]
+        if len(chosen) > MAX_PRIORITY:
+            problems.append(f"{d.name} (tab '{ws.title}'): {len(chosen)} Key KPIs marked Y ({', '.join(chosen)}); "
+                            f"at most {MAX_PRIORITY}, so the Key KPIs were left unchanged")
+            keys = {}
+        for name, flag in keys.items():
+            if flag != kpis[name].priority:
+                rows.setdefault(name, Imported(d.name, name, None, None)).priority = flag
+        order = [k.name for k in d.kpis]
+        got += sorted(rows.values(), key=lambda i: order.index(i.kpi))
     return got, problems
 
 
@@ -438,5 +489,7 @@ def apply_import(text: str, config: Config, items: list[Imported], today: date |
                           target_source="agreed", target_basis=f"agreed via targets sheet {when}")
         if it.warn_pct is not None:
             fields["warn_pct"] = it.warn_pct
+        if it.priority is not None:
+            fields["priority"] = True if it.priority else None     # cleared: the line is removed
         text = set_kpi_fields(text, it.dept, it.kpi, fields)
     return text
