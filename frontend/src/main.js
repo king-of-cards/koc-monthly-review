@@ -7,7 +7,7 @@
 import "./styles.css";
 import {
   analyzePeriod, compareRange, periodValue, state as kpiState, scoreText, pct, better,
-  POINTS, STATE_LABELS, baselineOutlier,
+  POINTS, STATE_LABELS, baselineOutlier, trustText, addTrust,
 } from "./analysis.js";
 
 async function loadData() {
@@ -122,6 +122,10 @@ const selScore = () => sumScore(R.depts.filter((_, di) => S.depts.has(D.depts[di
 const selBase = () => { const b = R.depts.filter((x, di) => S.depts.has(D.depts[di].name) && x.base_score).map(x => x.base_score); return b.length ? sumScore(b) : null; };
 
 // ---------- small html pieces ----------
+// momentum (indicator only): ▲ improving / ▼ worsening for 2+ months in a row
+const momTag = r => r && r.momentum ? `<span class="mom ${r.momentum.dir}" title="${esc(r.momentum.dir)} ${r.momentum.months} months in a row (indicator only, not in the score)">${r.momentum.dir === "improving" ? "▲" : "▼"} ${r.momentum.months} months</span>` : "";
+const momCounts = m => m && (m.improving || m.worsening) ? `<span class="momc" title="KPIs improving / worsening 2+ months in a row"><b class="mom improving">▲ ${m.improving}</b> <b class="mom worsening">▼ ${m.worsening}</b></span>` : "";
+const selTrust = () => { const t = R.depts.filter((_, di) => S.depts.has(D.depts[di].name)).map(x => x.trust); return t.length ? t.reduce(addTrust) : null; };
 const pill = st => `<span class="pill ${cls(st)}"><i></i>${esc(STATE_LABELS[st])}</span>`;
 function chip(k, r, label) {
   if (S.cmp === "target" && r.base == null) return `<span class="chip flat nd">no target${label ? ` <em>${label}</em>` : ""}</span>`;
@@ -357,8 +361,9 @@ function viewOverview() {
     return `<div class="card dc" data-go="d${x.di}" tabindex="0">
       <div class="top"><div><div class="nm">${esc(x.d.name)}</div><div class="rep">${x.d.kpis.length} KPIs · ${esc(hlabel(s.score))}${lcTag(s)}</div></div>
         <div class="sc" style="color:var(--${dhcls(s) === "none" ? "text3" : dhcls(s)})">${s.score ?? "—"}<small>/100</small>${s.score != null ? `<div class="based">${esc(basedOn(s))}</div>` : ""}</div></div>
+      <div class="trust">${esc(trustText(x.a.trust))}</div>
       <div class="stack">${seg}</div>
-      <div class="cnts"><b style="color:var(--good)">${cc.good}</b> on track · <b style="color:var(--watch)">${cc.watch}</b> watch · <b style="color:var(--bad)">${cc.bad}</b> off track · <b>${cc.other}</b> not scored</div>
+      <div class="cnts"><b style="color:var(--good)">${cc.good}</b> on track · <b style="color:var(--watch)">${cc.watch}</b> watch · <b style="color:var(--bad)">${cc.bad}</b> off track · <b>${cc.other}</b> not scored ${momCounts(x.a.momentum)}</div>
       <div class="worst">${s.score == null ? `<span class="muted">${esc(scoreText(s))}</span>` : worst ? `<span class="dot ${worst.r.state}"></span>${esc(worst.k.name)} <span class="muted">· ${esc(scoreText(s))}</span>` : `<span class="dot good"></span>All scored KPIs on target · ${esc(scoreText(s))}`}</div>
     </div>`;
   }).join("");
@@ -374,7 +379,7 @@ function viewOverview() {
   <div class="hero">
     <div><div class="eb">Monthly performance review · ${D.depts.length} Power BI reports · ${esc(cmpText())}</div>
       <h1>${esc(periodLabel(S.from, S.to))}</h1><p>${esc(summary)}</p><div class="avail">${esc(avail)}</div></div>
-    <div class="hscore">${gauge(sc.score, 132)}<div class="hl"><b>${hlabel(sc.score)}</b>${sc.score == null ? "No KPI scored yet" : esc(scoreText(sc))}<br>${c.good} on track · ${c.watch} watch · ${c.bad} off track${dch ? `<br><span class="ch">${esc(dch)}</span>` : ""}</div></div>
+    <div class="hscore">${gauge(sc.score, 132)}<div class="hl"><b>${hlabel(sc.score)}</b>${sc.score == null ? "No KPI scored yet" : esc(scoreText(sc))}<br>${c.good} on track · ${c.watch} watch · ${c.bad} off track${dch ? `<br><span class="ch">${esc(dch)}</span>` : ""}${selTrust() ? `<br><span class="trust">${esc(trustText(selTrust()))}</span>` : ""}</div></div>
   </div>
   <div class="grid g4 mt">${statCard("good", "On track")}${statCard("watch", "Watch")}${statCard("bad", "Off track")}${statCard("other", "Not scored")}</div>
   ${howScore({ rows, score: sc, label: "Overall", open: false, parts: depts.map(x => [x.d.name, x.a.score]) })}
@@ -410,7 +415,7 @@ function kpiTable(limit, onlyDept) {
   const cmpHead = S.cmp === "target" ? "Target" : "Compared to";
   return `<div class="tw"><table class="kt"><thead><tr>${onlyDept == null ? th("dept", "Department") : ""}${th("page", "Page")}${th("kpi", "KPI")}${th("val", "Value", "num")}<th class="num">Target</th><th class="num">${cmpHead}</th>${th("delta", "Change", "num")}<th>Trend</th>${th("st", "Status")}${th("pts", "Points", "num")}</tr></thead><tbody>` +
     rows.map(x => `<tr data-go="d${x.di}" title="${esc((x.k.src || {}).detail || "")}">${onlyDept == null ? `<td class="muted">${esc(x.d.name)}</td>` : ""}<td class="muted">${esc(x.k.page)}</td><td><b style="font-weight:600">${esc(x.k.name)}</b> ${vbadge(x.k)} ${pbadge(x.d)}</td>
-      <td class="num">${fmtv(x.r.value, x.k.format)}</td><td class="num muted">${esc(fmt(x.r.target, x.k.format))}${x.r.target != null ? tbadge(x.k) : ""}</td>
+      <td class="num">${fmtv(x.r.value, x.k.format)}${x.r.momentum ? "<br>" + momTag(x.r) : ""}</td><td class="num muted">${esc(fmt(x.r.target, x.k.format))}${x.r.target != null ? tbadge(x.k) : ""}</td>
       <td class="num muted">${S.cmp === "target" ? esc(fmt(x.r.base, x.k.format)) : fmtv(x.r.base, x.k.format)}</td>
       <td class="num">${chip(x.k, x.r)}</td><td>${spark(x.k, S.to, 6)}</td><td>${pill(x.st)}</td><td class="num muted">${x.r.points == null ? "—" : x.r.points}</td></tr>`).join("") +
     `</tbody></table></div>` + (limit && total > limit ? `<div class="muted" style="font-size:12.5px;margin-top:10px">Showing ${limit} of ${total} · <a class="link" data-go="table">see all</a></div>` : "");
@@ -438,7 +443,7 @@ function kpiCard(d, di, k, ki, r) {
   const pts = r.state in POINTS ? `<span class="pts">${POINTS[r.state]} pt</span>` : `<span class="pts no">not scored</span>`;
   return `<div class="card kc ${r.state === "to_confirm" ? "is-conf" : ""}">
     <div class="kh"><span class="kn">${esc(k.name)} ${vbadge(k)}</span><span class="kpills">${pbadge(d)}${pill(r.state)}</span></div>
-    <div class="kv">${fmtv(r.value, k.format)}</div>
+    <div class="kv">${fmtv(r.value, k.format)} ${momTag(r)}</div>
     <div class="kt2">${r.target != null ? `Target ${esc(fmt(r.target, k.format))}${k.combine === "sum" && r.n > 1 ? ` (${esc(fmt(k.target, k.format))} × ${r.have} months)` : ""}${tbadge(k)}${k.dir !== "neutral" ? ` · Watch within ${esc(+(k.warn ?? 10))}%` : ""}` : "No target set"} · ${k.dir === "neutral" ? "neutral" : k.dir === "higher" ? "higher is better" : "lower is better"}${haveText(r)}${k.snapshot ? " · current snapshot (all dates)" : ""}</div>
     <div class="chips">${chip(k, r, esc(cmpShort()))}${pts}</div>
     ${!isScored(r.state) ? `<div class="why">${esc(whyNot(k, r))}</div>` : ""}
@@ -480,7 +485,8 @@ function viewDept(di) {
     ${gauge(a.score.score, 104, "gsm", lowConf(a.score))}
     <div><h1>${esc(d.name)}${lcTag(a.score)}</h1>
       <div class="meta">Power BI report: ${esc(d.report)}${d.owner ? ` · Owner: ${esc(d.owner)}` : ""} · ${esc(periodLabel(S.from, S.to))} · ${esc(scoreText(a.score))}${a.score.score != null ? ` · ${esc(basedOn(a.score))}` : ""}</div>
-      <div class="meta">${cc.good} on track · ${cc.watch} watch · ${cc.bad} off track · ${cc.other} not scored · ${d.kpis.filter(k => k.verified).length} of ${d.kpis.length} verified</div>
+      <div class="meta">${cc.good} on track · ${cc.watch} watch · ${cc.bad} off track · ${cc.other} not scored ${momCounts(a.momentum)}</div>
+      <div class="meta trust">Trust: ${esc(trustText(a.trust))}</div>
       ${partial(d) ? `<div class="meta">${pbadge(d)} ${esc(partial(d))}${d.note ? ` · ${esc(d.note)}` : ""}</div>` : ""}
       ${f.summary ? `<p>${esc(f.summary)}</p>` : ""}</div>
     <div class="pn"><button data-go="d${prevD}">← ${esc(D.depts[prevD].name)}</button><button data-go="d${nextD}">${esc(D.depts[nextD].name)} →</button></div>
@@ -543,14 +549,14 @@ function viewReport() {
   const summary = isDefaultSel() && FB.overall_summary ? FB.overall_summary : computedSummary(rows, c, sc);
   const sct = D.depts.map((d, di) => { const s = R.depts[di].score, cc = countSt(R.depts[di].kpis.map(r => r.state));
     return `<tr><td><b style="font-weight:600">${esc(d.name)}</b></td>
-    <td><span class="pill ${dhcls(s)}"><i></i>${s.score ?? "—"} · ${hlabel(s.score)}</span>${lcTag(s)}</td><td class="muted">${esc(scoreText(s))}${s.score != null ? ` · ${esc(basedOn(s))}` : ""}</td>
+    <td><span class="pill ${dhcls(s)}"><i></i>${s.score ?? "—"} · ${hlabel(s.score)}</span>${lcTag(s)}</td><td class="muted">${esc(scoreText(s))}${s.score != null ? ` · ${esc(basedOn(s))}` : ""}<div style="font-size:11px">${esc(trustText(R.depts[di].trust))}</div></td>
     <td class="num">${cc.good}</td><td class="num">${cc.watch}</td><td class="num">${cc.bad}</td><td class="num">${cc.other}</td>
     <td class="muted" style="white-space:normal">${esc(deptFb(d).summary || "")}</td></tr>`; }).join("");
   const plan = (FB.action_plan || []).map((a, n) => `<tr><td class="muted">${n + 1}</td><td><span class="prio-tag ${esc(a.priority)}">${esc(a.priority)}</span></td><td>${esc(a.department)}</td><td style="white-space:normal">${esc(a.action)}</td><td class="muted">${esc(a.owner)}</td></tr>`).join("");
   const secs = D.depts.map((d, di) => {
     const f = deptFb(d), s = R.depts[di].score;
     const kt = d.kpis.map((k, ki) => { const r = R.depts[di].kpis[ki];
-      return `<tr><td>${esc(k.name)} ${vbadge(k)}<div class="muted" style="font-size:11px">${esc(k.page)}</div></td><td class="num">${fmtv(r.value, k.format)}</td><td class="num muted">${esc(fmt(r.target, k.format))}${r.target != null ? tbadge(k) : ""}</td><td class="num">${chip(k, r)}</td><td>${pill(r.state)}</td><td class="num muted">${r.points ?? "—"}</td></tr>`; }).join("");
+      return `<tr><td>${esc(k.name)} ${vbadge(k)}<div class="muted" style="font-size:11px">${esc(k.page)}</div></td><td class="num">${fmtv(r.value, k.format)}${r.momentum ? "<br>" + momTag(r) : ""}</td><td class="num muted">${esc(fmt(r.target, k.format))}${r.target != null ? tbadge(k) : ""}</td><td class="num">${chip(k, r)}</td><td>${pill(r.state)}</td><td class="num muted">${r.points ?? "—"}</td></tr>`; }).join("");
     return `<div class="rsec"><h3>${esc(d.name)} <span class="pill ${dhcls(s)}"><i></i>${s.score ?? "—"}/100</span>${lcTag(s)} <small class="muted">${esc(scoreText(s))}${s.score != null ? ` · ${esc(basedOn(s))}` : ""}</small> ${pbadge(d)}</h3>
       ${f.summary ? `<div class="rs">${esc(f.summary)}</div>` : ""}
       <table class="rt"><thead><tr><th>KPI</th><th class="num">Value</th><th class="num">Target</th><th class="num">${esc(cmpShort())}</th><th>Status</th><th class="num">Points</th></tr></thead><tbody>${kt}</tbody></table>
@@ -597,7 +603,7 @@ function renderNav() {
   $("#nav1").innerHTML = [["overview", "◎", "Overview"], ["report", "▤", "Feedback report"], ["table", "☰", "All KPIs"], ["coverage", "▦", "Report coverage"]]
     .map(([v, ic, l]) => `<a data-go="${v}" class="${S.view === v ? "on" : ""}"><span class="ic">${ic}</span>${l}</a>`).join("");
   $("#nav2").innerHTML = D.depts.map((d, di) => { const sc = R.depts[di].score, s = sc.score;
-    const t = s == null ? "Not scored" : `${s}/100 · ${basedOn(sc)}${lowConf(sc) ? " · Low confidence" : ""}`;
+    const t = (s == null ? "Not scored" : `${s}/100 · ${basedOn(sc)}${lowConf(sc) ? " · Low confidence" : ""}`) + "\n" + trustText(R.depts[di].trust);
     return `<a data-go="d${di}" class="${S.view === "d" + di ? "on" : ""}" title="${esc(t)}"><span class="dot ${dhcls(sc)}"></span>${esc(d.name)}<span class="sc${lowConf(sc) ? " lowc" : ""}">${s ?? "—"}${lowConf(sc) ? `<small>low</small>` : ""}</span></a>`; }).join("");
 }
 function renderPeriod() {
