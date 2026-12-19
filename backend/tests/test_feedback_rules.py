@@ -368,3 +368,12 @@ def test_counts_match_the_lists():
     amazon = fb["sections"]["Amazon"]
     assert amazon["summary"].startswith("Health 50/100 (0.5 of 1 = 50; based on 1 KPI, low confidence): "
                                         "0 on track, 1 watch, 0 off track.")
+
+
+def test_key_kpis_are_listed_first_in_their_department():
+    fb = feedback(kpi("A", [100, 120], target=100), kpi("B", [100, 120], target=100, priority=True),
+                  kpi("C", [100, 50], target=100), kpi("D", [100, 95], target=100, priority=True))
+    sec = fb["sections"]["D"]
+    assert [x.split(" ")[0] for x in sec["went_well"]] == ["B", "A"]
+    assert [x.split(" ")[0] for x in sec["needs_attention"]] == ["D", "C"]     # key first, then worst first
+    assert [x.split(" ")[0] for x in sec["recommendations"]] == ["D", "C"]

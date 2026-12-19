@@ -320,9 +320,11 @@ def build_feedback(data: dict, res: dict) -> dict:
         else:
             line = "Not scored yet (no targets)."
         mine = [x for x in judged if x["d"] is d]
-        well = [status_line(x) for x in mine if x["r"]["state"] == "good"]
+        # key KPIs (priority: true) first in each list
+        well = [status_line(x) for x in sorted((x for x in mine if x["r"]["state"] == "good"),
+                                               key=lambda x: not x["k"].get("priority"))]
         attention_rows = sorted((x for x in mine if x["r"]["state"] in ("bad", "watch")),
-                                key=lambda x: (x["r"]["state"] != "bad", gap(x)))
+                                key=lambda x: (not x["k"].get("priority"), x["r"]["state"] != "bad", gap(x)))
         attention = [status_line(x) for x in attention_rows]
         owner = d.get("owner") or "the department owner"
         recs = []
