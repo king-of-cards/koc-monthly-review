@@ -172,6 +172,10 @@ def cmd_targets(args: argparse.Namespace) -> int:
         except ValueError as e:
             print(e, file=sys.stderr)
             return 2
+        except PermissionError as e:
+            print(f"Can't write {e.filename}: it is probably open in Excel. Close it and run this again.",
+                  file=sys.stderr)
+            return 1
         print(f"Targets sheet written to {out}")
         return 0
     if not args.baseline:
