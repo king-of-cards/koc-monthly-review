@@ -11,7 +11,7 @@ Shape (version 2):
   problems[]                          reports / KPIs that failed in a `run` (shown as a notice); optional
   depts[].error                       the whole report failed to fetch (its KPIs carry the error too)
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
-           kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, snapshot, info,
+           kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, priority, snapshot, info,
                    settle (months), settled_to (last month index that is settled; null = all),
                    unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
@@ -56,6 +56,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "combine": k.combine, "target": k.target, "warn": k.warn_pct, "scored": k.scored,
                 "target_source": k.target_source or None, "target_basis": k.target_basis or None,
                 "confirm": bool(r.get("confirm") or k.confirm), "verified": bool(r.get("verified", k.verified)),
+                "priority": k.priority,
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "settle": k.settle_months or None,

@@ -102,6 +102,7 @@ class KPI:
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
     settle_months: int = 0                  # a month is scored only once it is this many months old
     ask_target: str = ""                    # not scored yet, but the targets sheet asks for this
+    priority: bool = False                  # key KPI: listed first (max 3 per department); no effect on scores
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -236,6 +237,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
         settle_months=k.get("settle_months", 0), ask_target=str(k.get("ask_target") or ""),
+        priority=bool(k.get("priority", False)),
     )
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
@@ -295,6 +297,9 @@ def _breakdown(b: dict, dept: dict) -> Breakdown:
     return bd
 
 
+MAX_PRIORITY = 3   # key KPIs per department
+
+
 def load_config(path: Path = CONFIG_FILE) -> Config:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     settings = raw.get("settings", {})
@@ -307,6 +312,13 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
         dupes = sorted({n for n in names if names.count(n) > 1})
         if dupes:
             raise ValueError(f"{d['name']}: duplicate KPI names: {', '.join(dupes)}")
+        key = [k.name for k in kpis if k.priority]
+        if len(key) > MAX_PRIORITY:
+            raise ValueError(f"{d['name']}: {len(key)} KPIs have priority: true ({', '.join(key)}); "
+                             f"at most {MAX_PRIORITY} per department")
+        hidden_key = [k.name for k in kpis if k.priority and k.hidden]
+        if hidden_key:
+            raise ValueError(f"{d['name']}: hidden KPI(s) can't be priority: {', '.join(hidden_key)}")
         for k in kpis:
             for ref in (k.ratio.numerator + k.ratio.denominator) if k.ratio else []:
                 if ref not in names:

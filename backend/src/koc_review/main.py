@@ -42,6 +42,10 @@ def cmd_check(_: argparse.Namespace) -> int:
     print(f"OK: {len(cfg.departments)} departments, {pages} pages, {len(shown)} KPIs "
           f"({sum(k.scored for k in shown)} scorable), {breakdowns} breakdowns")
     print(f"  {sum(k.verified for k in shown)} verified against Power BI")
+    key = {d.name: [k.name for k in d.kpis if k.priority] for d in cfg.departments}
+    if any(key.values()):
+        print(f"  key KPIs (priority, max 3 per department): "
+              + "; ".join(f"{d}: {', '.join(ks)}" for d, ks in key.items() if ks))
     no_target = sum(1 for k in shown if k.scored and k.target is None)
     if no_target:
         print(f"  {no_target} scorable KPI(s) without a target yet (shown, not scored)")
@@ -145,12 +149,13 @@ def cmd_targets(args: argparse.Namespace) -> int:
         load_config()  # the edited file must still load
         for it in items:
             parts = ([f"target {it.target:g}"] if it.target is not None else []) + \
-                    ([f"margin {it.warn_pct:g}%"] if it.warn_pct is not None else [])
+                    ([f"margin {it.warn_pct:g}%"] if it.warn_pct is not None else []) + \
+                    ([{True: "key KPI", False: "no longer a key KPI"}[it.priority]] if it.priority is not None else [])
             k = next(d for d in cfg.departments if d.name == it.dept).kpi(it.kpi)
-            later = "" if T.scorable(k) else \
+            later = "" if T.scorable(k) or it.target is None else \
                 f"  (saved; still not scored: {T.not_scored_why(k)} - switch it on in kpis.yaml)"
             print(f"  {it.dept} / {it.kpi}: {', '.join(parts)}{later}")
-        print(f"Imported {len(items)} KPI(s) into {CONFIG_FILE} (target_source: agreed)")
+        print(f"Imported {len(items)} KPI(s) into {CONFIG_FILE} (targets: target_source agreed; Key KPI? -> priority)")
         for p in problems:
             print(f"  ! {p}")
         return 1 if problems else 0
@@ -160,7 +165,11 @@ def cmd_targets(args: argparse.Namespace) -> int:
         print(e, file=sys.stderr)
         return 1
     if args.sheet:
-        out = T.write_sheet(cfg, result)
+        try:
+            out = T.write_sheet(cfg, result, end=args.end)
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 2
         print(f"Targets sheet written to {out}")
         return 0
     if not args.baseline:
