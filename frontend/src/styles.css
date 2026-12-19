@@ -136,9 +136,9 @@ ol.prio li{counter-increment:p;display:grid;grid-template-columns:26px 1fr;gap:1
 ol.prio li:first-child{border-top:0;padding-top:2px}
 ol.prio li::before{content:counter(p);width:26px;height:26px;border-radius:8px;background:var(--bad-bg);color:var(--bad);
   font-weight:750;font-size:12.5px;display:grid;place-items:center}
-.pgh{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px;color:var(--bad)}
-.pgh.watch{color:var(--watch)} .pgh small{font-weight:500;color:var(--text3);margin-left:4px}
-.pgh ~ .pgh{margin-top:14px}
+.prg{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:4px 0 6px;color:var(--bad)}
+.prg.watch{color:var(--watch)} .prg small{font-weight:500;color:var(--text3);margin-left:4px}
+.prg ~ .prg{margin-top:14px}
 ol.prio.watch li::before{background:var(--watch-bg);color:var(--watch)}
 .hkh{font-size:13px;font-weight:600;margin:12px 0 4px} .hkh:first-child{margin-top:0}
 .hkh b{font-size:11px;background:var(--sub);border:1px solid var(--line);border-radius:6px;padding:0 6px;margin-left:4px}

@@ -501,7 +501,7 @@ function prioHtml() {
   const g = FB.priority_groups;
   if (!g) return `<ol class="prio">${(FB.top_priorities || []).map(x => `<li>${esc(x)}</li>`).join("") || '<li class="muted">None.</li>'}</ol>`;
   if (!g.length) return '<div class="muted">None: every scored KPI is on target.</div>';
-  return g.map(x => `<div class="pgh ${x.title === "Watch" ? "watch" : "bad"}">${esc(x.title)} <small>${x.items.length}</small></div>
+  return g.map(x => `<div class="prg ${x.title === "Watch" ? "watch" : "bad"}">${esc(x.title)} <small>${x.items.length}</small></div>
     <ol class="prio ${x.title === "Watch" ? "watch" : ""}">${x.items.map(i => `<li>${esc(i)}</li>`).join("")}</ol>`).join("");
 }
 
