@@ -321,3 +321,107 @@ def test_gemini_is_asked_for_structured_json(data, monkeypatch):
     assert shop["properties"]["went_well"] == {"type": "ARRAY", "items": {"type": "STRING"}}
     assert "additionalProperties" not in json.dumps(s)
     assert "secret-key" not in json.dumps(seen["body"])                # the key only travels in the header
+
+
+# ---------- wording: trend claims must match the input ----------
+INP = {"departments": [
+    {"department": "Social", "kpis": [
+        {"kpi": "Leads", "momentum": "worsening 2 months in a row"},
+        {"kpi": "Cost per Lead"},
+        {"kpi": "Ad Spend", "momentum": "improving 3 months in a row", "streak": "on target 2 months in a row"},
+        {"kpi": "Total Orders"}]},
+    {"department": "Production", "kpis": [{"kpi": "Cancelled", "momentum": "improving 2 months in a row"}]},
+    {"department": "Amazon", "kpis": [{"kpi": "Cancelled Orders"}]},
+]}
+
+
+def wording(*sentences, where="overall_summary"):
+    fb = {"sections": {where.split(".")[1]: {"went_well": list(sentences)}}} if where.startswith("sections.") \
+        else {where: " ".join(sentences)}
+    return ai.check_wording(fb, INP)
+
+
+@pytest.mark.parametrize("sentence", [
+    "Total Orders shows worsening momentum (-35.0%).",            # the Gemini mistake: a one-month change
+    "Total Orders fell for 3 consecutive months.",
+    "Total Orders is at a 6-month low.",
+    "Cost per Lead has been rising 2 months in a row.",
+])
+def test_trend_words_on_a_kpi_without_momentum_are_rejected(sentence):
+    (bad,) = wording(sentence)
+    assert sentence in bad and "in the input" in bad
+
+
+@pytest.mark.parametrize("sentence, why", [
+    ("Leads show improving momentum.", "worsening 2 months, not improving"),
+    ("Ad Spend has worsened 3 months in a row.", "improving 3 months, not worsening"),
+    ("Leads have worsened for 4 months in a row.", "not 4 months"),
+    ("Leads slid for three consecutive months.", "not 3 months"),
+])
+def test_wrong_direction_or_month_count_is_rejected(sentence, why):
+    (bad,) = wording(sentence)
+    assert why in bad
+
+
+@pytest.mark.parametrize("sentence", [
+    "Leads fell to 2,589 with worsening momentum 2 months in a row.",
+    "Leads have declined for two months in a row.",
+    "Ad Spend improved 3 months in a row and has been on target 2 months in a row.",
+    "Ad Spend is on target 2 months in a row.",                    # the streak value
+    "Total Orders is down 35.0% from October.",                    # a one-month change, no trend words
+    "Reverse the worsening lead momentum.",                        # 'lead' is Leads
+])
+def test_correct_trend_claims_are_accepted(sentence):
+    assert wording(sentence) == []
+
+
+def test_a_sentence_naming_two_kpis_checks_each_claim_against_its_own_kpi():
+    assert wording("Cost per Lead is ₹106 while Leads worsened 2 months in a row.") == []
+    assert wording("Leads worsened 2 months in a row and Ad Spend improved 3 months in a row.") == []
+    (bad,) = wording("Leads worsened 2 months in a row and Total Orders slid 2 months in a row.")
+    assert "Total Orders has no momentum" in bad
+    (bad,) = wording("Ad Spend improved for 2 months in a row while Leads worsened 2 months in a row.")
+    assert "Ad Spend is 3 months in the input, not 2 months" in bad        # 2 is the streak, not the momentum
+    assert wording("Ad Spend is on target 2 months in a row while Leads worsened 2 months in a row.") == []
+
+
+def test_a_section_prefers_its_own_department_kpis():
+    s = "Cancelled orders are 97, improving 2 months in a row."
+    assert wording(s, where="sections.Production") == []                  # Production's 'Cancelled'
+    assert "Cancelled Orders has no momentum" in wording(s, where="sections.Amazon")[0]
+
+
+def wrong_trend(data):
+    a = answer()
+    a["sections"]["Shop"]["needs_attention"] = ["Store Sales shows worsening momentum (-32.3%)."]
+    return a
+
+
+def test_wrong_trend_is_retried_once_naming_the_sentence(data, tmp_path):
+    fb, prompts = run_seq(data, [wrong_trend(data), answer()], tmp_path)
+    assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and fb["ai_attempts"] == 2
+    assert "Store Sales shows worsening momentum (-32.3%)." in prompts[1]
+    assert "only for KPIs whose input has a momentum" in prompts[1]
+    assert len(fb["ai_retry_reasons"]) == 1 and "Store Sales has no momentum" in fb["ai_retry_reasons"][0]
+
+
+def test_wrong_trend_twice_falls_back_to_rules(data, tmp_path):
+    fb, prompts = run_seq(data, [wrong_trend(data), wrong_trend(data)], tmp_path)
+    assert len(prompts) == 2 and fb["source"] == "rules"
+    assert "trend the input doesn't support" in fb["fallback_reason"] and "after one retry" in fb["fallback_reason"]
+    assert "Store Sales shows worsening momentum" in fb["fallback_reason"]
+
+
+def test_correct_trend_from_the_input_is_accepted(data):
+    inp = ai.build_input(data, analyze_period(data, 2, 2, "prev"))
+    att = next(k for d in inp["departments"] for k in d["kpis"] if k["kpi"] == "Attrition %")
+    assert att["momentum"] == "improving 2 months in a row"
+    a = answer()
+    a["sections"]["HR"]["went_well"] = ["Attrition % is 8.1%, improving 2 months in a row."]
+    fb, prompts = run_seq(data, [a])
+    assert fb["source"].startswith("gemini") and len(prompts) == 1
+
+
+def test_the_prompt_reserves_trend_words():
+    assert "ONLY about a KPI whose input has a \"momentum\" value" in ai.SYSTEM
+    assert "never \"momentum\"" in ai.SYSTEM and "6-month high" in ai.SYSTEM

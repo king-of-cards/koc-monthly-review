@@ -229,6 +229,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.info("AI feedback: provider %s, model %s", fb["ai_provider"], fb.get("ai_model") or "(not set)")
         for gap in fb.get("ai_fixes") or []:
             log.info("AI feedback gap filled: %s", gap)
+        for why in fb.get("ai_retry_reasons") or []:
+            log.warning("AI feedback retried because: %s", why)
         if (fb.get("ai_attempts") or 0) > 1:
             log.info("AI feedback needed a retry (%s attempts)", fb["ai_attempts"])
         if fb.get("fallback_reason"):

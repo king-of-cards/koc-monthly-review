@@ -26,6 +26,9 @@ Guard rail (validate()): tolerant of shape, strict on numbers.
   - numbers: every number the AI wrote must match a number in the input at the precision written
     (₹, %, commas, lakh / crore / k allowed; "83.9 lakh" matches ₹83,94,938; "46%" matches 46.2%).
     An invented or calculated number rejects the AI text at once (no retry).
+  - wording (check_wording): "momentum", "in a row", "streak", "consecutive", "for N months" and
+    "N-month high/low" only about a KPI whose input says so, with its direction and month count.
+    A wrong claim gets one retry naming the sentence, then the rule-based feedback.
 An HTTP error, a timeout or a refusal also falls back to the rules; the reason is in
 fb["fallback_reason"] and fb["source"] says which provider actually wrote the text. The raw answers
 are saved to output/logs/<YYYY-MM>-ai-response.json when the run passes log_dir.
@@ -188,6 +191,11 @@ Rules:
   as firm results. Baseline targets are averages of recent months, not agreed targets.
 - "momentum" says a KPI moved the better (improving) or worse (worsening) way for 2+ months in a
   row. Mention worsening momentum even when the KPI is still on target (a slide to watch).
+- Trend words are reserved: write "momentum", "in a row", "streak", "consecutive" or "for N months"
+  ONLY about a KPI whose input has a "momentum" value (or, for "on target N months in a row", a
+  "streak" value), with exactly that KPI's direction (improving / worsening) and month count.
+  A one-month change is "down 35.0% from October" / "up 12.1% from October", never "momentum".
+  Never write "6-month high", "lowest in N months" or similar unless the input marks it for that KPI.
 - Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and say what
   they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.
@@ -403,6 +411,127 @@ def check_numbers(fb: dict, inp: dict) -> list[str]:
     return bad
 
 
+# ---------- wording: trend claims must match the input ----------
+_NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+              "ten": 10, "eleven": 11, "twelve": 12}
+_N = r"(\d+|" + "|".join(_NUM_WORDS) + r")"
+TREND = re.compile(r"\bmomentum\b|\bin a row\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
+                   rf"\bfor (?:the (?:last|past) )?{_N}(?: straight| consecutive| successive)? months\b|"
+                   rf"\b{_N}[- ]month (?:high|low)s?\b|\b(?:highest|lowest|best|worst) (?:level )?(?:in|for) "
+                   rf"{_N} months\b|\b(?:highest|lowest) (?:in|for) (?:six|half a year)", re.I)
+HIGH_LOW = re.compile(r"month (?:high|low)|\b(?:highest|lowest|best|worst) (?:level )?(?:in|for) ", re.I)
+COUNT = re.compile(rf"\b{_N}(?:[- ](?:straight|consecutive|successive))?[- ]months?\b", re.I)
+IMPROVING = re.compile(r"\bimprov|\bbetter\b|\bstrengthen|\bgain(?:ing|ed)\b", re.I)
+WORSENING = re.compile(r"\bworsen|\bworse\b|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken", re.I)
+ON_TARGET = re.compile(r"\bon (?:target|track)\b", re.I)
+SENTENCE = re.compile(r"(?<=[.!?;])\s+")
+
+
+def _count(word: str) -> int:
+    return int(word) if word.isdigit() else _NUM_WORDS[word.lower()]
+
+
+def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
+    """KPI name (lower case) -> [{dept, name, momentum: (dir, months) | None, streak: n | None, marks}]."""
+    facts: dict[str, list[dict]] = {}
+    for d in inp.get("departments") or []:
+        for k in d.get("kpis") or []:
+            m = re.match(r"(improving|worsening) (\d+) months", k.get("momentum") or "")
+            s = re.match(r"on target (\d+) months", k.get("streak") or "")
+            marks = " ".join(str(v) for v in k.values() if isinstance(v, str))
+            facts.setdefault(k["kpi"].lower(), []).append({
+                "dept": d.get("department"), "name": k["kpi"],
+                "momentum": (m.group(1), int(m.group(2))) if m else None,
+                "streak": int(s.group(1)) if s else None, "high_low": bool(HIGH_LOW.search(marks))})
+    return facts
+
+
+def _claim_problem(seg: str, f: dict) -> str | None:
+    """Why this KPI's text segment (which has a trend word) doesn't match the KPI's input, or None."""
+    name, mom, streak = f["name"], f["momentum"], f["streak"]
+    if HIGH_LOW.search(seg) and not f["high_low"]:
+        return f"no high/low over several months is marked in the input for {name}"
+    has_mom_word = bool(re.search(r"\bmomentum\b", seg, re.I))
+    up, down, on = bool(IMPROVING.search(seg)), bool(WORSENING.search(seg)), bool(ON_TARGET.search(seg))
+    counts = [_count(m.group(1)) for m in COUNT.finditer(seg)]
+    if mom is None and streak is None:
+        return f"{name} has no momentum or streak in the input"
+    if (has_mom_word or up or down) and mom is None and not (on and streak is not None and not has_mom_word):
+        return f"{name} has no momentum in the input"
+    if mom is not None and ((up and not down and mom[0] != "improving") or (down and not up and mom[0] != "worsening")):
+        return f"{name}'s momentum is {mom[0]} {mom[1]} months, not {'improving' if up else 'worsening'}"
+    allowed = set()
+    if mom is not None and (has_mom_word or up or down or not on):
+        allowed.add(mom[1])
+    if streak is not None and (on or not (has_mom_word or up or down)):
+        allowed.add(streak)
+    if not allowed:          # only "on target" words but no streak, or the like
+        return f"{name} has no streak in the input" if streak is None else f"{name} has no momentum in the input"
+    wrong = [c for c in counts if c not in allowed]
+    if wrong:
+        want = " / ".join(f"{n} months" for n in sorted(allowed))
+        return f"{name} is {want} in the input, not {wrong[0]} months"
+    return None
+
+
+def _name_pattern(name: str) -> str:
+    """The KPI name as written, also as singular / plural ('Leads' matches 'lead')."""
+    if name[-1:].lower() == "s" and name[-2:-1].isalpha():
+        return re.escape(name[:-1]) + "s?"
+    return re.escape(name) + ("s?" if name[-1:].isalpha() else "")
+
+
+def _names_regex(facts: dict[str, list[dict]], first_dept: str | None) -> tuple[re.Pattern, list[str]]:
+    """One regex over all KPI names, longest first; in a department's section its own KPIs come first
+    (so 'Cancelled orders' in Production Workflow is its 'Cancelled', not Amazon's 'Cancelled Orders')."""
+    keys = sorted(facts, key=lambda n: (not any(f["dept"] == first_dept for f in facts[n]), -len(n)))
+    rx = re.compile("|".join(f"(?<!\\w)(?P<k{i}>{_name_pattern(facts[k][0]['name'])})(?!\\w)"
+                             for i, k in enumerate(keys)), re.I)
+    return rx, keys
+
+
+def check_wording(fb: dict, inp: dict) -> list[str]:
+    """Sentences that use trend words (momentum, in a row, streak, consecutive, for N months, N-month
+    high/low) about a KPI whose input doesn't say so, or with the wrong direction or month count.
+
+    Each trend word belongs to the KPI named before it in the sentence (or the first one named, when the
+    sentence starts with it). A name used in several departments matches if any of them fits (the
+    department of a section is preferred)."""
+    facts = _kpi_facts(inp)
+    if not facts:
+        return []
+    regexes: dict[str | None, tuple[re.Pattern, list[str]]] = {}
+    depts = [d.get("department") for d in inp.get("departments") or []]
+    bad = []
+    for path, text in _texts(fb):
+        sec_dept = next((d for d in depts if d and path.startswith(f"sections.{d}.")), None)
+        if sec_dept not in regexes:
+            regexes[sec_dept] = _names_regex(facts, sec_dept)
+        names, keys = regexes[sec_dept]
+        for sentence in SENTENCE.split(text):
+            if not TREND.search(sentence):
+                continue
+            hits = list(names.finditer(sentence))
+            if not hits:
+                continue
+            for n, h in enumerate(hits):
+                start = 0 if n == 0 else h.start()
+                end = hits[n + 1].start() if n + 1 < len(hits) else len(sentence)
+                seg = sentence[start:end]
+                if not TREND.search(seg):
+                    continue
+                cands = facts[keys[int(h.lastgroup[1:])]]
+                cands = [f for f in cands if f["dept"] == sec_dept] or cands
+                problems = [_claim_problem(seg, f) for f in cands]
+                if all(problems):
+                    bad.append(f"{sentence.strip()!r} ({problems[0]}) in {path}")
+    return bad
+
+
+class WordingError(FeedbackError):
+    """A trend claim (momentum, in a row, ...) that the input doesn't support: one retry, then rules."""
+
+
 class ShapeError(FeedbackError):
     """The answer can't be used as JSON in our shape: worth one retry with the reason."""
 
@@ -481,6 +610,9 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
     bad = check_numbers(fb, inp)
     if bad:
         raise NumberError(f"{len(bad)} number(s) not in the input: " + "; ".join(bad[:5]))
+    bad = check_wording(fb, inp)
+    if bad:
+        raise WordingError(f"{len(bad)} sentence(s) with a trend the input doesn't support: " + "; ".join(bad[:5]))
     # --- fill the gaps ---
     rules = rules or {}
     rsec = rules.get("sections") or {}
@@ -525,6 +657,11 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
 # ---------- entry point ----------
 RETRY_NOTE = ("\n\nYour previous answer could not be used: {reason}. Return the complete review again as "
               "one JSON object, in exactly the requested shape, with every key present (lists may be empty).")
+WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. Use \"momentum\", \"in a row\", "
+                "\"streak\", \"consecutive\" and \"for N months\" only for KPIs whose input has a momentum (or "
+                "streak) value, with exactly that direction and month count; describe a one-month change as "
+                "\"up/down X% from <previous month>\". Return the complete review again as one JSON object, in "
+                "exactly the requested shape, with every key present.")
 
 
 def save_responses(path: Path | None, provider: str, model: str, attempts: list[dict]) -> Path | None:
@@ -566,6 +703,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     attempts: list[dict] = []
     prompt = user_prompt(inp)
     fb = fixes = None
+    retry_reasons: list[str] = []
     try:
         for n in (1, 2):
             raw = call(SYSTEM, prompt, schema, env)
@@ -573,16 +711,19 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
             try:
                 fb, fixes = validate(raw, names, inp, rules)
                 break
-            except ShapeError as e:
+            except (ShapeError, WordingError) as e:
                 attempts[-1]["error"] = str(e)
                 if n == 2:
-                    raise ShapeError(f"{e} (still wrong after one retry)") from None
-                prompt = user_prompt(inp) + RETRY_NOTE.format(reason=e)
+                    raise type(e)(f"{e} (still wrong after one retry)") from None
+                retry_reasons.append(str(e))
+                note = WORDING_NOTE if isinstance(e, WordingError) else RETRY_NOTE
+                prompt = user_prompt(inp) + note.format(reason=e)
             except FeedbackError as e:
                 attempts[-1]["error"] = str(e)
                 raise
     except FeedbackError as e:
         rules["fallback_reason"] = str(e)
+        rules["ai_retry_reasons"] = retry_reasons
         return rules
     except requests.RequestException as e:      # timeout, DNS, connection refused...
         rules["fallback_reason"] = f"{provider}: {type(e).__name__}: {str(e)[:200]}"
@@ -593,6 +734,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
             rules["ai_response_file"] = str(saved)
     fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
           "ai_provider": provider, "ai_model": model or None, "ai_attempts": len(attempts), "ai_fixes": fixes,
+          "ai_retry_reasons": retry_reasons,
           "ai_response_file": rules.get("ai_response_file"),
           "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
     for name, s in fb["sections"].items():
