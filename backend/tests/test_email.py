@@ -162,7 +162,7 @@ def test_kpis_listed_key_first_with_momentum_and_trust(settings, tmp_path):
     assert body.index(">Rising") < body.index(">Falling") < body.index(">Flat")   # key KPI first
     assert ">Key</span>" in body and "▲ 2 months" in body and "▼ 2 months" in body
     assert "1 ▲ · 1 ▼" in body
-    assert "Trust: 1 of 3 KPIs verified · 1 of 3 scored KPIs has agreed targets" in body   # hidden not counted
+    assert "Trust: 1 of 3 KPIs verified · 1 of 3 scored KPIs have agreed targets" in body   # hidden not counted
     assert "- Rising [Key]: 12 ▲ 2 months (target 10) On track" in text
     assert text.index("Rising [Key]") < text.index("- Falling")
     assert "    Trust: 1 of 3 KPIs verified" in text
