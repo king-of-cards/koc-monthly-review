@@ -145,3 +145,34 @@ def test_priority_groups_and_housekeeping_last(data, settings, tmp_path):
     assert "  Agree targets (2) · department heads:\n    - Shop · A\n    - HR · H" in text
     assert "  Confirm against Power BI (1) · report owner:\n    - Shop · D" in text
     assert "No data this month" not in text
+
+
+def test_kpis_listed_key_first_with_momentum_and_trust(settings, tmp_path):
+    data = {"months_full": ["Sep 2026", "October 2026", "November 2026"],
+            "month_keys": ["2026-09", "2026-10", "2026-11"], "depts": [
+                {"name": "Shop", "owner": "Store manager", "kpis": [
+                    kpi("Falling", [30, 20, 12], 10), kpi("Rising", [5, 8, 12], 10, priority=True, verified=True,
+                                                                   target_source="agreed"),
+                    kpi("Flat", [10, 10, 10], 10), kpi("Secret", [1, 2, 3], 3, hidden=True)]}]}
+    res = analyze_period(data, 2, 2, "prev")
+    msg = M.build_management_email(data, res, fb(), settings, None)
+    body = msg.get_body(("html",)).get_content()
+    text = msg.get_body(("plain",)).get_content()
+    assert "KPIs by department" in body and "Secret" not in body                      # hidden KPIs left out
+    assert body.index(">Rising") < body.index(">Falling") < body.index(">Flat")   # key KPI first
+    assert ">Key</span>" in body and "▲ 2 months" in body and "▼ 2 months" in body
+    assert "1 ▲ · 1 ▼" in body
+    assert "Trust: 1 of 3 KPIs verified · 1 of 3 scored KPIs has agreed targets" in body   # hidden not counted
+    assert "- Rising [Key]: 12 ▲ 2 months (target 10) On track" in text
+    assert text.index("Rising [Key]") < text.index("- Falling")
+    assert "    Trust: 1 of 3 KPIs verified" in text
+    assert "Pilot" not in msg["Subject"] and "Pilot" not in body
+
+
+def test_pilot_label_in_subject_and_body(data, settings):
+    data["pilot"] = True
+    res = analyze_period(data, 1, 1, "prev")
+    msg = M.build_management_email(data, res, fb(), settings, None)
+    assert msg["Subject"] == "KOC Monthly Review (pilot) – November 2026 – Health 63/100"
+    assert "Pilot – numbers being verified" in msg.get_body(("html",)).get_content()
+    assert M.subject("November 2026", None) == "KOC Monthly Review – November 2026 – Health —/100"

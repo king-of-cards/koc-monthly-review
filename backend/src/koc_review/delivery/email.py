@@ -20,7 +20,8 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
 
-from ..analysis.period import STATE_LABELS, based_on, low_confidence, score_text
+from ..analysis.period import STATE_LABELS, based_on, low_confidence, score_text, trust_text
+from ..powerbi.fetch import fmt_value
 from ..paths import OUTPUT_DIR
 from ..settings import read_env
 
@@ -58,8 +59,37 @@ def load_mail_settings(env: dict | None = None) -> MailSettings:
 
 
 # ---------- management email ----------
-def subject(month_label: str, score: int | None) -> str:
-    return f"KOC Monthly Review – {month_label} – Health {'—' if score is None else score}/100"
+def subject(month_label: str, score: int | None, pilot: bool = False) -> str:
+    return (f"KOC Monthly Review{' (pilot)' if pilot else ''} – {month_label} – "
+            f"Health {'—' if score is None else score}/100")
+
+
+PILOT_LABEL = "Pilot – numbers being verified"
+MOM_COLOUR = {"improving": "#1a7f4b", "worsening": "#c0392b"}
+
+
+def momentum_text(m: dict | None) -> str:
+    """'▲ 3 months' / '▼ 2 months' ('' without momentum)."""
+    if not m:
+        return ""
+    return f"{'▲' if m['dir'] == 'improving' else '▼'} {m['months']} months"
+
+
+def momentum_counts(m: dict | None) -> str:
+    """'2 ▲ · 1 ▼' ('' when no KPI has momentum)."""
+    m = m or {}
+    parts = [f"{m[k]} {s}" for k, s in (("improving", "▲"), ("worsening", "▼")) if m.get(k)]
+    return " · ".join(parts)
+
+
+def kpi_rows(dept: dict, rd: dict) -> list[tuple[dict, dict]]:
+    """The department's visible KPIs with their results, key KPIs (priority: true) first."""
+    pairs = [(k, r) for k, r in zip(dept["kpis"], rd["kpis"]) if not k.get("hidden")]
+    return sorted(pairs, key=lambda kr: not kr[0].get("priority"))
+
+
+def _val(k: dict, v: float | None) -> str:
+    return "—" if v is None else fmt_value(v, k["format"])
 
 
 def _e(x: object) -> str:
@@ -106,6 +136,10 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         c = rd["counts"]
         shown = "—" if s["score"] is None else s["score"]
         working = _e(score_text(s)) + (" · " + _e(based_on(s)) if s["score"] is not None else "")
+        mc = momentum_counts(rd.get("momentum"))
+        working += (f"<br><span style=\"font-size:11px;color:#8a909c\">Trust: {_e(trust_text(rd['trust']))}</span>"
+                    if rd.get("trust") else "")
+        working += f"<br><span style=\"font-size:11px\">{_e(mc)}</span>" if mc else ""
         rows.append(
             f"<tr><td {td}><b>{_e(d['name'])}</b></td>"
             f"<td {td}><span style=\"color:{dc};font-weight:700\">{shown}</span>{lc_tag if lc else ''}</td>"
@@ -113,6 +147,26 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
             f"<td {tdm}>{working}</td>"
             f"<td {td}>{c['good']} / {c['watch']} / {c['bad']}</td>"
             f"<td {td}>{_e(_change(s, rd.get('base_score'), cmp_label))}</td></tr>")
+
+    key_tag = (' <span style="font-size:10px;background:#f2c94c;color:#0f1419;padding:0 4px;'
+               'border-radius:3px">Key</span>')
+    kpi_html = []
+    for d, rd in zip(data["depts"], res["depts"]):
+        body = []
+        for k, r in kpi_rows(d, rd):
+            m = r.get("momentum")
+            mom = (f" <span style=\"color:{MOM_COLOUR[m['dir']]};font-size:11px\">{_e(momentum_text(m))}</span>"
+                   if m else "")
+            body.append(f"<tr><td {td}>{_e(k['name'])}{key_tag if k.get('priority') else ''}</td>"
+                        f"<td {td}>{_e(_val(k, r['value']))}{mom}</td><td {tdm}>{_e(_val(k, r['target']))}</td>"
+                        f"<td {td}>{_e(STATE_LABELS.get(r['state'], r['state']))}</td></tr>")
+        if body:
+            kpi_html.append(f"<h4 style=\"margin:12px 0 4px\">{_e(d['name'])}</h4>"
+                            "<table style=\"border-collapse:collapse;font-size:13px;width:100%\">"
+                            f"<tr><th {th}>KPI</th><th {th}>Value</th><th {th}>Target</th><th {th}>Status</th></tr>"
+                            + "".join(body) + "</table>")
+    pilot = (f'<p style="margin:0 0 6px"><span style="font-size:11px;border:1px solid #b26a00;color:#b26a00;'
+             f'padding:1px 6px;border-radius:3px">{_e(PILOT_LABEL)}</span></p>' if data.get("pilot") else "")
 
     groups = fb.get("priority_groups")
     if groups:
@@ -152,9 +206,10 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
                 + "".join(f"<li>{_e(p)}</li>" for p in problems) + "</ul>")
 
     return f"""<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f1419;max-width:860px">
-<p style="font-size:12px;color:#535a67;margin:0">KOC MONTHLY PERFORMANCE REVIEW · {_e(month).upper()}</p>
+{pilot}<p style="font-size:12px;color:#535a67;margin:0">KOC MONTHLY PERFORMANCE REVIEW · {_e(month).upper()}</p>
 <h2 style="margin:6px 0 4px">Overall health <span style="color:{colour}">{'—' if sc['score'] is None else sc['score']}/100</span> · {_e(label)}</h2>
 <p style="margin:0 0 4px;color:#535a67">{_e(score_text(sc))} · {_e(_change(sc, res.get('base_score'), cmp_label))} · {c['good']} on track, {c['watch']} watch, {c['bad']} off track</p>
+{f'<p style="margin:0 0 4px;font-size:12px;color:#8a909c">Trust: {_e(trust_text(res["trust"]))}</p>' if res.get('trust') else ''}
 <p>{_e(fb.get('overall_summary') or '')}</p>
 {prob}
 <h3 style="margin:22px 0 6px">Department scores</h3>
@@ -162,6 +217,9 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 <tr><th {th}>Department</th><th {th}>Health</th><th {th}>Verdict</th><th {th}>Working</th><th {th}>On track / watch / off</th><th {th}>Change</th></tr>
 {''.join(rows)}</table>
 <h3 style="margin:22px 0 6px">Top priorities</h3>{prio}
+<h3 style="margin:22px 0 6px">KPIs by department</h3>
+<p style="font-size:12px;color:#8a909c;margin:0">Key KPIs first. ▲ / ▼: moved the better / worse way for that many months in a row (an indicator only; it does not change scores).</p>
+{''.join(kpi_html)}
 <h3 style="margin:22px 0 6px">Action plan</h3>
 <table style="border-collapse:collapse;font-size:13px;width:100%">
 <tr><th {th}>#</th><th {th}>Priority</th><th {th}>Department</th><th {th}>Action</th><th {th}>Owner</th></tr>
@@ -177,13 +235,29 @@ Feedback by {_e(fb.get('source') or 'rules')}. Generated automatically from Powe
 
 def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str:
     sc = res["score"]
-    lines = [f"KOC Monthly Review – {data['months_full'][res['to']]}",
-             f"Overall health {sc['score']}/100 ({score_text(sc)})", "", fb.get("overall_summary") or "", ""]
+    lines = ([PILOT_LABEL] if data.get("pilot") else []) + [
+        f"KOC Monthly Review – {data['months_full'][res['to']]}",
+        f"Overall health {sc['score']}/100 ({score_text(sc)})"]
+    if res.get("trust"):
+        lines.append(f"Trust: {trust_text(res['trust'])}")
+    lines += ["", fb.get("overall_summary") or "", ""]
     for d, rd in zip(data["depts"], res["depts"]):
         s = rd["score"]
         lines.append(f"  {d['name']}: {'—' if s['score'] is None else str(s['score']) + '/100'} ({score_text(s)}"
                      f"{'; ' + based_on(s) if s['score'] is not None else ''}"
                      f"{', low confidence' if low_confidence(s) else ''})")
+        if rd.get("trust"):
+            lines.append(f"    Trust: {trust_text(rd['trust'])}")
+    lines += ["", "KPIs by department (key KPIs first):"]
+    for d, rd in zip(data["depts"], res["depts"]):
+        rows = kpi_rows(d, rd)
+        if rows:
+            lines.append(f"  {d['name']}:")
+        for k, r in rows:
+            mom = momentum_text(r.get("momentum"))
+            lines.append(f"    - {k['name']}{' [Key]' if k.get('priority') else ''}: {_val(k, r['value'])}"
+                         f"{' ' + mom if mom else ''} (target {_val(k, r['target'])}) "
+                         f"{STATE_LABELS.get(r['state'], r['state'])}")
     if problems:
         lines += ["", "Reports that failed:"] + [f"  - {p}" for p in problems]
     lines += ["", "Top priorities:"]
@@ -204,7 +278,7 @@ def build_management_email(data: dict, res: dict, fb: dict, settings: MailSettin
                            dashboard: Path | None, problems: list[str] | None = None) -> EmailMessage:
     problems = problems or []
     msg = EmailMessage()
-    msg["Subject"] = subject(data["months_full"][res["to"]], res["score"]["score"])
+    msg["Subject"] = subject(data["months_full"][res["to"]], res["score"]["score"], bool(data.get("pilot")))
     msg["From"] = settings.sender or "koc-review@localhost"
     msg["To"] = ", ".join(settings.to) or "management@localhost"
     msg["Date"] = formatdate(localtime=True)
