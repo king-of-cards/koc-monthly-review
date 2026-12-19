@@ -12,7 +12,7 @@ All three are called over HTTPS with requests (the Anthropic Python SDK's compil
 by Windows Application Control on the office PC; plain HTTP works on both the PC and the server).
 
 What the AI sees: build_input() - the computed summary only. Department and KPI names, formatted
-values, targets, statuses, points, changes, streaks, notes and flags (to confirm, low confidence,
+values, targets, statuses, points, changes, streaks, momentum, notes and flags (to confirm, low confidence,
 not settled...). No row-level data, and no breakdowns by person (executive / employee / staff...).
 
 Structured output: each provider is asked for JSON in our schema (Claude output_config json_schema,
@@ -43,7 +43,7 @@ from typing import Any
 import requests
 
 from ..analysis.period import (
-    STATE_LABELS, analyze_period, based_on, better, low_confidence, pct, period_value, score_text,
+    STATE_LABELS, analyze_period, based_on, low_confidence, period_value, score_text,
     state as kpi_state,
 )
 from ..powerbi.fetch import fmt_value
@@ -73,27 +73,18 @@ def _pct_text(p: float | None) -> str | None:
 
 
 def _streak(k: dict, i: int) -> str | None:
-    """'worse 3 months in a row' / 'better 4 months in a row' / 'on target 5 months in a row'."""
+    """'on target 5 months in a row' (the direction of travel is in "momentum")."""
     on = 0
     j = i
     while j >= 0 and kpi_state(k, period_value(k, j, j)) == "good":
         on += 1
         j -= 1
-    run, sign, j = 0, 0, i
-    while j >= 1:
-        b = better(k["dir"], pct(period_value(k, j, j)["value"], period_value(k, j - 1, j - 1)["value"]))
-        if not b:
-            break
-        s = 1 if b > 0 else -1
-        if sign and s != sign:
-            break
-        sign, run, j = s, run + 1, j - 1
-    parts = []
-    if run >= 2:
-        parts.append(f"{'better' if sign > 0 else 'worse'} {run} months in a row")
-    if on >= 2:
-        parts.append(f"on target {on} months in a row")
-    return "; ".join(parts) or None
+    return f"on target {on} months in a row" if on >= 2 else None
+
+
+def momentum_text(m: dict | None) -> str | None:
+    """'worsening 3 months in a row' / 'improving 2 months in a row'."""
+    return f"{m['dir']} {m['months']} months in a row" if m else None
 
 
 def _flags(k: dict, r: dict) -> list[str]:
@@ -147,6 +138,8 @@ def build_input(data: dict, res: dict) -> dict:
             }
             if a == b and r["state"] != "baseline_unreliable":
                 item["streak"] = _streak(k, b)
+            if r.get("momentum"):
+                item["momentum"] = momentum_text(r["momentum"])
             fl = _flags(k, r)
             if fl:
                 item["flags"] = fl
@@ -193,6 +186,8 @@ Rules:
   ratios or projections.
 - Flag items marked "to confirm", "not settled yet" or "low confidence" as such; never present them
   as firm results. Baseline targets are averages of recent months, not agreed targets.
+- "momentum" says a KPI moved the better (improving) or worse (worsening) way for 2+ months in a
+  row. Mention worsening momentum even when the KPI is still on target (a slide to watch).
 - Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and say what
   they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.

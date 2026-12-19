@@ -142,7 +142,10 @@ def test_input_is_the_computed_summary_without_people(data):
     assert ret["status"] == "To confirm" and "to confirm against Power BI" in ret["flags"]
     hr = inp["departments"][1]
     assert hr["low_confidence"] is True and hr["based_on"] == "based on 1 KPI"
-    assert hr["kpis"][0]["streak"] == "better 2 months in a row; on target 2 months in a row"
+    assert hr["kpis"][0]["streak"] == "on target 2 months in a row"
+    assert hr["kpis"][0]["momentum"] == "improving 2 months in a row"         # 10% -> 9% -> 8.1%, lower is better
+    shop = next(d for d in inp["departments"] if d["department"] == "Shop")
+    assert "momentum" not in shop["kpis"][0]                                   # Store Sales went up then down
     assert inp["period"] == "November 2026" and inp["compared_with"] == "October 2026"
     assert "values" not in text and "num" not in shop["kpis"][1]       # no raw series
 
