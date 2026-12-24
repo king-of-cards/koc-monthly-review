@@ -1,22 +1,33 @@
 """Run history: SQLite (output/history/koc_review.db) plus a JSON snapshot per month.
 
 Tables
-  runs        id, month, started_at, finished_at, status, feedback_source, feedback_model, errors
-              status: running | ok | partial | failed | superseded
-  kpi_values  run_id, dept, kpi, month, value, num, den, target, target_source, status, points
-              (the report month's value of every KPI; num/den for ratio KPIs)
-  scores      run_id, dept ('overall' for the whole company), score, points, count
-  feedback    run_id, json (the written feedback, whichever source produced it)
+  runs          id, month, started_at, finished_at, status, feedback_source, feedback_model, errors
+                status: running | ok | partial | failed | superseded
+  kpi_values    run_id, dept, kpi, kpi_key, month, value, num, den, usual, vs_usual, status, basis
+                (the report month's value of every KPI; num/den for ratio KPIs; status is the trend
+                word: better | steady | worse | up | down, or why there is none)
+                basis 'usual' = compared with the KPI's usual level (from schema 2 on);
+                basis 'target' = a row from before schema 2, when KPIs had targets: those rows keep
+                their target, target_source, status (good/watch/bad) and points columns.
+  dept_summary  run_id, dept ('overall' for the whole company), better, steady, worse, up, down,
+                judged, verdict
+  scores        legacy (before schema 2): run_id, dept, score, points, count. Kept, never written.
+  feedback      run_id, json (the written feedback, whichever source produced it)
+
+Schema 2 (PRAGMA user_version = 2): the old columns and tables stay as they were, so no past data is
+lost; the first connect that upgrades a database also copies it to koc_review.pre-v2.db.
 
 Re-running a month replaces that month's data: when a run finishes ok or partial, earlier runs
-of the same month are marked superseded and their kpi_values / scores / feedback rows deleted.
-A failed run supersedes nothing, so the last good data for the month stays.
+of the same month are marked superseded and their kpi_values / dept_summary / scores / feedback rows
+deleted. A failed run supersedes nothing, so the last good data for the month stays. A snapshot
+written before schema 2 is kept as <month>.targets.json instead of being overwritten.
 
 Only aggregates are stored (the same numbers the dashboard shows), never row-level data.
 """
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -27,6 +38,7 @@ from ..paths import OUTPUT_DIR
 HISTORY_DIR = OUTPUT_DIR / "history"          # git-ignored (backend/output/*)
 DB_FILE = HISTORY_DIR / "koc_review.db"
 FINAL_STATUSES = ("ok", "partial", "failed")
+SCHEMA_VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -48,6 +60,11 @@ CREATE TABLE IF NOT EXISTS scores (
   run_id INTEGER NOT NULL REFERENCES runs(id),
   dept TEXT NOT NULL, score INTEGER, points REAL, count INTEGER
 );
+CREATE TABLE IF NOT EXISTS dept_summary (
+  run_id INTEGER NOT NULL REFERENCES runs(id),
+  dept TEXT NOT NULL, better INTEGER, steady INTEGER, worse INTEGER, up INTEGER, down INTEGER,
+  judged INTEGER, verdict TEXT
+);
 CREATE TABLE IF NOT EXISTS feedback (
   run_id INTEGER NOT NULL REFERENCES runs(id),
   json TEXT NOT NULL
@@ -55,10 +72,35 @@ CREATE TABLE IF NOT EXISTS feedback (
 CREATE INDEX IF NOT EXISTS runs_month ON runs(month);
 CREATE INDEX IF NOT EXISTS kpi_values_run ON kpi_values(run_id);
 """
+# (table, column, type) added by schema 2; rows written before keep NULL here
+NEW_COLUMNS = (("runs", "feedback_model", "TEXT"), ("kpi_values", "kpi_key", "TEXT"),
+               ("kpi_values", "usual", "REAL"), ("kpi_values", "vs_usual", "REAL"),
+               ("kpi_values", "basis", "TEXT"))
 
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def migrate(con: sqlite3.Connection, db: Path | None = None) -> bool:
+    """Bring a database up to SCHEMA_VERSION without dropping anything. True if it was upgraded."""
+    version = con.execute("PRAGMA user_version").fetchone()[0]
+    if version >= SCHEMA_VERSION:
+        return False
+    had_data = con.execute("SELECT COUNT(*) FROM runs").fetchone()[0] > 0
+    if had_data and db is not None and db.exists():
+        backup = db.with_name(db.stem + ".pre-v2" + db.suffix)
+        if not backup.exists():
+            con.commit()
+            shutil.copy2(db, backup)
+    for table, col, typ in NEW_COLUMNS:
+        cols = {r[1] for r in con.execute(f"PRAGMA table_info({table})")}
+        if col not in cols:
+            con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {typ}")
+    con.execute("UPDATE kpi_values SET basis = 'target' WHERE basis IS NULL")
+    con.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+    con.commit()
+    return True
 
 
 def connect(db: Path = DB_FILE) -> sqlite3.Connection:
@@ -66,9 +108,7 @@ def connect(db: Path = DB_FILE) -> sqlite3.Connection:
     con = sqlite3.connect(db)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
-    cols = {r["name"] for r in con.execute("PRAGMA table_info(runs)")}
-    if "feedback_model" not in cols:        # databases made before the column existed
-        con.execute("ALTER TABLE runs ADD COLUMN feedback_model TEXT")
+    migrate(con, db)
     return con
 
 
@@ -102,19 +142,22 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
         if status == "failed" or data is None or res is None:
             return None
         i = res["to"]
+
+        def summary_row(dept: str, sm: dict) -> None:
+            con.execute("INSERT INTO dept_summary (run_id, dept, better, steady, worse, up, down, judged, verdict) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        (run_id, dept, sm["better"], sm["steady"], sm["worse"], sm["up"], sm["down"],
+                         sm["judged"], sm["verdict"]))
+
         for d, rd in zip(data["depts"], res["depts"]):
             for k, r in zip(d["kpis"], rd["kpis"]):
                 con.execute(
-                    "INSERT INTO kpi_values (run_id, dept, kpi, month, value, num, den, target, target_source, "
-                    "status, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (run_id, d["name"], k["name"], month, r["value"], _at(k.get("num"), i), _at(k.get("den"), i),
-                     r["target"], k.get("target_source"), r["state"], r["points"]))
-            sc = rd["score"]
-            con.execute("INSERT INTO scores (run_id, dept, score, points, count) VALUES (?, ?, ?, ?, ?)",
-                        (run_id, d["name"], sc["score"], sc["points"], sc["count"]))
-        sc = res["score"]
-        con.execute("INSERT INTO scores (run_id, dept, score, points, count) VALUES (?, 'overall', ?, ?, ?)",
-                    (run_id, sc["score"], sc["points"], sc["count"]))
+                    "INSERT INTO kpi_values (run_id, dept, kpi, kpi_key, month, value, num, den, usual, vs_usual, "
+                    "status, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'usual')",
+                    (run_id, d["name"], k["name"], k.get("key"), month, r["value"], _at(k.get("num"), i),
+                     _at(k.get("den"), i), r.get("usual"), r.get("vs_usual"), r["state"]))
+            summary_row(d["name"], rd["summary"])
+        summary_row("overall", res["summary"])
         if fb is not None:
             con.execute("INSERT INTO feedback (run_id, json) VALUES (?, ?)", (run_id, json.dumps(fb, ensure_ascii=False)))
         # this run replaces earlier runs of the same month
@@ -122,12 +165,19 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
             "SELECT id FROM runs WHERE month = ? AND id <> ? AND status <> 'superseded' AND status <> 'running'",
             (month, run_id))]
         for oid in old:
-            for table in ("kpi_values", "scores", "feedback"):
+            for table in ("kpi_values", "dept_summary", "scores", "feedback"):
                 con.execute(f"DELETE FROM {table} WHERE run_id = ?", (oid,))
             con.execute("UPDATE runs SET status = 'superseded' WHERE id = ?", (oid,))
     snap_dir = snapshot_dir or db.parent
     snap_dir.mkdir(parents=True, exist_ok=True)
     snap = snap_dir / f"{month}.json"
+    if snap.exists():
+        try:
+            legacy = "score" in (json.loads(snap.read_text(encoding="utf-8")).get("analysis") or {})
+        except (OSError, ValueError):
+            legacy = False
+        if legacy and not snap.with_name(f"{month}.targets.json").exists():
+            snap.rename(snap.with_name(f"{month}.targets.json"))     # keep the target-era snapshot
     snap.write_text(json.dumps({"run_id": run_id, "month": month, "status": status, "errors": errors or [],
                                 "feedback_source": feedback_source, "feedback_model": feedback_model,
                                 "analysis": res, "data": data},
@@ -145,24 +195,33 @@ def update_run(run_id: int, status: str, errors: list[str] | None = None, db: Pa
 
 
 def list_runs(db: Path = DB_FILE) -> list[dict]:
-    """Every run, newest first, with its overall score (None for failed / superseded runs)."""
+    """Every run, newest first, with its overall Better / Steady / Worse counts (None for failed /
+    superseded runs). Runs from before schema 2 carry their old score as legacy_score."""
     if not db.exists():
         return []
     with closing(connect(db)) as con:
         rows = con.execute(
-            "SELECT r.*, s.score AS overall, s.points AS points, s.count AS count FROM runs r "
+            "SELECT r.*, d.better, d.steady, d.worse, d.judged, d.verdict, s.score AS legacy_score FROM runs r "
+            "LEFT JOIN dept_summary d ON d.run_id = r.id AND d.dept = 'overall' "
             "LEFT JOIN scores s ON s.run_id = r.id AND s.dept = 'overall' ORDER BY r.id DESC").fetchall()
         return [dict(r) for r in rows]
+
+
+def overall_text(r: dict) -> str:
+    if r.get("better") is not None:
+        return f"Better {r['better']} · Steady {r['steady']} · Worse {r['worse']}"
+    if r.get("legacy_score") is not None:
+        return f"old score {r['legacy_score']}/100"
+    return "—"
 
 
 def format_runs(runs: list[dict]) -> str:
     if not runs:
         return f"No runs yet ({DB_FILE} is empty or missing)."
-    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall':>12}  {'Feedback':16}  {'AI model':22}  "
-             "Started (UTC)", "-" * 102]
+    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall (vs usual level)':32}  {'Feedback':16}  "
+             f"{'AI model':22}  Started (UTC)", "-" * 122]
     for r in runs:
-        overall = "—" if r["overall"] is None else f"{r['overall']}/100 ({r['points']:g}/{r['count']})"
-        lines.append(f"{r['id']:>4}  {r['month']:7}  {r['status']:10}  {overall:>12}  "
+        lines.append(f"{r['id']:>4}  {r['month']:7}  {r['status']:10}  {overall_text(r):32}  "
                      f"{(r['feedback_source'] or '—')[:16]:16}  {(r.get('feedback_model') or '—')[:22]:22}  "
                      f"{r['started_at'][:19].replace('T', ' ')}")
         if r["errors"] and r["status"] != "superseded":

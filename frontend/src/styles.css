@@ -1,9 +1,10 @@
 :root{
   --bg:#f3f4f7; --card:#fff; --sub:#f8f9fb; --line:#e4e7ec; --line2:#eef0f3;
   --text:#0f1419; --text2:#535a67; --text3:#8a909c;
-  --series:#257de0; --target:#9aa1ad; --track:#eceef2;
+  --series:#257de0; --usual:#9aa1ad; --track:#eceef2;
   --good:#1d8a4e; --good-bg:#e3f4ea; --watch:#b5730a; --watch-bg:#fcf0d9;
   --bad:#cc3a2f; --bad-bg:#fce7e5; --none:#8a909c; --none-bg:#eef0f3;
+  --steady:#4f6b8a; --steady-bg:#e8eef5;
   --side:#0d1424; --side2:#18223d; --side-text:#c7cedc; --side-mute:#79839a;
   --gold1:#ecc86a; --gold2:#b8860b; --hero1:#0d1424; --hero2:#1d2c52;
   --shadow:0 1px 2px rgba(15,20,25,.04),0 4px 14px rgba(15,20,25,.04);
@@ -11,9 +12,10 @@
 [data-theme=dark]{
   --bg:#0a0d13; --card:#131821; --sub:#171d28; --line:#242b38; --line2:#1c222d;
   --text:#edf0f5; --text2:#a4abb9; --text3:#6e7685;
-  --series:#338ced; --target:#6b7382; --track:#222936;
+  --series:#338ced; --usual:#6b7382; --track:#222936;
   --good:#3cb36c; --good-bg:#12271b; --watch:#e2a72c; --watch-bg:#2b2211;
   --bad:#ef5e52; --bad-bg:#311614; --none:#7a8292; --none-bg:#1c222d;
+  --steady:#8fa8c6; --steady-bg:#18212e;
   --side:#06090e; --side2:#141b2a; --hero1:#0f1830; --hero2:#1a2a55; --shadow:none;
 }
 *{box-sizing:border-box}
@@ -109,9 +111,7 @@ input[type=checkbox]{accent-color:var(--series);width:15px;height:15px}
 .hscore .hl{font-size:13px;color:#c8d1e6;line-height:1.7}
 .hscore .hl b{display:block;font-size:18px;color:#fff;margin-bottom:2px}
 .hscore .hl .ch{display:inline-block;margin-top:4px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.08);font-size:12px}
-.g-num{font-size:36px;font-weight:750;fill:#fff;font-family:inherit}
 .g-sub{font-size:11px;fill:#9fb0d0;font-family:inherit}
-.gsm .g-num{fill:var(--text);font-size:34px} .gsm .g-sub{fill:var(--text3)}
 
 /* stat cards */
 .stat{cursor:pointer;display:flex;flex-direction:column;gap:2px;transition:border-color .15s,transform .15s}
@@ -201,7 +201,7 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .br .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .br .tr{height:10px;background:var(--track);border-radius:4px;overflow:hidden}
 .br .fl{height:100%;background:var(--series);border-radius:0 4px 4px 0}
-.br.low .fl{background:var(--target)}
+.br.low .fl{background:var(--usual)}
 .br .bv{font-variant-numeric:tabular-nums;font-weight:600;min-width:56px;text-align:right}
 .fbc{border-top:3px solid var(--line)}
 .fbc.good{border-top-color:var(--good)} .fbc.bad{border-top-color:var(--bad)} .fbc.rec{border-top-color:var(--series)}
@@ -317,10 +317,7 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .pbadge{display:inline-flex;align-items:center;font-size:10.5px;font-weight:650;color:var(--watch);background:var(--watch-bg);
   padding:1px 7px;border-radius:99px;white-space:nowrap;vertical-align:1px}
 .kpills{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.tbadge{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
-  box-shadow:inset 0 0 0 1px var(--line);padding:0 6px;border-radius:99px;margin-left:4px;vertical-align:1px;white-space:nowrap}
-.tbadge.agreed{color:var(--series);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--series) 40%,transparent)}
-/* low-confidence department scores (fewer than 3 KPIs scored) */
+/* departments judged on fewer than 3 KPIs */
 .lctag{display:inline-flex;font-size:10px;font-weight:650;color:var(--text3);background:var(--sub);
   border:1px dashed var(--text3);border-radius:4px;padding:1px 5px;margin-left:6px;vertical-align:middle;letter-spacing:.02em}
 .keyb{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:1px 5px;border-radius:4px;margin-right:6px;
@@ -334,3 +331,31 @@ table.kt{width:100%;border-collapse:collapse;font-size:13px}
 .notice.bad{background:var(--bad-bg);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
 .notice.bad ul{margin:6px 0 0 18px;padding:0}
 .pilot{display:inline-block;font-size:11px;font-weight:600;color:#b26a00;border:1px solid #b26a00;border-radius:4px;padding:1px 7px;margin-bottom:6px;background:#fff8ec}
+
+/* ---- trend words: Better / Steady / Worse, Up / Down grey, action items ---- */
+.pill.steady{background:var(--steady-bg);color:var(--steady)} .dot.steady{background:var(--steady)} .stack .steady{background:var(--steady)}
+.pill.action{background:var(--watch-bg);color:var(--watch)} .kc.is-action{border-left:3px solid var(--watch)}
+.good{color:var(--good)} .bad{color:var(--bad)} .steady{color:var(--steady)}
+.stack .good,.stack .bad,.stack .steady,.stack .none{color:transparent}
+.cnt3 b{font-weight:650} .cnts{font-size:12.5px;color:var(--text2);margin:8px 0 6px}
+.vd{font-weight:650;font-size:13px;margin:6px 0 2px} .vd.good{color:var(--good)} .vd.bad{color:var(--bad)} .vd.steady{color:var(--steady)} .vd.none{color:var(--text3)}
+.dc .worst{font-size:12.5px;color:var(--text2);margin-top:6px}
+.hscore .hl{display:flex;gap:18px}
+.big3{display:flex;flex-direction:column;align-items:center;min-width:58px}
+.big3 span{font-size:34px;font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+.big3 small{font-size:11.5px;color:inherit;opacity:.8;margin-top:4px;text-transform:uppercase;letter-spacing:.06em}
+.hscore .big3 .good{color:#5fd08f} .hscore .big3 .bad{color:#ff8a80} .hscore .big3 .steady{color:#b9cbe2}
+.hv2{font-size:12.5px;color:#c8d1e6;line-height:1.6;max-width:230px} .hv2 b{display:block;color:#fff;font-size:14px;margin-bottom:2px}
+.dsum{display:flex;gap:10px;padding:12px 14px;border-radius:12px;background:var(--sub);color:var(--text3)}
+.nav .sc .g{color:var(--good);font-weight:600} .nav .sc .b{color:#ff8a80;font-weight:600}
+ol.prio.wins li::marker{color:var(--good)}
+.ti{color:var(--text3);cursor:help;font-size:12px;font-weight:500}
+.kt2.tipline{color:var(--text2);font-style:italic}
+/* segment tables (branches, staff, lead sources...) */
+.segc .segn{font-size:12.5px;color:var(--text2);margin:0 0 8px;line-height:1.6}
+.segt td,.segt th{padding:6px 8px;font-size:12.5px}
+.segt .sk{min-width:120px;max-width:200px} .segt .sk .tr{height:4px;background:var(--track);border-radius:3px;margin-top:4px;overflow:hidden}
+.segt .sk .fl{height:100%;background:var(--series)}
+.segt tr.muted td{color:var(--text3)}
+.segc .tw{max-height:420px;overflow:auto}
+.segp{font-size:11.5px;margin-top:8px}

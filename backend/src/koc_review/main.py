@@ -2,15 +2,12 @@
 
   python -m koc_review check            validate config/kpis.yaml
   python -m koc_review sample           render the dashboard from the dev sample (random numbers)
-  python -m koc_review analyze          status table for a period, from the latest fetch
-        [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|target|custom]
+  python -m koc_review analyze          trend table for a period (vs usual level), from the latest fetch
+        [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|custom]
         [--custom-from YYYY-MM --custom-to YYYY-MM]
   python -m koc_review render           dashboard HTML from the latest fetch -> output/reports/
-  python -m koc_review targets --baseline --end 2026-10   baseline targets (avg of 3 months) -> kpis.yaml
-  python -m koc_review targets --sheet  targets sheet for department heads -> output/targets/
-  python -m koc_review targets --import FILE   agreed targets from the filled-in sheet -> kpis.yaml
   python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]   the whole monthly run (exit 0/1/2)
-  python -m koc_review history          list runs (output/history/koc_review.db): month, status, score
+  python -m koc_review history          list runs (output/history/koc_review.db): month, status, Better/Steady/Worse
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
@@ -39,18 +36,18 @@ def cmd_check(_: argparse.Namespace) -> int:
     shown = [k for d in cfg.departments for k in d.kpis if not k.hidden]
     pages = sum(len(d.pages) for d in cfg.departments)
     breakdowns = sum(len(d.breakdowns) for d in cfg.departments)
+    segments = sum(len(d.segments) for d in cfg.departments)
     print(f"OK: {len(cfg.departments)} departments, {pages} pages, {len(shown)} KPIs "
-          f"({sum(k.scored for k in shown)} scorable), {breakdowns} breakdowns")
+          f"({sum(k.judged for k in shown)} judged vs their usual level), {breakdowns} breakdowns, "
+          f"{segments} tables")
     print(f"  {sum(k.verified for k in shown)} verified against Power BI")
     key = {d.name: [k.name for k in d.kpis if k.priority] for d in cfg.departments}
     if any(key.values()):
         print(f"  key KPIs (priority, max 3 per department): "
               + "; ".join(f"{d}: {', '.join(ks)}" for d, ks in key.items() if ks))
-    no_target = sum(1 for k in shown if k.scored and k.target is None)
-    if no_target:
-        print(f"  {no_target} scorable KPI(s) without a target yet (shown, not scored)")
     for label, items in (
             ("to confirm", [k.name for k in shown if k.confirm]),
+            ("data housekeeping", [k.name for k in shown if k.housekeeping]),
             ("date column guessed", [k.name for k in shown if k.date_guessed]),
             ("no source yet", [k.name for k in shown if k.unavailable])):
         if items:
@@ -139,75 +136,6 @@ def cmd_render(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_targets(args: argparse.Namespace) -> int:
-    from . import targets as T
-    from .paths import CONFIG_FILE
-
-    cfg = load_config()
-    if args.import_file:
-        items, problems = T.read_sheet(Path(args.import_file), cfg)
-        text = T.apply_import(CONFIG_FILE.read_text(encoding="utf-8"), cfg, items)
-        CONFIG_FILE.write_text(text, encoding="utf-8")
-        load_config()  # the edited file must still load
-        for it in items:
-            parts = ([f"target {it.target:g}"] if it.target is not None else []) + \
-                    ([f"margin {it.warn_pct:g}%"] if it.warn_pct is not None else []) + \
-                    ([{True: "key KPI", False: "no longer a key KPI"}[it.priority]] if it.priority is not None else [])
-            k = next(d for d in cfg.departments if d.name == it.dept).kpi(it.kpi)
-            later = "" if T.scorable(k) or it.target is None else \
-                f"  (saved; still not scored: {T.not_scored_why(k)} - switch it on in kpis.yaml)"
-            print(f"  {it.dept} / {it.kpi}: {', '.join(parts)}{later}")
-        print(f"Imported {len(items)} KPI(s) into {CONFIG_FILE} (targets: target_source agreed; Key KPI? -> priority)")
-        for p in problems:
-            print(f"  ! {p}")
-        return 1 if problems else 0
-    try:
-        result = json.loads(_fetch_file(args.fetch).read_text(encoding="utf-8"))
-    except OSError as e:
-        print(e, file=sys.stderr)
-        return 1
-    if args.sheet:
-        try:
-            out = T.write_sheet(cfg, result, end=args.end)
-        except ValueError as e:
-            print(e, file=sys.stderr)
-            return 2
-        except PermissionError as e:
-            print(f"Can't write {e.filename}: it is probably open in Excel. Close it and run this again.",
-                  file=sys.stderr)
-            return 1
-        print(f"Targets sheet written to {out}")
-        return 0
-    if not args.baseline:
-        print("Use --baseline, --sheet or --import FILE", file=sys.stderr)
-        return 2
-    end = args.end or result["months"][-2]
-    try:
-        bases = T.compute_baselines(cfg, result, end)
-    except ValueError as e:
-        print(e, file=sys.stderr)
-        return 2
-    text, written, kept = T.apply_baselines(CONFIG_FILE.read_text(encoding="utf-8"), cfg, bases)
-    text, removed = T.clear_stale_baselines(text, cfg)
-    CONFIG_FILE.write_text(text, encoding="utf-8")
-    load_config()
-    from .powerbi.fetch import fmt_value
-    fmts = {(d.name, k.name): k.format for d in cfg.departments for k in d.kpis}
-    for b in written:
-        print(f"  {b.dept} / {b.kpi}: {fmt_value(b.target, fmts[(b.dept, b.kpi)])} ({b.basis})")
-    print(f"Baseline targets written for {len(written)} KPI(s) into {CONFIG_FILE}")
-    for b in kept:
-        print(f"  kept agreed target: {b.dept} / {b.kpi}")
-    for name in removed:
-        print(f"  removed baseline target (no longer scored): {name}")
-    skipped = [b for b in bases if b.skipped]
-    if skipped:
-        print(f"Skipped {len(skipped)} KPI(s):")
-        for b in skipped:
-            print(f"  - {b.dept} / {b.kpi}: {b.skipped}")
-    return 0
-
-
 def cmd_run(args: argparse.Namespace) -> int:
     from .delivery.run import run_monthly
     from .powerbi.fetch import last_full_month
@@ -218,7 +146,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
-    print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", overall health {rr.score}/100" if rr.score is not None else ""))
+    print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", {rr.summary}" if rr.summary else ""))
     for p in rr.problems:
         print(f"  ! {p}")
     for label, path in (("Dashboard", rr.dashboard), ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
@@ -332,19 +260,24 @@ def cmd_fetch(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):      # ₹ and → in KPI names on a cp1252 Windows console
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     p = argparse.ArgumentParser(prog="koc-review")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("check", help="validate kpis.yaml").set_defaults(fn=cmd_check)
     s = sub.add_parser("sample", help="render dashboard from sample data")
     s.add_argument("--out", default="sample-dashboard.html")
     s.set_defaults(fn=cmd_sample)
-    a = sub.add_parser("analyze", help="compare, rate and score every KPI for a period")
+    a = sub.add_parser("analyze", help="every KPI for a period vs its usual level")
     src = a.add_mutually_exclusive_group()
     src.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     src.add_argument("--sample", action="store_true", help="use frontend/src/sample-data.json")
     a.add_argument("--from", dest="from_", help="first month, YYYY-MM (default: same as --to)")
     a.add_argument("--to", help="last month, YYYY-MM (default: the last month with data)")
-    a.add_argument("--compare", choices=("prev", "ly", "target", "custom"), default="prev")
+    a.add_argument("--compare", choices=("prev", "ly", "custom"), default="prev")
     a.add_argument("--custom-from")
     a.add_argument("--custom-to")
     a.set_defaults(fn=cmd_analyze)
@@ -352,19 +285,12 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     r.add_argument("--out", help="file name in output/reports (default: <month>-dashboard.html)")
     r.set_defaults(fn=cmd_render)
-    t = sub.add_parser("targets", help="baseline targets, the targets sheet, or import agreed targets")
-    t.add_argument("--baseline", action="store_true", help="write baseline targets (avg of 3 months up to --end)")
-    t.add_argument("--end", help="last month of the baseline window, YYYY-MM (default: the month before the fetch end)")
-    t.add_argument("--sheet", action="store_true", help="write output/targets/KOC_KPI_Targets.xlsx")
-    t.add_argument("--import", dest="import_file", metavar="XLSX", help="read agreed targets from a filled-in sheet")
-    t.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
-    t.set_defaults(fn=cmd_targets)
     rn = sub.add_parser("run", help="the monthly run: fetch, analyze, feedback, dashboard, history, email")
     rn.add_argument("--month", help="YYYY-MM (default: the previous calendar month)")
     rn.add_argument("--dry-run", action="store_true", help="write the emails to output/email/*.eml instead of sending")
     rn.add_argument("--no-email", action="store_true", help="skip email")
     rn.set_defaults(fn=cmd_run)
-    sub.add_parser("history", help="list monthly runs: month, status, overall score").set_defaults(fn=cmd_history)
+    sub.add_parser("history", help="list monthly runs: month, status, Better/Steady/Worse").set_defaults(fn=cmd_history)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
     m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     m.add_argument("--seed", type=int, default=7)

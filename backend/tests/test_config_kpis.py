@@ -1,18 +1,23 @@
-"""The KPI schema in kpis.yaml: sources, combine rules, scoring flags, validation."""
+"""The KPI schema in kpis.yaml: sources, combine rules, keys, judged flags, segments, validation."""
 import json
+import re
 import textwrap
 
 import pytest
 
 from koc_review.config import load_config, parse_colref
-from koc_review.paths import DISCOVERY_DIR
+from koc_review.paths import CONFIG_FILE, DISCOVERY_DIR
+
+
+def CONFIG_TEXT() -> str:  # noqa: N802
+    return "\n".join(line.split("#")[0] for line in CONFIG_FILE.read_text(encoding="utf-8").splitlines())
 from koc_review.powerbi.validate import check_config
 
 
 def cfg_from(tmp_path, kpis: str, extra: str = ""):
     p = tmp_path / "kpis.yaml"
     p.write_text(textwrap.dedent("""\
-        settings: {default_warn_pct: 7}
+        settings: {default_steady_pct: 7}
         departments:
         - name: D
           report: R
@@ -28,22 +33,22 @@ def test_real_config_shape():
         "Amazon", "Logistics", "Production Workflow", "Store Sales (POS)",
         "Customer Support", "Sales Calls", "Social Media Ads", "HR"]
     assert sum(len(d.pages) for d in cfg.departments) == 31
-    from koc_review.targets import scorable
-    targeted = [k for d in cfg.departments for k in d.kpis if k.target is not None]
-    # Every target is a baseline or agreed one, set only on KPIs that are scored.
-    assert targeted
-    assert all(k.target_source in ("baseline", "agreed") and k.target_basis for k in targeted)
-    assert all(scorable(k) for k in targeted)
+    keys = [k.key for d in cfg.departments for k in d.kpis] + [s.key for d in cfg.departments for s in d.segments]
+    assert len(keys) == len(set(keys))                       # one key list across all departments
+    assert all(k.tip for d in cfg.departments for k in d.kpis if not k.hidden)   # every KPI says what it means
+    text = CONFIG_TEXT()
+    for old in ("target:", "target_source", "target_basis", "warn_pct", "ask_target"):
+        assert old not in text
 
 
 def test_prototype_kpis_come_first():
     first = {d.name: [k.name for k in d.kpis if not k.hidden][:3] for d in load_config().departments}
-    assert first["Logistics"] == ["Shipments", "Avg Delivery Days", "RTO %"]
-    assert first["Production Workflow"] == ["Total Orders", "Orders Completed", "In Progress"]
-    assert first["Store Sales (POS)"] == ["Store Sales", "Bills", "AOV"]
-    assert first["Sales Calls"] == ["Total Calls", "Connected %", "Missed Calls"]
-    assert first["Social Media Ads"] == ["Ad Spend", "Leads", "Cost per Lead"]
-    assert first["HR"] == ["Headcount", "Attrition %", "Attendance %"]
+    assert first["Logistics"] == ["Shipments", "Average delivery time", "Shipments returned %"]
+    assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs still in progress"]
+    assert first["Store Sales (POS)"] == ["Walk-ins", "Customers who ordered", "Conversion rate"]
+    assert first["Sales Calls"] == ["Calls", "Calls answered %", "Missed calls"]
+    assert first["Social Media Ads"] == ["Ad spend", "Leads (messages)", "Cost per lead"]
+    assert first["HR"] == ["Active employees", "Staff leaving %", "Attendance %"]
 
 
 def test_no_measures_that_depend_on_today():
@@ -73,23 +78,23 @@ def test_sources_and_defaults(tmp_path):
         """)
     orders, days, done, rate, count = d.kpis
     assert orders.source_kind == "measure" and orders.date_column == "Dates[Date]"
-    assert orders.combine == "sum" and orders.warn_pct == 7 and orders.scored
+    assert orders.combine == "sum" and orders.steady_pct == 7 and orders.judged and orders.key == "orders"
     assert days.column.agg == "average" and days.date_guessed and not days.higher_is_better
     assert done.filters[0].column == "T[status]" and done.filters[0].op == "eq"
-    assert rate.combine == "ratio" and rate.ratio.denominator == ["Orders", "Done"]
+    assert rate.combine == "ratio" and rate.ratio.denominator == ["orders", "done"]   # names resolved to keys
     assert rate.date_column is None and not rate.date_guessed
-    assert not count.scored  # neutral
+    assert count.judged  # neutral: Up / Down, never Better / Worse
     assert d.pages == ["P", "P2"]
 
 
-def test_hidden_info_and_unavailable_are_not_scored(tmp_path):
+def test_hidden_info_and_unavailable_are_not_judged(tmp_path):
     d = cfg_from(tmp_path, """\
         kpis:
         - {name: Helper, measure: X, hidden: true}
         - {name: Info, page: P, measure: Y, info_only: true}
         - {name: Missing, page: P, unavailable: true, confirm: true, note: no source}
         """)
-    assert [k.scored for k in d.kpis] == [False, False, False]
+    assert [k.judged for k in d.kpis] == [False, False, False]
     assert d.kpis[2].confirm and d.kpis[2].date_column is None
     assert d.pages == ["P"]
 
@@ -108,7 +113,7 @@ def test_breakdowns_and_page_notes(tmp_path):
 
 
 @pytest.mark.parametrize("kpi,error", [
-    ("{name: A, page: P}", "exactly one of measure / column / ratio"),
+    ("{name: A, page: P}", "exactly one of measure / dax / column / ratio"),
     ("{name: A, page: P, measure: M, column: {table: T, agg: count_rows}}", "exactly one"),
     ("{name: A, page: P, measure: M, direction: up}", "unknown direction"),
     ("{name: A, page: P, measure: M, combine: median}", "unknown combine"),
@@ -117,7 +122,13 @@ def test_breakdowns_and_page_notes(tmp_path):
     ("{name: A, page: P, column: {table: T, agg: sum}}", "needs a column"),
     ("{name: A, page: P, ratio: {numerator: X, denominator: Y}}", "unknown KPI 'X'"),
     ("{name: A, page: P, measure: M, combine: ratio}", "needs a ratio source"),
-    ("{name: A, page: P, measure: M, direction: neutral, scored: true}", "can't be scored"),
+    ("{name: A, page: P, measure: M, info_only: true, judged: true}", "can't be judged"),
+    ("{name: A, page: P, measure: M, target: 5}", "no longer exist"),
+    ("{name: A, page: P, measure: M, warn_pct: 10}", "no longer exist"),
+    ("{name: A, page: P, measure: M, ask_target: true}", "no longer exist"),
+    ("{name: A, page: P, measure: M, steady_pct: 120}", "steady_pct must be between"),
+    ("{name: A, key: Bad-Key, page: P, measure: M}", "snake_case"),
+    ("{name: A, page: P, measure: M, check: {label: x}}", "check needs label and values"),
     ("{name: A, measure: M}", "needs a page"),
     ("{name: A, page: P, measure: M, date_column: 'no brackets'}", r"expected 'Table\[Column\]'"),
     ("{name: A, page: P, measure: M, filter: [{column: 'T[c]', op: like}]}", "unknown filter op"),
@@ -136,7 +147,7 @@ def test_ratio_of_ratio_and_duplicates_rejected(tmp_path):
             - {name: B, page: P, ratio: {numerator: A, denominator: A}}
             - {name: C, page: P, ratio: {numerator: B, denominator: A}}
             """)
-    with pytest.raises(ValueError, match="duplicate KPI names: A"):
+    with pytest.raises(ValueError, match="duplicate KPI"):
         cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M}\n- {name: A, page: P, measure: N}\n")
 
 
@@ -169,19 +180,20 @@ def test_validate_flags_unknown_names_and_uncovered_pages():
         "X: report 'Other' not in discovery.json (run discover)"]
 
 
-def test_confirm_and_source_error_are_never_scored(tmp_path):
+def test_confirm_source_error_and_housekeeping_are_never_judged(tmp_path):
     d = cfg_from(tmp_path, """\
         kpis:
         - {name: A, page: P, measure: M, confirm: true}
         - {name: B, page: P, measure: N, source_error: "measure is broken"}
         - {name: C, page: P, measure: O}
         - {name: A2, measure: M2, hidden: true, alternative_to: A}
+        - {name: Fix me, page: P, measure: H, housekeeping: true}
         """)
-    a, b, c, a2 = d.kpis
-    assert (a.scored, b.scored, c.scored, a2.scored) == (False, False, True, False)
-    assert b.source_error == "measure is broken" and a2.alternative_to == "A"
-    with pytest.raises(ValueError, match="can't be scored"):
-        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, confirm: true, scored: true}\n")
+    a, b, c, a2, h = d.kpis
+    assert (a.judged, b.judged, c.judged, a2.judged, h.judged) == (False, False, True, False, False)
+    assert b.source_error == "measure is broken" and a2.alternative_to == "a"     # resolved to the key
+    with pytest.raises(ValueError, match="can't be judged"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, confirm: true, judged: true}\n")
     with pytest.raises(ValueError, match="alternative_to unknown KPI 'Z'"):
         cfg_from(tmp_path, "kpis:\n- {name: A, measure: M, hidden: true, alternative_to: Z}\n")
 
@@ -189,62 +201,127 @@ def test_confirm_and_source_error_are_never_scored(tmp_path):
 def test_nov_2026_verification_against_power_bi():
     cfg = {d.name: d for d in load_config().departments}
     verified = {
-        "Amazon": ["Total Orders", "Delivered %", "Delivered Value"],
-        "Logistics": ["Shipments", "Profit", "Shipping Cost / Order", "Shipping Cost / Order (Domestic)",
-                      "Shipping Cost / Order (International)"],
-        "Production Workflow": ["Total Orders", "Orders Completed", "In Progress", "Cancelled"],
-        "Store Sales (POS)": ["Store Sales", "Bills", "AOV", "Gross Walk-ins", "Conversion Rate %"],
-        "Customer Support": ["Chats Attended", "Avg Response Time", "Conversion Rate", "Net Conversion"],
-        "Sales Calls": ["Total Calls", "Missed Calls", "Unique Unknown Numbers", "Connected %"],
-        "Social Media Ads": ["Ad Spend", "Leads", "Paid reach", "Organic reach"],
-        "HR": ["Headcount", "Attrition %", "Retention %", "New Joiners", "On Notice Period"],
+        "Amazon": ["amazon_orders", "amazon_delivered_pct", "amazon_delivered_value"],
+        "Logistics": ["logistics_shipments", "logistics_profit", "logistics_cost_per_shipment",
+                      "logistics_cost_per_shipment_domestic", "logistics_cost_per_shipment_international"],
+        "Production Workflow": ["production_orders", "production_jobs_completed", "production_jobs_in_progress",
+                                "production_jobs_cancelled"],
+        "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered"],
+        "Customer Support": ["support_chats", "support_reply_minutes", "support_chat_conversion",
+                             "support_website_sales"],
+        "Sales Calls": ["calls_total", "calls_missed", "calls_new_numbers", "calls_answered_pct"],
+        "Social Media Ads": ["social_ad_spend", "social_leads", "social_paid_reach", "social_organic_reach"],
+        "HR": ["hr_headcount", "hr_attrition", "hr_retention", "hr_new_joiners", "hr_on_notice"],
     }
-    for dept, names in verified.items():
-        for n in names:
-            k = cfg[dept].kpi(n)
-            assert k.verified and not k.date_guessed, (dept, n)
-            # confirm on a verified KPI = right number, waiting for an agreed target
-            assert not k.confirm or k.ask_target, (dept, n)
+    for dept, keys in verified.items():
+        for key in keys:
+            k = cfg[dept].kpi(key)
+            assert k.verified and not k.date_guessed, (dept, key)
     # exactly these 34, no others (the dashboard's coverage page counts the same flag)
-    all_verified = {(d.name, k.name) for d in cfg.values() for k in d.kpis if k.verified}
-    assert all_verified == {(d, n) for d, names in verified.items() for n in names}
+    all_verified = {(d.name, k.key) for d in cfg.values() for k in d.kpis if k.verified}
+    assert all_verified == {(d, n) for d, keys in verified.items() for n in keys}
     assert len(all_verified) == 34
-    still = {
-        "Store Sales (POS)": ["Total Abandoned Carts", "Recovered %", "Non Recorded Orders %",
-                              "Quantity Difference", "WhatsApp messages sent"],
-        "Sales Calls": ["Callback %"],
-        "Production Workflow": ["Avg Order Delay", "Pending Matter Approvals"],
-    }
-    for dept, names in still.items():
-        for n in names:
-            k = cfg[dept].kpi(n)
-            assert k.confirm and not k.verified and not k.scored, (dept, n)
+    still = {"Store Sales (POS)": ["store_cards_ordered", "store_bitespeed_enquiries"],
+             "Sales Calls": ["calls_callback_pct"],
+             "Production Workflow": ["production_order_delay_days", "production_matter_pending"]}
+    for dept, keys in still.items():
+        for key in keys:
+            k = cfg[dept].kpi(key)
+            assert k.confirm and not k.verified and not k.judged, (dept, key)
     pos = cfg["Store Sales (POS)"]
-    assert pos.kpi("Store Sales").column.table == "spin_interaction_outcome"
-    assert all(k.name != "Store Sales (store orders)" for k in pos.kpis)
+    assert pos.kpi("store_sales").column.table == "spin_interaction_outcome"
     assert all("grand_total" not in str(k.column) for k in pos.kpis)
     assert all("grand_total" not in str(b.column) for b in pos.breakdowns)
-    assert pos.kpi("AOV").ratio.denominator == ["Converted Customers"]
-    assert pos.kpi("Distinct Pincode Count").source_error
+    assert pos.kpi("store_aov").ratio.denominator == ["store_customers_ordered"]
+    assert pos.kpi("store_conversion_rate").ratio.numerator == ["store_customers_ordered"]
+    assert pos.kpi("store_conversion_rate").ratio.denominator == ["store_walkins"]
+    assert pos.kpi("store_orders").name == "Orders" and pos.kpi("store_orders").measure == "Total order count"
+    assert pos.kpi("store_orders").check["values"] == {"2026-11": 538}
     assert all(k.name not in ("Resolved %", "Unattended Chats") for k in cfg["Customer Support"].kpis)
     pw = cfg["Production Workflow"]
-    assert pw.kpi("Orders Completed").date_column == "order_line_items[Created date only]"
-    pma = pw.kpi("Pending Matter Approvals")
+    assert pw.kpi("production_jobs_completed").date_column == "order_line_items[Created date only]"
+    pma = pw.kpi("production_matter_pending")
     assert pma.date_filter == "snapshot" and pma.date_column is None
     assert any(f.op == "not_in" and f.value == ["CANCELLED", "COMPLETED"] for f in pma.filters)
-    assert cfg["Logistics"].kpi("Shipping Cost / Order").info_only
+    assert cfg["Logistics"].kpi("logistics_cost_per_shipment").info_only
     assert cfg["Sales Calls"].data_starts == "2026-11-27"
-    hc = cfg["HR"].kpi("Headcount")
+    hc = cfg["HR"].kpi("hr_headcount")
     assert hc.filters[0].value == "Active Employee"
     assert hc.note == "History counts only people active today; earlier months are understated."
+
+
+def test_store_sales_blocks_segments_and_privacy():
+    pos = load_config().department("Store Sales (POS)") if hasattr(load_config(), "department") else \
+        next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    blocks = list(dict.fromkeys(k.block for k in pos.kpis if not k.hidden))
+    for b in ("Footfall & conversion", "Sales value", "Google listing (GMB)", "Follow-ups", "Data housekeeping"):
+        assert b in blocks, b
+    assert all(k.housekeeping for k in pos.kpis if k.block == "Data housekeeping" and not k.hidden)
+    segs = {s.key: s for s in pos.segments}
+    assert set(segs) == {"store_branches", "store_staff", "store_lead_sources", "store_budget_bands",
+                         "store_gmb_branches", "store_bitespeed_reasons"}
+    staff = segs["store_staff"]
+    assert staff.people and not any(s.people for k, s in segs.items() if k != "store_staff")
+    rate = staff.col("conversion_rate")
+    assert rate.measure == "Executive conv %" and rate.same_as == ("customers_ordered", "customers_attended")
+    assert segs["store_branches"].col("conversion_rate").ratio == ("customers_ordered", "walkins")
+    # never row-level customer data: no KPI or segment reads names, phone numbers or row-level pages
+    banned = re.compile(r"phone|mobile|customer_name|\[name\]|email", re.I)
+    for k in pos.kpis:
+        assert not banned.search(" ".join(filter(None, [k.measure, k.dax, str(k.column), k.date_column]))), k.name
+    for s in pos.segments:
+        assert not banned.search(s.by), s.key
+    pages = {k.page for k in pos.kpis} | {s.page for s in pos.segments}
+    assert not pages & {"Quantity comparison report", "Customer location"}
+    assert "Bills" not in {k.name for k in pos.kpis}
+
+
+def test_segments_parse_and_validate(tmp_path):
+    d = cfg_from(tmp_path, "kpis: []\n", """\
+        segments:
+        - key: by_branch
+          name: Branches
+          page: B
+          by: "T[Branch]"
+          top: 2
+          others: Other branches
+          columns:
+          - {key: walkins, name: Walk-ins, measure: W}
+          - {key: ordered, name: Ordered, column: {table: T, column: id, agg: distinct_count}}
+          - {key: rate, name: Conversion, format: percent, ratio: [ordered, walkins]}
+          - {key: pbi_rate, name: PBI rate, format: percent, measure: R, same_as: [ordered, walkins]}
+        """)
+    s = d.segments[0]
+    assert s.key == "by_branch" and s.col("rate").computed and s.col("pbi_rate").same_as == ("ordered", "walkins")
+    assert d.pages == ["B"]
+    with pytest.raises(ValueError, match="ratio must refer to fetched columns"):
+        cfg_from(tmp_path, "kpis: []\n", """\
+            segments:
+            - {key: s, name: S, page: B, by: "T[x]", columns: [{key: a, name: A, measure: M},
+               {key: r, name: R, ratio: [a, nope]}]}
+            """)
+    with pytest.raises(ValueError, match="same_as must refer"):
+        cfg_from(tmp_path, "kpis: []\n", """\
+            segments:
+            - {key: s, name: S, page: B, by: "T[x]", columns: [{key: a, name: A, measure: M},
+               {key: r, name: R, ratio: [a, a]}, {key: q, name: Q, measure: N, same_as: [r, a]}]}
+            """)
+
+
+def test_keys_are_unique_across_kpis_and_segments(tmp_path):
+    with pytest.raises(ValueError, match="key"):
+        cfg_from(tmp_path, "kpis:\n- {name: A, key: x, page: P, measure: M}\n", """\
+            segments:
+            - {key: x, name: S, page: B, by: "T[x]", columns: [{key: a, name: A, measure: M}]}
+            """)
 
 
 def test_verified_rules(tmp_path):
     k = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, date_guessed: true}\n").kpis[0]
     assert k.verified and not k.date_guessed
-    # verified + confirm: number checked, waiting for an agreed target (not scored)
+    # verified + confirm: number checked, meaning still to agree (not judged)
     c = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, confirm: true}\n").kpis[0]
-    assert c.verified and c.confirm and not c.scored
+    assert c.verified and c.confirm and not c.judged
     with pytest.raises(ValueError, match="verified KPI can't also be unavailable or in error"):
         cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, source_error: x}\n")
     s = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, date_filter: snapshot, combine: last}\n").kpis[0]

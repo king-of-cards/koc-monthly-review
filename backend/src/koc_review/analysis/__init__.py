@@ -1,6 +1,7 @@
-"""Steps 2-4: combine months into a period, compare, rate and score.
+"""Steps 2-4: combine months into a period and compare every KPI with its own history.
 
-  period.py     the rules for any From-To period (mirrored by frontend/src/analysis.js)
+  period.py     the rules for any From-To period: usual level, Better / Steady / Worse, 6-month
+                best and lowest, momentum, department summaries (mirrored by frontend/src/analysis.js)
+  store.py      Store Sales insight lines (footfall vs conversion, branches, staff aggregates, ...)
   dashboard.py  fetch result + config -> the dashboard data object
-  compare.py, status.py, health.py, streaks.py   single-month helpers (streaks, % change)
 """

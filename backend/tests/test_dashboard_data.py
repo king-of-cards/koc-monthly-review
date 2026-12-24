@@ -21,7 +21,7 @@ def k(data, name, dept_name="Shop"):
 def test_shape(fetched, tmp_path):
     result, _ = fetched
     data = build_dashboard_data(result, write_cfg(tmp_path))
-    assert data["version"] == 2
+    assert data["version"] == 3
     assert data["month_keys"] == ["2026-08", "2026-09", "2026-10", "2026-11"]
     assert data["months"][-1] == "Nov 26" and data["months_full"][-1] == "November 2026"
     assert data["data_range"] == {"first": 0, "last": 3}
@@ -32,6 +32,8 @@ def test_shape(fetched, tmp_path):
     names = [x["name"] for x in shop["kpis"]]
     assert "Delivered" not in names  # hidden helper
     d = k(data, "Delivered %")
+    assert d["key"] == "delivered_pct" and d["block"] == "Main" and d["steady"] == 5 and d["judged"]
+    assert "target" not in d and "warn" not in d
     assert d["combine"] == "ratio" and d["num"] == [90, 99, 96, 117] and d["den"] == [100, 110, 120, 130]
     assert k(data, "Late")["src"]["date_guessed"] is True
     assert k(data, "Broken")["error"] and k(data, "Broken")["values"] is None
@@ -61,7 +63,9 @@ def test_rules_feedback(fetched, tmp_path):
     fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
     assert fb["source"].startswith("rules")
     assert fb["period"] == "November 2026"
-    assert "nothing is scored yet because no targets are set" in fb["overall_summary"]
+    assert fb["overall_summary"].startswith("November 2026: across 2 departments, 1 KPI is better than usual, "
+                                            "2 steady and 0 worse")
+    assert "target" not in json.dumps(fb).lower()
     assert set(fb["sections"]) == {"Shop", "Missing"}
     # a source error is housekeeping, not an action
     errors = next(g for g in fb["housekeeping"] if g["title"] == "Source errors – fix in Power BI")
@@ -87,15 +91,36 @@ def test_sample_keeps_structure_but_not_numbers(fetched, tmp_path):
     assert "fb" in s
 
 
+def test_sample_people_segments_are_anonymised_and_rates_consistent():
+    import random
+
+    from koc_review.analysis.sample_data import _random_segment
+    seg = {"people": True, "columns": [
+        {"key": "attended"}, {"key": "ordered"}, {"key": "rate", "same_as": ["ordered", "attended"]},
+        {"key": "conv", "ratio": ["ordered", "attended"]}],
+        "rows": [[3, "Asha", [10.0, 4.0, 0.4, None]], [3, "Ravi", [20.0, 5.0, 0.25, None]],
+                 [2, "Asha", [5.0, 1.0, 0.2, None]]]}
+    _random_segment(random.Random(1), seg)
+    assert {r[1] for r in seg["rows"]} == {"Executive 1", "Executive 2"}
+    for _, _, (att, ordered, rate, conv) in seg["rows"]:
+        assert ordered <= att and rate == ordered / att and conv == ordered / att
+
+
 def test_checked_in_sample_is_the_new_shape():
     data = json.loads(SAMPLE_DATA_FILE.read_text(encoding="utf-8"))
-    assert data["version"] == 2 and data["generated"] == "sample"
+    assert data["version"] == 3 and data["generated"] == "sample"
     res = analyze_period(data, data["default"]["from"], data["default"]["to"], data["default"]["compare"])
-    assert res["score"]["score"] is not None  # made-up targets, so the dev sample shows statuses
+    assert res["summary"]["judged"] > 0             # the dev sample shows Better / Steady / Worse
     for d in data["depts"]:
         for b in d["breakdowns"]:
             if "executive" in b["name"].lower():
                 assert all(r[1].startswith("Executive ") for r in b["rows"])
+        for sg in d["segments"]:
+            if sg["people"]:                             # staff names never reach the sample
+                assert sg["rows"] and all(r[1].startswith("Executive ") for r in sg["rows"])
+    store = next(d for d in data["depts"] if d["name"] == "Store Sales (POS)")
+    assert {s["key"] for s in store["segments"]} >= {"store_branches", "store_staff", "store_lead_sources"}
+    assert store["blocks"][:2] == ["Footfall & conversion", "Sales value"]
 
 
 def test_sample_notes_hide_real_counts():
@@ -124,7 +149,7 @@ def test_confirm_set_in_config_after_the_fetch_still_counts(fetched, tmp_path):
     result, _ = fetched
     cfg = write_cfg(tmp_path)
     o = cfg.departments[0].kpi("Orders")
-    o.confirm, o.scored = True, False             # marked to confirm after the fetch was made
+    o.confirm, o.judged = True, False             # marked to confirm after the fetch was made
     data = build_dashboard_data(result, cfg)
     assert k(data, "Orders")["confirm"] is True
     assert analyze_period(data, 3, 3, "prev")["depts"][0]["kpis"][0]["state"] == "to_confirm"

@@ -48,7 +48,7 @@ class RunResult:
     snapshot: Path | None = None
     emails: list[str] = field(default_factory=list)
     log_file: Path | None = None
-    score: int | None = None
+    summary: str | None = None             # 'Better 4 · Steady 2 · Worse 3' (all departments)
     feedback_source: str | None = None
     feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
 
@@ -146,10 +146,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 fetcher: Callable[[str, Any], dict] | None = None, config=None,
                 env: dict | None = None, feedback_callers: dict | None = None) -> RunResult:
     from ..analysis.dashboard import build_dashboard_data
-    from ..analysis.period import analyze_period, score_text
+    from ..analysis.period import analyze_period, summary_text
     from ..config import load_config
     from ..feedback import ai
-    from ..powerbi.fetch import month_list, save as save_fetch
+    from ..powerbi.fetch import cross_checks, month_list, save as save_fetch, segment_checks
     from ..render.dashboard import render_dashboard
     from ..settings import read_env, report_pilot
     from . import email as mail
@@ -207,6 +207,14 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.warning("Problem: %s", p)
         log.info("Fetched %s months (%s to %s) from %d reports", len(result["months"]), result["months"][0],
                  result["months"][-1], len(result["departments"]))
+        for c in cross_checks(result):
+            (log.info if c["result"] == "match" else log.warning)(
+                "Cross-check %s / %s %s: ours %s, report page %s -> %s", c["dept"], c["kpi"], c["month"],
+                c["ours_text"], c["theirs_text"], c["result"])
+        for c in segment_checks(result):
+            if c["month"] == month:
+                (log.info if c["mismatches"] == 0 else log.warning)(
+                    "Check %s / %s %s (%s): %s", c["dept"], c["segment"], c["column"], c["month"], c["result"])
 
         # 3. analyze the run month vs the month before
         data = build_dashboard_data(result, config, with_feedback=False)
@@ -218,8 +226,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         if data["pilot"]:
             log.info("Pilot run (REPORT_PILOT=true): emails and dashboard are labelled as a pilot")
         res = analyze_period(data, i, i, "prev")
-        rr.score = res["score"]["score"]
-        log.info("Overall health %s/100 (%s)", rr.score, score_text(res["score"]))
+        rr.summary = summary_text(res["summary"])
+        log.info("Overall vs usual level: %s (%s)", rr.summary, res["summary"]["verdict"])
+        for rd in res["depts"]:
+            log.info("  %s: %s", rd["name"], summary_text(rd["summary"]))
 
         # 4. feedback
         fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs")

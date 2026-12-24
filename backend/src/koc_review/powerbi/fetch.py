@@ -1,8 +1,10 @@
-"""Step 1 - pull monthly values for every KPI and breakdown in kpis.yaml.
+"""Step 1 - pull monthly values for every KPI, breakdown and segment in kpis.yaml.
 
-One read-only DAX query per KPI (and per breakdown): the query returns one aggregated value per
-month (per group for breakdowns), never individual rows. Ratio KPIs are computed here from their
-numerator / denominator KPIs. A failing KPI is recorded and the others carry on.
+One read-only DAX query per KPI (and per breakdown / segment): the query returns one aggregated
+value per month (per group for breakdowns and segments), never individual rows. Ratio KPIs and
+ratio columns are computed here from their parts. A failing KPI is recorded and the others carry on.
+Segments with `top` keep their top keys and add the rest up under `others`, so free-text answers
+never leave this step.
 """
 from __future__ import annotations
 
@@ -11,7 +13,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..config import Breakdown, ColumnSource, Config, Department, Filter, KPI, parse_colref
+from ..config import Breakdown, ColumnSource, Config, Department, Filter, KPI, Segment, parse_colref
 from ..paths import OUTPUT_DIR
 from .client import PowerBIClient, PowerBIError
 from .discover import _match
@@ -75,9 +77,11 @@ def filter_dax(f: Filter) -> str:
     raise ValueError(f"unknown filter op {f.op}")
 
 
-def value_dax(measure: str | None, column: ColumnSource | None) -> str:
+def value_dax(measure: str | None, column: ColumnSource | None, dax: str | None = None) -> str:
     if measure:
         return f"[{measure.replace(']', ']]')}]"
+    if dax:
+        return f"({' '.join(dax.split())})"
     assert column is not None
     if column.agg == "count_rows":
         return f"COUNTROWS({q_table(column.table)})"
@@ -85,9 +89,11 @@ def value_dax(measure: str | None, column: ColumnSource | None) -> str:
     return {"sum": "SUM", "average": "AVERAGE", "distinct_count": "DISTINCTCOUNT"}[column.agg] + f"({ref})"
 
 
-def describe_source(measure: str | None, column: ColumnSource | None, filters: list[Filter]) -> str:
+def describe_source(measure: str | None, column: ColumnSource | None, filters: list[Filter],
+                    dax: str | None = None) -> str:
     """Human-readable source, e.g. 'measure [Total Orders]' or 'COUNTROWS(MASTER) where ...'."""
-    text = f"measure [{measure}]" if measure else value_dax(None, column).replace("'", "")
+    text = (f"measure [{measure}]" if measure else f"DAX {' '.join(dax.split())}" if dax
+            else value_dax(None, column).replace("'", ""))
     if filters:
         text += " where " + " and ".join(filter_dax(f).replace("'", "") for f in filters)
     return text
@@ -108,7 +114,7 @@ def _date_filters(date_column: str | None, date_filter: str) -> list[str]:
 
 
 def kpi_query(k: KPI, months: list[str]) -> str:
-    args = [value_dax(k.measure, k.column)] + [filter_dax(f) for f in k.filters] \
+    args = [value_dax(k.measure, k.column, k.dax)] + [filter_dax(f) for f in k.filters] \
         + _date_filters(k.date_column, k.date_filter)
     return "\n".join([
         "DEFINE", f"    {_months_var(months)}",
@@ -138,6 +144,33 @@ def breakdown_query(b: Breakdown, months: list[str]) -> str:
         f'            "Value", CALCULATE({", ".join([value_dax(b.measure, b.column)] + filters)})',
         "        ),",
         "        NOT ISBLANK([Value])",
+        "    )",
+        ")",
+    ])
+
+
+def segment_query(s: Segment, months: list[str]) -> str:
+    """One row per month and key, with a value per fetched column (ratio columns are computed later)."""
+    dates = _date_filters(s.date_column, "in_month")
+    fetched = [c for c in s.columns if not c.computed]
+    adds = []
+    for c in fetched:
+        args = [value_dax(c.measure, c.column, c.dax)] + [filter_dax(f) for f in c.filters] + dates
+        adds.append(f'            "c_{c.key}", CALCULATE({", ".join(args)})')
+    nonblank = " && ".join(f"ISBLANK([c_{c.key}])" for c in fetched)
+    return "\n".join([
+        "DEFINE", f"    {_months_var(months)}",
+        "EVALUATE",
+        "GENERATE(",
+        "    __months,",
+        "    VAR __start = DATE([Y], [M], 1)",
+        "    VAR __end = EDATE(__start, 1)",
+        "    RETURN FILTER(",
+        "        ADDCOLUMNS(",
+        f"            CALCULATETABLE(VALUES({q_col(s.by)}), {', '.join(dates)}),",
+        ",\n".join(adds),
+        "        ),",
+        f"        NOT ({nonblank})",
         "    )",
         ")",
     ])
@@ -197,29 +230,131 @@ def _ratio(num: list[Series], den: list[Series], n: int) -> tuple[Series, Series
     return vals, nums, dens
 
 
-def _kpi_record(k: KPI) -> dict:
+def _kpi_record(k: KPI, d: Department | None = None) -> dict:
+    names = {x.key: x.name for x in d.kpis} if d else {}
     if k.ratio:
-        source = "ratio: " + " + ".join(k.ratio.numerator) + " ÷ " + " + ".join(k.ratio.denominator)
+        source = ("ratio: " + " + ".join(names.get(x, x) for x in k.ratio.numerator) + " ÷ "
+                  + " + ".join(names.get(x, x) for x in k.ratio.denominator))
     elif k.unavailable:
         source = "no source yet"
     else:
-        source = describe_source(k.measure, k.column, k.filters)
+        source = describe_source(k.measure, k.column, k.filters, k.dax)
     return {
-        "name": k.name, "page": k.page, "format": k.format, "direction": k.direction,
-        "combine": k.combine, "scored": k.scored, "info_only": k.info_only, "hidden": k.hidden,
+        "name": k.name, "key": k.key, "page": k.page, "format": k.format, "direction": k.direction,
+        "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
-        "source_error": k.source_error, "alternative_to": k.alternative_to,
+        "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
+        "check": k.check,
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
     }
 
 
+def _segment_source(s: Segment) -> str:
+    parts = []
+    for c in s.columns:
+        if c.ratio:
+            parts.append(f"{c.name} = {s.col(c.ratio[0]).name} ÷ {s.col(c.ratio[1]).name}")
+        elif c.same_as:
+            parts.append(f"{c.name}: {describe_source(c.measure, c.column, c.filters, c.dax)} "
+                         f"(= {s.col(c.same_as[0]).name} ÷ {s.col(c.same_as[1]).name}, checked)")
+        else:
+            parts.append(f"{c.name}: {describe_source(c.measure, c.column, c.filters, c.dax)}")
+    return "; ".join(parts) + f" by {s.by}"
+
+
+def rollup(s: Segment, rows: list[dict]) -> list[dict]:
+    """Keep the top `s.top` keys (by sort_by over all months; blank keys always kept) and add the rest
+    up under `s.others`, month by month. Ratio columns are left for compute_ratios()."""
+    if not s.top:
+        return rows
+    sort_col = s.col(s.sort_by)
+    by = sort_col.ratio[1] if sort_col.ratio else sort_col.key
+    totals: dict[Any, float] = {}
+    for r in rows:
+        if r["key"] is not None:
+            totals[r["key"]] = totals.get(r["key"], 0) + (r["values"].get(by) or 0)
+    keep = set(sorted(totals, key=lambda k: -totals[k])[:s.top])
+    out, other = [], {}
+    for r in rows:
+        if r["key"] is None or r["key"] in keep:
+            out.append(r)
+            continue
+        acc = other.setdefault(r["month"], {"month": r["month"], "key": s.others or "Other", "values": {}})
+        for c in s.columns:
+            if c.computed or c.same_as:
+                continue
+            v = r["values"].get(c.key)
+            if v is not None:
+                acc["values"][c.key] = (acc["values"].get(c.key) or 0) + v
+    return out + list(other.values())
+
+
+def compute_ratios(s: Segment, rows: list[dict]) -> list[dict]:
+    for r in rows:
+        for c in s.columns:
+            if c.same_as and r["key"] == (s.others or "Other") and s.top:
+                a, b = r["values"].get(c.same_as[0]), r["values"].get(c.same_as[1])
+                r["values"][c.key] = None if a is None or not b else a / b
+            if c.ratio:
+                a, b = r["values"].get(c.ratio[0]), r["values"].get(c.ratio[1])
+                r["values"][c.key] = None if a is None or not b else a / b
+    return rows
+
+
+def fetch_segment(client: PowerBIClient, ws: str, dataset_id: str, dataset_name: str, s: Segment,
+                  months: list[str]) -> dict:
+    rec = {"key": s.key, "name": s.name, "page": s.page, "by": s.by, "people": s.people,
+           "same_as": {c.key: list(c.same_as) for c in s.columns if c.same_as},
+           "source": _segment_source(s), "date_column": s.date_column, "date_guessed": s.date_guessed,
+           "rows": None, "error": None, "warnings": []}
+    _, by_col = parse_colref(s.by)
+    try:
+        raw = client.execute_query(ws, dataset_id, segment_query(s, months), dataset_name)
+        rows = []
+        for r in raw:
+            key = r.get(by_col)
+            key = None if key is None or (isinstance(key, str) and not key.strip()) else key
+            vals = {c.key: _num(r.get(f"c_{c.key}")) for c in s.columns if not c.computed}
+            rows.append({"month": f"{int(r['Y']):04d}-{int(r['M']):02d}", "key": key, "values": vals})
+        # blank keys (None and "") come back as separate rows: add them up
+        merged: dict[tuple, dict] = {}
+        n_raw: dict[tuple, int] = {}
+        for r in rows:
+            mk = (r["month"], r["key"])
+            m = merged.setdefault(mk, {"month": r["month"], "key": r["key"], "values": {}})
+            n_raw[mk] = n_raw.get(mk, 0) + 1
+            for c, v in r["values"].items():
+                if v is not None:
+                    m["values"][c] = (m["values"].get(c) or 0) + v
+        for mk, m in merged.items():          # a rate can't be added up: recompute it from its parts
+            if n_raw[mk] > 1:
+                for c in s.columns:
+                    if c.same_as:
+                        a, b = m["values"].get(c.same_as[0]), m["values"].get(c.same_as[1])
+                        m["values"][c.key] = None if a is None or not b else a / b
+        rows = compute_ratios(s, rollup(s, list(merged.values())))
+        for r in rows:
+            if r["key"] is None:
+                r["key"] = s.blank_label
+        rec["rows"] = rows
+        if not rows:
+            rec["warnings"].append("no data in any month")
+        elif not any(r["month"] == months[-1] for r in rows):
+            rec["warnings"].append(f"blank in {months[-1]}")
+    except PowerBIError as e:
+        rec["error"] = str(e)
+    except Exception as e:  # noqa: BLE001 - one segment must not stop the others
+        rec["error"] = f"unexpected error: {type(e).__name__}: {e}"
+    return rec
+
+
 def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_name: str,
-                     d: Department, months: list[str]) -> tuple[list[dict], list[dict]]:
-    records = {k.name: _kpi_record(k) for k in d.kpis}
+                     d: Department, months: list[str]) -> tuple[list[dict], list[dict], list[dict]]:
+    records = {k.key: _kpi_record(k, d) for k in d.kpis}
     for k in d.kpis:
-        rec = records[k.name]
+        rec = records[k.key]
         if k.unavailable or k.ratio:
             continue
         try:
@@ -246,9 +381,9 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
     for k in d.kpis:
         if not k.ratio:
             continue
-        rec = records[k.name]
+        rec = records[k.key]
         parts = k.ratio.numerator + k.ratio.denominator
-        failed = [p for p in parts if records[p]["error"] or records[p]["values"] is None]
+        failed = [records[p]["name"] for p in parts if records[p]["error"] or records[p]["values"] is None]
         if failed:
             rec["error"] = f"can't compute: {', '.join(failed)} failed"
             continue
@@ -256,7 +391,7 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
             [records[p]["values"] for p in k.ratio.numerator],
             [records[p]["values"] for p in k.ratio.denominator], len(months))
         rec["warnings"] = _warnings(rec["values"], months)
-        guessed = [p for p in parts if records[p]["date_guessed"]]
+        guessed = [records[p]["name"] for p in parts if records[p]["date_guessed"]]
         if guessed:
             rec["date_guessed"] = True
             rec["warnings"].append(f"uses a guessed date column via {', '.join(guessed)}")
@@ -284,7 +419,8 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
         except Exception as e:  # noqa: BLE001
             rec["error"] = f"unexpected error: {type(e).__name__}: {e}"
         breakdowns.append(rec)
-    return [records[k.name] for k in d.kpis], breakdowns
+    segments = [fetch_segment(client, ws, dataset_id, dataset_name, s, months) for s in d.segments]
+    return [records[k.key] for k in d.kpis], breakdowns, segments
 
 
 def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_months: int) -> dict:
@@ -296,7 +432,7 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
     }
     for d in config.departments:
         dep: dict[str, Any] = {"name": d.name, "report": d.report, "owner": d.owner, "dataset_id": None,
-                               "error": None, "kpis": [], "breakdowns": [],
+                               "error": None, "kpis": [], "breakdowns": [], "segments": [],
                                "data_starts": d.data_starts, "note": d.note,
                                "page_notes": [{"page": n.page, "note": n.note, "confirm": n.confirm}
                                               for n in d.page_notes]}
@@ -304,10 +440,10 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
         report, _ = _match(d.report, reports)
         if report is None or not report.get("datasetId"):
             dep["error"] = f"report '{d.report}' not found in the workspace (or has no dataset)"
-            dep["kpis"] = [_kpi_record(k) | {"error": dep["error"]} for k in d.kpis]
+            dep["kpis"] = [_kpi_record(k, d) | {"error": dep["error"]} for k in d.kpis]
             continue
         dep["dataset_id"] = report["datasetId"]
-        dep["kpis"], dep["breakdowns"] = fetch_department(
+        dep["kpis"], dep["breakdowns"], dep["segments"] = fetch_department(
             client, workspace_id, report["datasetId"], d.report, d, months)
     return result
 
@@ -373,6 +509,7 @@ def to_markdown(result: dict) -> str:
              and any(w.startswith(("no data", "blank in")) for w in k["warnings"])]
     flat = [k for k in kpis if any(w.startswith("same value") for w in k["warnings"])]
     guessed = [k for k in kpis if k["date_guessed"]]
+    names = {(k["dept"], k.get("key")): k["name"] for k in kpis}
     out = [f"# Power BI fetch — {month_label(months[-1])}", "",
            f"{len(months)} months ({month_label(months[0])} – {month_label(months[-1])}) · "
            f"generated {result['generated']}", "",
@@ -383,7 +520,8 @@ def to_markdown(result: dict) -> str:
            "|---|---|---|" + "---:|" * len(last3) + "---|---|---|"]
     for k in _with_alternatives_after(kpis):
         vals = (k["values"] or [None] * len(months))[-3:]
-        name = k["name"] + (f" _(alternative to {k['alternative_to']})_" if k.get("alternative_to")
+        name = k["name"] + (f" _(alternative to {names.get((k['dept'], k['alternative_to']), k['alternative_to'])})_"
+                            if k.get("alternative_to")
                             else " _(helper)_" if k["hidden"] else "")
         date_col = (k["date_column"] or "—") + (" (guessed)" if k["date_guessed"] and k["date_column"] else "")
         out.append(f"| {_cell(k['dept'])} | {_cell(k['page'] or '—')} | {_cell(name)} | "
@@ -415,6 +553,23 @@ def to_markdown(result: dict) -> str:
             if len(latest) > b["top"]:
                 out.append(f"- … {len(latest) - b['top']} more")
             out.append("")
+    for d in result["departments"]:
+        for sg in d.get("segments") or []:
+            head = f"**{d['name']} / {sg['name']}** ({sg['page']}; {sg['source']})"
+            if sg["error"]:
+                out += [head, "", f"- ERROR: {sg['error']}", ""]
+                continue
+            out += [head + (f" — {'; '.join(sg['warnings'])}" if sg["warnings"] else ""), ""]
+            latest = [r for r in sg["rows"] if r["month"] == months[-1]]
+            if sg.get("people"):
+                out += [f"- {len(latest)} people this month (names not listed here)", ""]
+                continue
+            first = next(iter(latest[0]["values"]), None) if latest else None
+            latest.sort(key=lambda r: -(r["values"].get(first) or 0))
+            out += [f"- {_cell(r['key'])}: " + ", ".join(f"{c} {v:,.4g}" if v is not None else f"{c} —"
+                                                         for c, v in r["values"].items())
+                    for r in latest[:12]] or ["- no data this month"]
+            out.append("")
     notes = [(d["name"], n) for d in result["departments"] for n in d["page_notes"]]
     if notes:
         out += ["## Pages without a KPI", ""]
@@ -430,7 +585,7 @@ def _with_alternatives_after(kpis: list[dict]) -> list[dict]:
         if k.get("alternative_to"):
             continue
         out.append(k)
-        out += [a for a in alts if a["alternative_to"] == k["name"] and a["dept"] == k["dept"]]
+        out += [a for a in alts if a["alternative_to"] == k.get("key") and a["dept"] == k["dept"]]
     return out
 
 
@@ -467,8 +622,8 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
             rows = []
             for k in by_page.get(page, [])[:per_page]:
                 rows.append(k)
-                if k["name"] in alts:
-                    rows.append(alts[k["name"]] | {"page": page})
+                if k.get("key") in alts:
+                    rows.append(alts[k["key"]] | {"page": page})
             for k in rows:
                 v = None if k["error"] or not k["values"] else k["values"][-1]
                 ours = "error" if k["error"] else fmt_value(v, k["format"]) if v is not None else "no data"
@@ -486,7 +641,77 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                     if not latest:
                         out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(b['name'])} | "
                                    f"{'error' if b['error'] else 'no data'} |  |  |")
+    checks = cross_checks(result)
+    out += ["", "## Cross-checks with numbers read off the reports", ""]
+    if checks:
+        out += ["| Report | Page | Ours | Their figure | Month | Our value | Their value | Result |",
+                "|---|---|---|---|---|---:|---:|---|"]
+        for c in checks:
+            out.append(f"| {_cell(c['report'])} | {_cell(c['page'])} | {_cell(c['kpi'])} | {_cell(c['label'])} | "
+                       f"{month_label(c['month'])} | {c['ours_text']} | {c['theirs_text']} | {c['result']} |")
+        out += [""] + [f"- {_cell(c['kpi'])}: {c['note']}" for c in checks if c.get("note")]
+    else:
+        out.append("- none configured (kpis.yaml `check:`)")
+    sc = segment_checks(result)
+    if sc:
+        out += ["", "## Power BI rate measures vs our own calculation", "",
+                "| Report | Segment | Column | Month | Rows | Result |", "|---|---|---|---|---:|---|"]
+        out += [f"| {_cell(c['report'])} | {_cell(c['segment'])} | {_cell(c['column'])} | {month_label(c['month'])} | "
+                f"{c['rows']} | {c['result']} |" for c in sc]
     return "\n".join(out) + "\n"
+
+
+def segment_checks(result: dict, config_segments: dict | None = None) -> list[dict]:
+    """Segment columns with same_as (a Power BI rate measure that should equal num ÷ den): per month,
+    how many rows agree within 0.05 percentage points. People segments never list names."""
+    months = result["months"]
+    out = []
+    for d in result["departments"]:
+        for sg in d.get("segments") or []:
+            for col, (num, den) in (sg.get("same_as") or {}).items():
+                for m in months[-3:]:
+                    rows = [r for r in sg.get("rows") or [] if r["month"] == m and r["values"].get(col) is not None
+                            and r["values"].get(den)]
+                    if not rows:
+                        continue
+                    bad = [r for r in rows if abs(r["values"][col] - (r["values"].get(num) or 0) / r["values"][den]) > 0.0005]
+                    worst = max((abs(r["values"][col] - (r["values"].get(num) or 0) / r["values"][den]) for r in rows),
+                                default=0)
+                    who = "" if sg.get("people") or not bad else " (" + ", ".join(str(r["key"]) for r in bad[:5]) + ")"
+                    out.append({"dept": d["name"], "report": d["report"], "segment": sg["name"], "column": col,
+                                "month": m, "rows": len(rows), "mismatches": len(bad),
+                                "result": "match" if not bad else
+                                f"MISMATCH in {len(bad)} of {len(rows)} rows, up to {worst * 100:.1f} points{who}"})
+    return out
+
+
+def cross_checks(result: dict) -> list[dict]:
+    """KPIs with a `check` (a number read off a report page by hand) vs our fetched value, month by month.
+    result: "match" or "MISMATCH (ours − theirs = d)"; "no value" when we have none."""
+    months = result["months"]
+    out = []
+    for d in result["departments"]:
+        for k in d["kpis"]:
+            c = k.get("check")
+            if not c:
+                continue
+            for m, theirs in sorted(c["values"].items()):
+                if m not in months:
+                    continue
+                v = None if k["error"] or not k["values"] else k["values"][months.index(m)]
+                if v is None:
+                    res = "no value"
+                elif abs(v - theirs) < 0.5 if k["format"] in ("number", "currency") else abs(v - theirs) < 1e-6:
+                    res = "match"
+                else:
+                    diff = v - theirs
+                    res = f"MISMATCH (ours − theirs = {diff:+,.4g})"
+                out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"],
+                            "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
+                            "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
+                            "theirs_text": fmt_value(theirs, k["format"]), "result": res,
+                            "note": c.get("note") or ""})
+    return out
 
 
 def save(result: dict, out_dir: Path = FETCH_DIR) -> tuple[Path, Path]:

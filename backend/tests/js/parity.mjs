@@ -9,6 +9,7 @@ const data = JSON.parse(readFileSync(dataFile, "utf8"));
 const cases = JSON.parse(readFileSync(casesFile, "utf8"));
 const out = cases.map(([a, b, mode, custom]) => {
   const res = A.analyzePeriod(data, a, b, mode, custom);
-  return { res, text: A.scoreText(res.score) };
+  const segments = data.depts.flatMap(d => (d.segments || []).map(s => A.segmentPeriod(s, a, b)));
+  return { res, text: A.summaryText(res.summary), segments };
 });
 process.stdout.write(JSON.stringify(out));

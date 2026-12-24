@@ -12,8 +12,12 @@ All three are called over HTTPS with requests (the Anthropic Python SDK's compil
 by Windows Application Control on the office PC; plain HTTP works on both the PC and the server).
 
 What the AI sees: build_input() - the computed summary only. Department and KPI names, formatted
-values, targets, statuses, points, changes, streaks, momentum, notes and flags (to confirm, low confidence,
-not settled...). No row-level data, and no breakdowns by person (executive / employee / staff...).
+values, last month and the change, the usual level (average of the 3 months before) and the gap to
+it, the trend word (Better / Steady / Worse, Up / Down), the best and lowest month of the last 6,
+"best month since ..." marks, momentum, notes and flags (to confirm, not settled...), the department
+summaries and the Store insight lines. No row-level data, no per-person breakdowns or segments: the
+staff table goes in only as aggregates ("the top executive converts X%"). Long digit runs (phone
+numbers) are blanked out of every text as a last safety net (scrub()).
 
 Structured output: each provider is asked for JSON in our schema (Claude output_config json_schema,
 Gemini responseMimeType + responseSchema, Ollama format).
@@ -26,9 +30,14 @@ Guard rail (validate()): tolerant of shape, strict on numbers.
   - numbers: every number the AI wrote must match a number in the input at the precision written
     (₹, %, commas, lakh / crore / k allowed; "83.9 lakh" matches ₹83,94,938; "46%" matches 46.2%).
     An invented or calculated number rejects the AI text at once (no retry).
-  - wording (check_wording): "momentum", "in a row", "streak", "consecutive", "for N months" and
-    "N-month high/low" only about a KPI whose input says so, with its direction and month count.
-    A wrong claim gets one retry naming the sentence, then the rule-based feedback.
+  - wording (check_wording):
+      * "target", "goal", "on track", "off track", "missed" (other than "missed calls") are never
+        used: the review has no targets;
+      * "momentum", "in a row", "streak", "consecutive", "for N months" only about a KPI whose input
+        has a momentum value, with its direction and month count;
+      * "6-month high / low", "best month since ...", "highest on record" only about a KPI whose input
+        marks it (six_months mark or record), the right way round.
+    A wrong sentence gets one retry naming it, then the rule-based feedback.
 An HTTP error, a timeout or a refusal also falls back to the rules; the reason is in
 fb["fallback_reason"] and fb["source"] says which provider actually wrote the text. The raw answers
 are saved to output/logs/<YYYY-MM>-ai-response.json when the run passes log_dir.
@@ -45,19 +54,18 @@ from typing import Any
 
 import requests
 
-from ..analysis.period import (
-    STATE_LABELS, analyze_period, based_on, low_confidence, period_value, score_text,
-    state as kpi_state,
-)
+from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_text
+from ..analysis.store import store_dept, store_insights
 from ..powerbi.fetch import fmt_value
 from ..settings import read_env
-from .rules import build_feedback
+from .rules import Ctx, build_feedback
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
 # breakdowns whose keys are people's names never leave the machine
 PEOPLE = re.compile(r"execut|employee|attended|staff|agent|caller|photograph|person|people|sales ?man|"
-                    r"user|member|name of", re.I)
+                    r"user|member|name of|customer name|phone|mobile", re.I)
+PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d -]{8,}\d)(?!\d)")
 SECTION_KEYS = ("summary", "went_well", "needs_attention", "recommendations")
 PRIORITIES = ("High", "Medium", "Low")
 
@@ -75,16 +83,6 @@ def _pct_text(p: float | None) -> str | None:
     return None if p is None else f"{p:+.1f}%"
 
 
-def _streak(k: dict, i: int) -> str | None:
-    """'on target 5 months in a row' (the direction of travel is in "momentum")."""
-    on = 0
-    j = i
-    while j >= 0 and kpi_state(k, period_value(k, j, j)) == "good":
-        on += 1
-        j -= 1
-    return f"on target {on} months in a row" if on >= 2 else None
-
-
 def momentum_text(m: dict | None) -> str | None:
     """'worsening 3 months in a row' / 'improving 2 months in a row'."""
     return f"{m['dir']} {m['months']} months in a row" if m else None
@@ -92,13 +90,15 @@ def momentum_text(m: dict | None) -> str | None:
 
 def _flags(k: dict, r: dict) -> list[str]:
     out = []
-    if r["state"] == "to_confirm":
-        out.append("verified number, waiting for an agreed target" if k.get("verified")
-                   else "to confirm against Power BI")
-    if r["state"] == "not_settled":
-        out.append("not settled yet (latest month understated, not scored)")
-    if r["state"] == "baseline_unreliable":
-        out.append("baseline target unreliable (one baseline month over twice the others), not scored")
+    st = r["state"]
+    if st == "to_confirm":
+        out.append("to confirm against Power BI (not judged)")
+    if st == "not_settled":
+        out.append("not settled yet (latest month understated, not judged)")
+    if st == "no_usual":
+        out.append("not enough history for a usual level (not judged)")
+    if st == "action":
+        out.append("data housekeeping: an action item, not a trend")
     if k.get("info"):
         out.append("information only")
     if k.get("error"):
@@ -107,40 +107,69 @@ def _flags(k: dict, r: dict) -> list[str]:
         out.append("no source yet")
     if k.get("snapshot"):
         out.append("current snapshot, not a monthly value")
-    if k.get("target_source") == "baseline":
-        out.append("baseline target (average of recent months), not an agreed target")
     return out
 
 
 def safe_breakdown(b: dict) -> bool:
+    if b.get("people"):
+        return False
     text = f"{b.get('name', '')} {(b.get('src') or {}).get('detail', '')}"
     return not PEOPLE.search(text)
+
+
+def scrub(x: Any) -> Any:
+    """Every string with long digit runs (phone numbers) blanked out: the last safety net."""
+    if isinstance(x, str):
+        return PHONE.sub("[number removed]", x)
+    if isinstance(x, dict):
+        return {k: scrub(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [scrub(v) for v in x]
+    return x
+
+
+def _month_value(k: dict, p: dict | None, mf: list[str]) -> str | None:
+    return f"{fmt_value(p['value'], k['format'])} ({mf[p['month']]})" if p and p["value"] is not None else None
 
 
 def build_input(data: dict, res: dict) -> dict:
     """The summary the AI is given for the analysed period (res = analyze_period(...))."""
     a, b = res["from"], res["to"]
     mf = data["months_full"]
+    ctx = Ctx(data, res)
     period = mf[b] if a == b else f"{mf[a]} – {mf[b]}"
     rng = res.get("compare_range")
-    compare = (f"{mf[rng[0]]}" if rng and rng[0] == rng[1] and 0 <= rng[0] < len(mf)
-               else f"{mf[rng[0]]} – {mf[rng[1]]}" if rng and 0 <= rng[0] and rng[1] < len(mf) else "target")
+    compare = (mf[rng[0]] if rng and rng[0] == rng[1] and 0 <= rng[0] < len(mf)
+               else f"{mf[rng[0]]} – {mf[rng[1]]}" if rng and 0 <= rng[0] and rng[1] < len(mf) else None)
+    si = store_dept(data)
+    store = store_insights(data, res, ctx.base_label) if si is not None else {"facts": {}}
     depts = []
-    for d, rd in zip(data["depts"], res["depts"]):
-        sc, bsc = rd["score"], rd.get("base_score")
+    for di, (d, rd) in enumerate(zip(data["depts"], res["depts"])):
         kpis = []
         for k, r in zip(d["kpis"], rd["kpis"]):
+            if k.get("hidden"):
+                continue
+            six = r.get("six") or None
             item = {
-                "kpi": k["name"], "page": k.get("page"),
+                "kpi": k["name"], "what_it_means": k.get("tip") or None, "block": k.get("block"),
                 "better_when": {"higher": "higher", "lower": "lower", "neutral": "neither"}[k["dir"]],
-                "value": _f(r["value"], k["format"]), "target": _f(r["target"], k["format"]),
-                "status": STATE_LABELS[r["state"]], "points": r["points"],
-                "previous": _f(r["base"], k["format"]), "change": _pct_text(r["delta_pct"]),
-                "change_is": None if r["better"] is None or abs(r["better"]) < 0.05 else
-                ("better" if r["better"] > 0 else "worse"),
+                "value": _f(r["value"], k["format"]),
+                "trend": STATE_LABELS[r["state"]] if r["trend"] else None,
+                "not_judged_because": None if r["trend"] else STATE_LABELS[r["state"]],
+                "usual_level": _f(r.get("usual"), k["format"]),
+                "vs_usual": _pct_text(r.get("vs_usual")),
+                "previous": _f(r["base"], k["format"]), "change_vs_previous": _pct_text(r["delta_pct"]),
             }
-            if a == b and r["state"] != "baseline_unreliable":
-                item["streak"] = _streak(k, b)
+            if six and a == b:
+                item["highest_in_last_6_months"] = _month_value(k, six["high"], mf)
+                item["lowest_in_last_6_months"] = _month_value(k, six["low"], mf)
+                if six["at_high"]:
+                    item["six_months"] = f"{six['months']}-month high"
+                elif six["at_low"]:
+                    item["six_months"] = f"{six['months']}-month low"
+            rec = ctx.record(k)
+            if rec:
+                item["record"] = rec
             if r.get("momentum"):
                 item["momentum"] = momentum_text(r["momentum"])
             fl = _flags(k, r)
@@ -157,49 +186,56 @@ def build_input(data: dict, res: dict) -> dict:
             if rows:
                 bds.append({"breakdown": bd["name"], "top": [{"key": key, "value": _f(v, bd["format"])}
                                                             for key, v in rows[:bd.get("top", 5)]]})
+        sm = rd["summary"]
         dept = {
             "department": d["name"], "owner_role": d.get("owner") or None,
-            "score": sc["score"], "score_working": score_text(sc),
-            "based_on": based_on(sc) or None, "low_confidence": low_confidence(sc),
-            "previous_score": bsc["score"] if bsc else None,
-            "counts": {STATE_LABELS[s]: n for s, n in rd["counts"].items() if n},
+            "summary": summary_text(sm), "verdict": sm["verdict"],
+            "few_kpis_judged": True if sm["few"] else None,
+            "trust": trust_text(rd["trust"]),
             "note": d.get("note"), "kpis": kpis, "breakdowns": bds or None,
+            "store_insights": (store["facts"] or None) if di == si else None,
         }
         depts.append({x: v for x, v in dept.items() if v is not None})
-    osc, obase = res["score"], res.get("base_score")
-    return {
+    osm = res["summary"]
+    return scrub({
         "period": period, "compared_with": compare,
-        "overall": {"score": osc["score"], "score_working": score_text(osc),
-                    "previous_score": obase["score"] if obase else None,
-                    "counts": {STATE_LABELS[s]: n for s, n in res["counts"].items() if n}},
-        "scoring_rules": "On track 1 point, Watch 0.5, Off track 0. Score = points / scored KPIs x 100. "
-                         "75+ healthy, 50+ needs attention, below 50 at risk. A department score based on "
-                         "fewer than 3 KPIs is low confidence.",
+        "overall": {"summary": summary_text(osm), "verdict": osm["verdict"], "trust": trust_text(res["trust"])},
+        "how_to_read": "There are no targets. Each KPI is compared with its own history. usual_level = average of "
+                       "the 3 months before the period. trend: Better / Worse = further than the KPI's steady band "
+                       "(usually 5%) from its usual level, the good / bad way; Steady = within it; Up / Down for KPIs "
+                       "that are neither good nor bad. previous = the comparison period, change_vs_previous its "
+                       "change. momentum = moved the better or worse way 2+ months in a row.",
         "departments": depts,
-    }
+    })
 
 
 # ---------- the prompt ----------
 SYSTEM = """You write the monthly performance review for King of Cards' management.
 You are given a JSON summary that was already computed from Power BI. Write the review from it.
+There are no targets: every KPI is compared with its own usual level (the average of the 3 months
+before), with the previous month, and with its best and lowest month of the last 6.
 
 Rules:
 - Use only the numbers in the input, written as they appear there (you may round to fewer decimals,
   or write ₹ amounts in lakh / crore). Never calculate a new number: no sums, differences, averages,
   ratios or projections.
-- Flag items marked "to confirm", "not settled yet" or "low confidence" as such; never present them
-  as firm results. Baseline targets are averages of recent months, not agreed targets.
+- Talk in terms of "below its usual level", "above usual", "best month since ...", "up 12.1% from
+  October". Never write "target", "goal", "on track", "off track" or "missed" (the KPI name "Missed
+  calls" is fine).
+- top priorities are the KPIs marked Worse (biggest gap to usual first); wins are the ones marked
+  Better. KPIs marked Up / Down are neither good nor bad: describe them, never judge them.
+- Flag items marked "to confirm", "not settled yet" or "not enough history" as such; never present
+  them as firm results. Data housekeeping items are actions to fix the source data, not trends.
 - "momentum" says a KPI moved the better (improving) or worse (worsening) way for 2+ months in a
-  row. Mention worsening momentum even when the KPI is still on target (a slide to watch).
+  row. Mention worsening momentum even when the KPI is still Steady (a slide to watch).
 - Trend words are reserved: write "momentum", "in a row", "streak", "consecutive" or "for N months"
-  ONLY about a KPI whose input has a "momentum" value (or, for "on target N months in a row", a
-  "streak" value), with exactly that KPI's direction (improving / worsening) and month count.
-  A one-month change is "down 35.0% from October" / "up 12.1% from October", never "momentum".
-  Never write "6-month high", "lowest in N months" or similar unless the input marks it for that KPI.
-- Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and say what
-  they suggest, using the given numbers only.
+  ONLY about a KPI whose input has a "momentum" value, with exactly that direction and month count.
+  Write "6-month high / low", "best month since ...", "highest on record" ONLY about a KPI whose input
+  has that "six_months" or "record" value.
+- Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and use the
+  store_insights lines; say what they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.
-- Refer to people only by the role given in owner_role.
+- Refer to people only by the role given in owner_role; never name staff.
 - Answer with JSON only, in exactly the requested shape. "sections" has one entry per department,
   keyed by the exact department name. action_plan priority is High, Medium or Low."""
 
@@ -411,19 +447,30 @@ def check_numbers(fb: dict, inp: dict) -> list[str]:
     return bad
 
 
-# ---------- wording: trend claims must match the input ----------
+# ---------- wording: no target talk; trend claims must match the input ----------
 _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
               "ten": 10, "eleven": 11, "twelve": 12}
-_N = r"(\d+|" + "|".join(_NUM_WORDS) + r")"
-TREND = re.compile(r"\bmomentum\b|\bin a row\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
-                   rf"\bfor (?:the (?:last|past) )?{_N}(?: straight| consecutive| successive)? months\b|"
-                   rf"\b{_N}[- ]month (?:high|low)s?\b|\b(?:highest|lowest|best|worst) (?:level )?(?:in|for) "
-                   rf"{_N} months\b|\b(?:highest|lowest) (?:in|for) (?:six|half a year)", re.I)
-HIGH_LOW = re.compile(r"month (?:high|low)|\b(?:highest|lowest|best|worst) (?:level )?(?:in|for) ", re.I)
-COUNT = re.compile(rf"\b{_N}(?:[- ](?:straight|consecutive|successive))?[- ]months?\b", re.I)
-IMPROVING = re.compile(r"\bimprov|\bbetter\b|\bstrengthen|\bgain(?:ing|ed)\b", re.I)
-WORSENING = re.compile(r"\bworsen|\bworse\b|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken", re.I)
-ON_TARGET = re.compile(r"\bon (?:target|track)\b", re.I)
+_N = r"(?:\d+|" + "|".join(_NUM_WORDS) + r")"
+BANNED = re.compile(r"\btargets?\b|\btargeted\b|\bgoals?\b|\bon[- ]track\b|\boff[- ]track\b|"
+                    r"\bmissed\b(?! calls?\b)", re.I)
+MOMENTUM = re.compile(r"\bmomentum\b|\bin a row\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
+                      rf"\bfor (?:the (?:last|past) )?{_N}(?: straight| consecutive| successive)? months\b", re.I)
+HIGH_LOW = re.compile(rf"\b{_N}[- ]month (?:high|low)s?\b|"
+                      rf"\b(?:highest|lowest|best|worst)(?: month| level| value)?(?: (?:in|for) (?:the (?:last|past) )?"
+                      rf"{_N} months\b| since\b| on record\b| ever\b| in (?:six months|half a year)\b)|"
+                      r"\brecord (?:high|low)\b|\ball[- ]time (?:high|low)\b", re.I)
+TREND = re.compile(f"{MOMENTUM.pattern}|{HIGH_LOW.pattern}", re.I)
+SIX_N = re.compile(rf"\b({_N})[- ]month (?:high|low)s?\b", re.I)
+COUNT = re.compile(rf"\b({_N})(?:[- ](?:straight|consecutive|successive))?[- ]months?\b", re.I)
+IMPROVING = re.compile(r"\bimprov|\bstrengthen|\bgain(?:ing|ed)\b", re.I)
+WORSENING = re.compile(r"\bworsen|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken", re.I)
+HIGH_WORD = re.compile(r"\bhigh(?:est)?\b|\bpeak\b", re.I)
+LOW_WORD = re.compile(r"\blow(?:est)?\b", re.I)
+BEST_WORD = re.compile(r"\bbest\b", re.I)
+WORST_WORD = re.compile(r"\bworst\b", re.I)
+MONTHS = ("January|February|March|April|May|June|July|August|September|October|November|December|"
+          "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec")
+SINCE = re.compile(rf"\bsince ((?:{MONTHS})\b(?: \d{{4}})?)", re.I)
 SENTENCE = re.compile(r"(?<=[.!?;])\s+")
 
 
@@ -432,45 +479,68 @@ def _count(word: str) -> int:
 
 
 def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
-    """KPI name (lower case) -> [{dept, name, momentum: (dir, months) | None, streak: n | None, marks}]."""
+    """KPI name (lower case) -> [{dept, name, momentum: (dir, months) | None, high, low, since, six_n}].
+    high / low: the input marks this month as a high / low (six_months or record); since: the record's
+    'since <month>' text; six_n: the N of six_months' "N-month high / low"."""
     facts: dict[str, list[dict]] = {}
     for d in inp.get("departments") or []:
         for k in d.get("kpis") or []:
             m = re.match(r"(improving|worsening) (\d+) months", k.get("momentum") or "")
-            s = re.match(r"on target (\d+) months", k.get("streak") or "")
-            marks = " ".join(str(v) for v in k.values() if isinstance(v, str))
+            six, rec, bw = k.get("six_months") or "", (k.get("record") or "").lower(), k.get("better_when")
+            high = six.endswith("high") or "highest" in rec or ("best month" in rec and bw == "higher")
+            low = six.endswith("low") or "lowest" in rec or ("best month" in rec and bw == "lower")
+            sm = re.search(r"since (.+)$", k.get("record") or "")
+            sn = re.match(r"(\d+)-month", six)
             facts.setdefault(k["kpi"].lower(), []).append({
-                "dept": d.get("department"), "name": k["kpi"],
+                "dept": d.get("department"), "name": k["kpi"], "better_when": bw,
                 "momentum": (m.group(1), int(m.group(2))) if m else None,
-                "streak": int(s.group(1)) if s else None, "high_low": bool(HIGH_LOW.search(marks))})
+                "high": high, "low": low, "since": sm.group(1) if sm else None,
+                "six_n": int(sn.group(1)) if sn else None})
     return facts
+
+
+def _high_low_problem(seg: str, f: dict) -> str | None:
+    name, bw = f["name"], f["better_when"]
+    if not (f["high"] or f["low"]):
+        return f"no high, low or record is marked in the input for {name}"
+    want_high = bool(HIGH_WORD.search(seg)) or (bool(BEST_WORD.search(seg)) and bw == "higher") \
+        or (bool(WORST_WORD.search(seg)) and bw == "lower")
+    want_low = bool(LOW_WORD.search(seg)) or (bool(BEST_WORD.search(seg)) and bw == "lower") \
+        or (bool(WORST_WORD.search(seg)) and bw == "higher")
+    if (BEST_WORD.search(seg) or WORST_WORD.search(seg)) and bw == "neither":
+        return f"{name} is neither good nor bad: no best / worst month"
+    if want_high and not want_low and not f["high"]:
+        return f"{name} is marked as a low in the input, not a high"
+    if want_low and not want_high and not f["low"]:
+        return f"{name} is marked as a high in the input, not a low"
+    for m in SIX_N.finditer(seg):
+        if f["six_n"] is None or _count(m.group(1)) != f["six_n"]:
+            got = f"a {f['six_n']}-month high / low" if f["six_n"] else "no N-month high / low"
+            return f"{name} has {got} in the input, not {m.group(0)}"
+    sm = SINCE.search(seg)
+    if sm and f["since"] and sm.group(1).split()[0][:3].lower() != f["since"].split()[0][:3].lower():
+        return f"{name}'s record is since {f['since']}, not since {sm.group(1)}"
+    return None
 
 
 def _claim_problem(seg: str, f: dict) -> str | None:
     """Why this KPI's text segment (which has a trend word) doesn't match the KPI's input, or None."""
-    name, mom, streak = f["name"], f["momentum"], f["streak"]
-    if HIGH_LOW.search(seg) and not f["high_low"]:
-        return f"no high/low over several months is marked in the input for {name}"
-    has_mom_word = bool(re.search(r"\bmomentum\b", seg, re.I))
-    up, down, on = bool(IMPROVING.search(seg)), bool(WORSENING.search(seg)), bool(ON_TARGET.search(seg))
-    counts = [_count(m.group(1)) for m in COUNT.finditer(seg)]
-    if mom is None and streak is None:
-        return f"{name} has no momentum or streak in the input"
-    if (has_mom_word or up or down) and mom is None and not (on and streak is not None and not has_mom_word):
+    if HIGH_LOW.search(seg):
+        p = _high_low_problem(seg, f)
+        if p:
+            return p
+    if not MOMENTUM.search(seg):
+        return None
+    name, mom = f["name"], f["momentum"]
+    if mom is None:
         return f"{name} has no momentum in the input"
-    if mom is not None and ((up and not down and mom[0] != "improving") or (down and not up and mom[0] != "worsening")):
+    up, down = bool(IMPROVING.search(seg)), bool(WORSENING.search(seg))
+    if (up and not down and mom[0] != "improving") or (down and not up and mom[0] != "worsening"):
         return f"{name}'s momentum is {mom[0]} {mom[1]} months, not {'improving' if up else 'worsening'}"
-    allowed = set()
-    if mom is not None and (has_mom_word or up or down or not on):
-        allowed.add(mom[1])
-    if streak is not None and (on or not (has_mom_word or up or down)):
-        allowed.add(streak)
-    if not allowed:          # only "on target" words but no streak, or the like
-        return f"{name} has no streak in the input" if streak is None else f"{name} has no momentum in the input"
-    wrong = [c for c in counts if c not in allowed]
+    counted = HIGH_LOW.sub(" ", seg)          # "a 6-month high" is not a month count of the momentum
+    wrong = [c for c in (_count(m.group(1)) for m in COUNT.finditer(counted)) if c != mom[1]]
     if wrong:
-        want = " / ".join(f"{n} months" for n in sorted(allowed))
-        return f"{name} is {want} in the input, not {wrong[0]} months"
+        return f"{name} is {mom[1]} months in the input, not {wrong[0]} months"
     return None
 
 
@@ -482,54 +552,93 @@ def _name_pattern(name: str) -> str:
 
 
 def _names_regex(facts: dict[str, list[dict]], first_dept: str | None) -> tuple[re.Pattern, list[str]]:
-    """One regex over all KPI names, longest first; in a department's section its own KPIs come first
-    (so 'Cancelled orders' in Production Workflow is its 'Cancelled', not Amazon's 'Cancelled Orders')."""
+    """One regex over all KPI names, longest first; in a department's section its own KPIs come first."""
     keys = sorted(facts, key=lambda n: (not any(f["dept"] == first_dept for f in facts[n]), -len(n)))
-    rx = re.compile("|".join(f"(?<!\\w)(?P<k{i}>{_name_pattern(facts[k][0]['name'])})(?!\\w)"
+
+    def pattern(name: str) -> str:
+        # "Leads (messages)" is also written "leads": the name without its bracket, unless that is a KPI too
+        base = re.sub(r"\s*\([^)]*\)$", "", name)
+        if base != name and len(base) >= 4 and base.lower() not in facts:
+            return f"{_name_pattern(name)}|{_name_pattern(base)}"
+        return _name_pattern(name)
+    rx = re.compile("|".join(f"(?<!\\w)(?P<k{i}>{pattern(facts[k][0]['name'])})(?!\\w)"
                              for i, k in enumerate(keys)), re.I)
     return rx, keys
 
 
-def check_wording(fb: dict, inp: dict) -> list[str]:
-    """Sentences that use trend words (momentum, in a row, streak, consecutive, for N months, N-month
-    high/low) about a KPI whose input doesn't say so, or with the wrong direction or month count.
+def banned_words(fb: dict) -> list[str]:
+    """Sentences that talk about targets (target, goal, on / off track, missed)."""
+    bad = []
+    for path, text in _texts(fb):
+        for sentence in SENTENCE.split(text):
+            m = BANNED.search(sentence)
+            if m:
+                bad.append(f"{sentence.strip()!r} (says {m.group(0)!r}; there are no targets) in {path}")
+    return bad
 
-    Each trend word belongs to the KPI named before it in the sentence (or the first one named, when the
-    sentence starts with it). A name used in several departments matches if any of them fits (the
+
+def check_wording(fb: dict, inp: dict) -> list[str]:
+    """Sentences that talk about targets, or use trend words (momentum, in a row, streak, for N months,
+    N-month high/low, best month since ...) about a KPI whose input doesn't say so, or with the wrong
+    direction, month count or month.
+
+    Each trend word belongs to the KPI named before it in the sentence; when that doesn't fit, the last
+    trend phrase before the next KPI name may belong to that next KPI ("a 6-month high ad spend"). A trend word before the first KPI
+    name passes if some KPI of the section's department (or of a department named there) fits it. A name used in several departments matches if any of them fits (the
     department of a section is preferred)."""
+    bad = banned_words(fb)
     facts = _kpi_facts(inp)
     if not facts:
-        return []
+        return bad
     regexes: dict[str | None, tuple[re.Pattern, list[str]]] = {}
     depts = [d.get("department") for d in inp.get("departments") or []]
-    bad = []
     for path, text in _texts(fb):
         sec_dept = next((d for d in depts if d and path.startswith(f"sections.{d}.")), None)
         if sec_dept not in regexes:
             regexes[sec_dept] = _names_regex(facts, sec_dept)
         names, keys = regexes[sec_dept]
+
+        def _fits(seg: str, key: str, sec_dept=sec_dept) -> str | None:
+            """None if one of the KPIs with this name fits every claim in seg, else the first problem."""
+            cands = [f for f in facts[key] if f["dept"] == sec_dept] or facts[key]
+            problems = [_claim_problem(seg, f) for f in cands]
+            return problems[0] if all(problems) else None
         for sentence in SENTENCE.split(text):
             if not TREND.search(sentence):
                 continue
             hits = list(names.finditer(sentence))
-            if not hits:
-                continue
+            # Text before the first KPI name ("Customer Support answered 10,765 chats (highest on record)")
+            # is about a KPI not named as such: it passes if a KPI of that department supports the claim.
+            pre = sentence[:hits[0].start()] if hits else sentence
+            if TREND.search(pre):
+                dept = sec_dept or next((d for d in depts if d and d.lower() in pre.lower()), None)
+                cands = [f for fs in facts.values() for f in fs if dept is None or f["dept"] == dept]
+                problems = [_claim_problem(pre, f) for f in cands] or ["no KPI to match"]
+                if all(problems):
+                    bad.append(f"{sentence.strip()!r} (a trend word before any KPI is named, and no KPI"
+                               f"{' of ' + dept if dept else ''} in the input fits it) in {path}")
             for n, h in enumerate(hits):
-                start = 0 if n == 0 else h.start()
+                start = h.start()
                 end = hits[n + 1].start() if n + 1 < len(hits) else len(sentence)
                 seg = sentence[start:end]
                 if not TREND.search(seg):
                     continue
-                cands = facts[keys[int(h.lastgroup[1:])]]
-                cands = [f for f in cands if f["dept"] == sec_dept] or cands
-                problems = [_claim_problem(seg, f) for f in cands]
-                if all(problems):
-                    bad.append(f"{sentence.strip()!r} ({problems[0]}) in {path}")
+                problems = _fits(seg, keys[int(h.lastgroup[1:])])
+                if problems and n + 1 < len(hits):
+                    # "... alongside a 6-month high ad spend": the last trend phrase may describe the KPI
+                    # named right after it
+                    cut = list(TREND.finditer(seg))[-1].start()
+                    head, tail = seg[:cut], seg[cut:]
+                    if (not TREND.search(head) or not _fits(head, keys[int(h.lastgroup[1:])])) \
+                            and not _fits(tail, keys[int(hits[n + 1].lastgroup[1:])]):
+                        problems = None
+                if problems:
+                    bad.append(f"{sentence.strip()!r} ({problems}) in {path}")
     return bad
 
 
 class WordingError(FeedbackError):
-    """A trend claim (momentum, in a row, ...) that the input doesn't support: one retry, then rules."""
+    """Target talk, or a trend claim the input doesn't support: one retry, then rules."""
 
 
 class ShapeError(FeedbackError):
@@ -612,7 +721,7 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
         raise NumberError(f"{len(bad)} number(s) not in the input: " + "; ".join(bad[:5]))
     bad = check_wording(fb, inp)
     if bad:
-        raise WordingError(f"{len(bad)} sentence(s) with a trend the input doesn't support: " + "; ".join(bad[:5]))
+        raise WordingError(f"{len(bad)} sentence(s) with target talk or a trend the input doesn't support: " + "; ".join(bad[:5]))
     # --- fill the gaps ---
     rules = rules or {}
     rsec = rules.get("sections") or {}
@@ -657,11 +766,13 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
 # ---------- entry point ----------
 RETRY_NOTE = ("\n\nYour previous answer could not be used: {reason}. Return the complete review again as "
               "one JSON object, in exactly the requested shape, with every key present (lists may be empty).")
-WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. Use \"momentum\", \"in a row\", "
-                "\"streak\", \"consecutive\" and \"for N months\" only for KPIs whose input has a momentum (or "
-                "streak) value, with exactly that direction and month count; describe a one-month change as "
-                "\"up/down X% from <previous month>\". Return the complete review again as one JSON object, in "
-                "exactly the requested shape, with every key present.")
+WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. There are no targets: never write "
+                "\"target\", \"goal\", \"on track\", \"off track\" or \"missed\"; compare with the usual level, the "
+                "previous month and the best / lowest month instead. Use \"momentum\", \"in a row\", \"streak\", "
+                "\"consecutive\" and \"for N months\" only for KPIs whose input has a momentum value, with exactly "
+                "that direction and month count, and \"6-month high / low\" or \"best month since ...\" only where "
+                "the input has that six_months or record value. Return the complete review again as one JSON object, "
+                "in exactly the requested shape, with every key present.")
 
 
 def save_responses(path: Path | None, provider: str, model: str, attempts: list[dict]) -> Path | None:
@@ -736,6 +847,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
           "ai_provider": provider, "ai_model": model or None, "ai_attempts": len(attempts), "ai_fixes": fixes,
           "ai_retry_reasons": retry_reasons,
           "ai_response_file": rules.get("ai_response_file"),
+          "wins": rules.get("wins") or [],             # the KPIs marked Better: facts, from the rules
           "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
     for name, s in fb["sections"].items():
         s["housekeeping"] = rules["sections"][name]["housekeeping"]

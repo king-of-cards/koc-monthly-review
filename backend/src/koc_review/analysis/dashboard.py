@@ -2,21 +2,25 @@
 
 Input: a fetch result (output/fetch/<end>.json) and the config. Missing values stay null.
 
-Shape (version 2):
+Shape (version 3):
   month_keys / months / months_full   one entry per month, oldest first
   data_range {first, last}            month indexes with any data
   default {from, to, compare}         the period the written feedback describes
   depts[]  name, report, owner,
            pages[] {name, note, confirm}               every configured page, in order
+           blocks[]                                    display groups in order (a KPI's block, else its page)
   problems[]                          reports / KPIs that failed in a `run` (shown as a notice); optional
   depts[].error                       the whole report failed to fetch (its KPIs carry the error too)
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
-           kpis[]  name, page, format, dir, combine, target, target_source, target_basis, warn, scored, confirm, verified, priority, snapshot, info,
-                   settle (months), settled_to (last month index that is settled; null = all),
-                   unavailable, error, note, values[], num[]/den[] (ratios),
+           kpis[]  name, key, tip, page, block, format, dir, combine, steady (%), judged, confirm, verified,
+                   priority, snapshot, info, housekeeping, settle (months), settled_to (last month index that
+                   is settled; null = all), unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
            breakdowns[] name, page, format, combine, top, src, error, rows [[month, key, value]]
-  fb       written feedback for the default period (rules, until AI feedback exists)
+           segments[]   key, name, page, block, people, tip, note, confirm, columns [{key, name, format,
+                        ratio, same_as, tip}], sort_by, rank_by, rank_min, movers_by, src, error,
+                        rows [[month, key, [value per column]]]
+  fb       written feedback for the default period
 Hidden helper KPIs are left out: ratios carry their numerator / denominator series.
 """
 from __future__ import annotations
@@ -43,28 +47,27 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
     by_name = {d["name"]: d for d in result["departments"]}
     depts = []
     for cd in config.departments:
-        fd = by_name.get(cd.name, {"kpis": [], "breakdowns": [], "error": "not fetched"})
-        fk = {k["name"]: k for k in fd["kpis"]}
+        fd = by_name.get(cd.name, {"kpis": [], "breakdowns": [], "segments": [], "error": "not fetched"})
+        fk = {k.get("key") or k["name"]: k for k in fd["kpis"]}
         kpis = []
         for k in cd.kpis:
             if k.hidden:
                 continue
-            r = fk.get(k.name) or {"values": None, "error": fd.get("error") or "not fetched"}
-            src_detail = r.get("source") or ""
+            r = fk.get(k.key) or {"values": None, "error": fd.get("error") or "not fetched"}
             kpis.append({
-                "name": k.name, "page": k.page, "format": k.format, "dir": k.direction,
-                "combine": k.combine, "target": k.target, "warn": k.warn_pct, "scored": k.scored,
-                "target_source": k.target_source or None, "target_basis": k.target_basis or None,
+                "name": k.name, "key": k.key, "tip": k.tip or None, "page": k.page, "block": k.block or k.page,
+                "format": k.format, "dir": k.direction, "combine": k.combine, "steady": k.steady_pct,
+                "judged": k.judged,
                 "confirm": bool(r.get("confirm") or k.confirm), "verified": bool(r.get("verified", k.verified)),
-                "priority": k.priority,
+                "priority": k.priority, "housekeeping": k.housekeeping,
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "settle": k.settle_months or None,
                 "settled_to": len(keys) - 1 - k.settle_months if k.settle_months else None,
                 "values": r.get("values"),
                 **({"num": r.get("numerator"), "den": r.get("denominator")} if k.ratio else {}),
-                "src": {"detail": src_detail, "filters": r.get("filters") or [], "date_column": k.date_column,
-                        "date_guessed": bool(r.get("date_guessed", k.date_guessed))},
+                "src": {"detail": r.get("source") or "", "filters": r.get("filters") or [],
+                        "date_column": k.date_column, "date_guessed": bool(r.get("date_guessed", k.date_guessed))},
             })
         bds = []
         fb_by = {b["name"]: b for b in fd.get("breakdowns", [])}
@@ -77,17 +80,37 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                         "src": {"detail": f"{r.get('source', '')} by {b.by}".strip(),
                                 "date_column": b.date_column, "date_guessed": b.date_guessed},
                         "rows": rows})
+        segs = []
+        fs_by = {s.get("key"): s for s in fd.get("segments", []) or []}
+        for s in cd.segments:
+            r = fs_by.get(s.key, {})
+            ckeys = [c.key for c in s.columns]
+            rows = [[keys.index(x["month"]), x["key"], [x["values"].get(c) for c in ckeys]]
+                    for x in (r.get("rows") or []) if x["month"] in keys]
+            segs.append({"key": s.key, "name": s.name, "page": s.page, "block": s.block or s.page,
+                         "people": s.people, "tip": s.tip or None, "note": s.note or None, "confirm": s.confirm,
+                         "columns": [{"key": c.key, "name": c.name, "format": c.format,
+                                      "ratio": list(c.ratio) if c.ratio else None,
+                                      "same_as": list(c.same_as) if c.same_as else None, "tip": c.tip or None}
+                                     for c in s.columns],
+                         "sort_by": s.sort_by, "rank_by": s.rank_by or None,
+                         "rank_min": list(s.rank_min) if s.rank_min else None, "movers_by": s.movers_by or None,
+                         "error": r.get("error") or (None if r else fd.get("error") or "not fetched"),
+                         "src": {"detail": r.get("source") or "", "date_column": s.date_column,
+                                 "date_guessed": s.date_guessed},
+                         "rows": rows})
         notes = {n.page: n for n in cd.page_notes}
         pages = [{"name": p, "note": notes[p].note if p in notes else None,
                   "confirm": notes[p].confirm if p in notes else False} for p in cd.pages]
+        blocks = list(dict.fromkeys([k["block"] for k in kpis] + [s["block"] for s in segs]))
         depts.append({"name": cd.name, "report": cd.report, "owner": cd.owner, "error": fd.get("error"),
                       "data_starts": cd.data_starts or None, "note": cd.note or None,
-                      "pages": pages, "kpis": kpis, "breakdowns": bds})
+                      "pages": pages, "blocks": blocks, "kpis": kpis, "breakdowns": bds, "segments": segs})
 
     rng = _data_range(depts, len(keys))
     last = rng["last"] if rng["last"] is not None else len(keys) - 1
     data = {
-        "version": 2,
+        "version": 3,
         "month_keys": keys,
         "months": [_label(k, False) for k in keys],
         "months_full": [_label(k, True) for k in keys],

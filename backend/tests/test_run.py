@@ -45,13 +45,15 @@ def test_dry_run_with_a_failing_report_is_partial(setup):
     assert con.execute("SELECT month, status FROM runs").fetchall() == [("2026-11", "partial")]
     assert con.execute("SELECT COUNT(*) FROM kpi_values").fetchone()[0] > 0
     m = read_eml(out / "email" / "2026-11.eml")
-    assert m["Subject"].startswith("KOC Monthly Review – November 2026 – Health")
+    assert m["Subject"] == "KOC Monthly Review – November 2026 – Better 1 · Steady 2 · Worse 0"
+    assert rr.summary == "Better 1 · Steady 2 · Worse 0"
     assert "Missing: report failed" in m.get_body(("html",)).get_content()
     assert [a.get_filename() for a in m.iter_attachments()] == ["2026-11-dashboard.html"]
     admin = read_eml(out / "email" / "2026-11-failure.eml")
     assert admin["To"] == "it@example.com" and "finished with problems" in admin["Subject"]
     log = rr.log_file.read_text(encoding="utf-8")
-    assert "Overall health" in log and "Finished: partial (exit 1)" in log
+    assert "Overall vs usual level: Better 1 · Steady 2 · Worse 0" in log and "Finished: partial (exit 1)" in log
+    assert "  Shop: Better 1 · Steady 2 · Worse 0" in log
     assert not (out / "run.lock").exists()                         # released
     assert "tok" not in log                                        # no tokens in the log
 

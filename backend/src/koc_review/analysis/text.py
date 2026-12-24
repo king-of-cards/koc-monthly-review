@@ -1,11 +1,10 @@
-"""Plain-text status table for a period (the `analyze` command)."""
+"""Plain-text trend table for a period (the `analyze` command): every KPI vs its usual level."""
 from __future__ import annotations
 
 from ..powerbi.fetch import fmt_value
-from .period import STATE_LABELS, score_text
+from .period import STATE_LABELS, summary_text
 
-COMPARE_LABELS = {"prev": "previous period", "ly": "same period last year", "target": "target",
-                  "custom": "custom range"}
+COMPARE_LABELS = {"prev": "previous period", "ly": "same period last year", "custom": "custom range"}
 
 
 def period_label(data: dict, a: int, b: int) -> str:
@@ -15,10 +14,8 @@ def period_label(data: dict, a: int, b: int) -> str:
     return full[a] if a == b else f"{full[a]} – {full[b]}"
 
 
-def _change(r: dict) -> str:
-    if r["base"] is None or r["delta_pct"] is None:
-        return "no data"
-    return f"{r['delta_pct']:+.1f}%"
+def _pct(p: float | None) -> str:
+    return "" if p is None else f"{p:+.1f}%"
 
 
 def format_period(data: dict, res: dict) -> str:
@@ -27,15 +24,17 @@ def format_period(data: dict, res: dict) -> str:
     if res["compare_range"]:
         head += f" ({period_label(data, *res['compare_range'])})"
     lines = [head, "=" * len(head)]
-    sc = res["score"]
-    lines.append(f"Overall health: {sc['score']}/100 ({score_text(sc)})" if sc["score"] is not None
-                 else "Overall health: not scored (no KPI has a target and data yet)")
+    sm = res["summary"]
+    lines.append(f"Overall vs usual level: {summary_text(sm)} – {sm['verdict']}")
+    lines.append(f"{'':36}{'This period':>16}  {'Change':>8}  {'Usual level':>16}  {'vs usual':>8}  Trend")
     for d, rd in zip(data["depts"], res["depts"]):
-        s = rd["score"]
-        lines += ["", f"{d['name']}  ({d['report']})  "
-                      + (f"health {s['score']}/100 ({score_text(s)})" if s["score"] is not None else "not scored")]
+        s = rd["summary"]
+        lines += ["", f"{d['name']}  ({d['report']})  {summary_text(s)} – {s['verdict']}"]
         for k, r in zip(d["kpis"], rd["kpis"]):
-            pts = "" if r["points"] is None else f"{r['points']:g} pt"
-            lines.append(f"  {k['name'][:34]:<34} {fmt_value(r['value'], k['format']) if r['value'] is not None else 'no data':>16}"
-                         f"  {_change(r):>9}  {STATE_LABELS[r['state']]:<22} {pts}".rstrip())
+            val = fmt_value(r["value"], k["format"]) if r["value"] is not None else "no data"
+            usual = fmt_value(r["usual"], k["format"]) if r.get("usual") is not None else "—"
+            mom = r.get("momentum")
+            arrow = f" {'▲' if mom['dir'] == 'improving' else '▼'}{mom['months']}" if mom else ""
+            lines.append(f"  {k['name'][:34]:<34}{val:>16}  {_pct(r['delta_pct']):>8}  {usual:>16}  "
+                         f"{_pct(r.get('vs_usual')):>8}  {STATE_LABELS[r['state']]}{arrow}".rstrip())
     return "\n".join(lines)

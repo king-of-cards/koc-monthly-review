@@ -1,17 +1,24 @@
-"""Period analysis: combine rules, null handling, states, points, score working, comparisons."""
+"""Period analysis: combine rules, null handling, usual level, trend words, six-month best / lowest,
+momentum, department summaries and comparisons. There are no targets."""
 import pytest
 
 from koc_review.analysis.period import (
-    analyze_kpi, analyze_period, compare_range, js_round, period_target, period_value,
-    score, score_text, state,
+    STATE_LABELS, analyze_kpi, analyze_period, compare_range, js_round, momentum, period_value,
+    segment_period, six_months, state, summary, summary_text, trust_text, usual_level, verdict,
 )
 
 
 def kpi(**kw):
-    base = {"name": "K", "combine": "sum", "dir": "higher", "target": None, "warn": 10,
-            "scored": True, "values": None}
+    base = {"name": "K", "key": "k", "combine": "sum", "dir": "higher", "steady": 5, "values": None}
     base.update(kw)
     return base
+
+
+def trend(values, **kw):
+    """State of the KPI's last month."""
+    k = kpi(values=values, **kw)
+    i = len(values) - 1
+    return analyze_kpi(k, i, i)["state"]
 
 
 # ---- combine rules -------------------------------------------------------------------------
@@ -35,60 +42,115 @@ def test_missing_data_is_none_never_zero():
     assert period_value(kpi(values=None), 0, 1)["value"] is None
     assert period_value(kpi(combine="ratio", num=[0], den=[0]), 0, 0)["value"] is None
     assert period_value(kpi(combine="ratio", num=None, den=[4]), 0, 0)["value"] is None
-    # months outside the data (before the first month) are missing, not 0
     assert period_value(kpi(values=[5]), -3, -1)["value"] is None
-    # a real 0 stays 0
     assert period_value(kpi(values=[0, None]), 0, 1)["value"] == 0
 
 
-def test_sum_target_scales_with_months_that_have_data():
-    k = kpi(values=[10, None, 10], target=8)
-    assert period_target(k, period_value(k, 0, 2)) == 16
-    k = kpi(values=[10, None, 10], target=8, combine="average")
-    assert period_target(k, period_value(k, 0, 2)) == 8
+# ---- usual level ---------------------------------------------------------------------------
+
+def test_usual_level_is_the_average_of_the_three_months_before():
+    k = kpi(values=[10, 20, 30, 40, 99])
+    u = usual_level(k, 4, period_value(k, 4, 4))
+    assert u == {"value": 30, "have": 3, "from": 1, "to": 3}       # months 1-3, not month 0 or 4
 
 
-# ---- states and points ---------------------------------------------------------------------
+def test_usual_level_needs_two_months_with_data():
+    k = kpi(values=[None, None, 30, 40])
+    assert usual_level(k, 3, period_value(k, 3, 3))["value"] is None        # only month 2
+    k = kpi(values=[None, 20, 30, 40])
+    assert usual_level(k, 3, period_value(k, 3, 3))["value"] == 25         # months 1 and 2
+    k = kpi(values=[5, 6])
+    assert usual_level(k, 1, period_value(k, 1, 1))["value"] is None        # only 1 month before the data starts
+    assert trend([5, 6]) == "no_usual" and STATE_LABELS["no_usual"] == "Not enough history"
 
-@pytest.mark.parametrize("value,target,direction,expected", [
-    (100, 100, "higher", "good"),
-    (95, 100, "higher", "watch"),
-    (90, 100, "higher", "watch"),   # exactly at the warn line
-    (89, 100, "higher", "bad"),
-    (100, 100, "lower", "good"),
-    (105, 100, "lower", "watch"),
-    (120, 100, "lower", "bad"),
+
+def test_usual_level_of_a_ratio_is_recomputed_from_its_parts():
+    k = kpi(combine="ratio", num=[1, 9, 2, 5], den=[10, 30, 10, 10])
+    # (1 + 9 + 2) / (10 + 30 + 10) = 0.24, not the mean of 0.1, 0.3, 0.2 (0.2)
+    assert usual_level(k, 3, period_value(k, 3, 3))["value"] == pytest.approx(0.24)
+    k = kpi(combine="ratio", num=[1, 9, 2, 5], den=[10, 0, 10, 10])         # a month with no denominator
+    assert usual_level(k, 3, period_value(k, 3, 3)) == {"value": pytest.approx(0.15), "have": 2, "from": 0, "to": 2}
+
+
+def test_usual_level_of_a_summed_kpi_scales_with_the_months_in_the_period():
+    k = kpi(values=[10, 10, 10, 12, None, 12])
+    pv = period_value(k, 3, 5)                       # 2 months with data
+    assert usual_level(k, 3, pv)["value"] == 20      # monthly usual 10 x 2 months
+    k = kpi(values=[10, 10, 10, 12, None, 12], combine="average")
+    assert usual_level(k, 3, period_value(k, 3, 5))["value"] == 10
+
+
+# ---- trend words ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("last,direction,expected", [
+    (110, "higher", "better"),
+    (105, "higher", "steady"),      # exactly at the 5% line
+    (95, "higher", "steady"),
+    (94, "higher", "worse"),
+    (90, "lower", "better"),
+    (110, "lower", "worse"),
+    (104, "lower", "steady"),
+    (120, "neutral", "up"),
+    (80, "neutral", "down"),
+    (103, "neutral", "steady"),
 ])
-def test_status_against_target(value, target, direction, expected):
-    k = kpi(values=[value], target=target, dir=direction)
-    assert state(k, period_value(k, 0, 0)) == expected
+def test_trend_vs_usual_level(last, direction, expected):
+    assert trend([100, 100, 100, last], dir=direction) == expected
+
+
+def test_steady_band_can_be_set_per_kpi():
+    assert trend([4, 4, 4, 5]) == "better"                    # +25% with the default 5%
+    assert trend([4, 4, 4, 5], steady=25) == "steady"         # small-volume KPI
+    assert trend([4, 4, 4, 6], steady=25) == "better"
+    assert trend([100, 100, 100, 108], steady=None) == "better"   # None -> default 5%
 
 
 @pytest.mark.parametrize("flags,expected", [
-    ({"unavailable": True}, "no_source"),
-    ({"error": "measure fails"}, "error"),
-    ({"confirm": True}, "to_confirm"),
-    ({"info": True}, "info"),
-    ({"dir": "neutral"}, "neutral"),
-    ({"scored": False}, "not_scored"),
-    ({"values": [None]}, "no_data"),
-    ({"target": None}, "no_target"),
+    ({"unavailable": True}, "no_source"), ({"error": "boom"}, "error"), ({"confirm": True}, "to_confirm"),
+    ({"info": True}, "info"), ({"housekeeping": True}, "action"), ({"judged": False}, "not_judged"),
 ])
-def test_flagged_kpis_are_shown_but_never_scored(flags, expected):
-    k = kpi(**{"values": [50], "target": 100, **flags})
-    r = analyze_kpi(k, 0, 0, "prev")
-    assert r["state"] == expected
-    assert r["points"] is None
-    assert score([r["state"]])["score"] is None
+def test_flagged_kpis_are_shown_but_never_judged(flags, expected):
+    assert trend([100, 100, 100, 150], **flags) == expected
 
 
-def test_points_and_score_working():
-    sc = score(["good", "good", "watch", "bad", "good", "good", "to_confirm", "no_data"])
-    assert sc == {"points": 4.5, "count": 6, "score": 75}
-    assert score_text(sc) == "4.5 of 6 = 75"
-    assert score_text(score(["good", "bad", "watch"])) == "1.5 of 3 = 50"
-    assert score_text(score(["info"])) == "nothing scored"
-    assert js_round(62.5) == 63  # half up, like Math.round
+def test_no_data_and_unsettled_months_are_not_judged():
+    assert trend([100, 100, 100, None]) == "no_data"
+    k = kpi(values=[100, 100, 100, 20], settled_to=2)
+    r = analyze_kpi(k, 3, 3)
+    assert r["state"] == "not_settled" and r["value"] == 20 and r["trend"] is None
+
+
+def test_usual_level_of_zero_has_no_trend():
+    assert state(kpi(), {"value": 5, "settled": True}, 0) == "no_usual"
+
+
+def test_analyze_kpi_shows_last_month_usual_level_and_gap():
+    r = analyze_kpi(kpi(values=[90, 100, 110, 120, 80]), 4, 4)
+    assert (r["value"], r["base"], r["usual"], r["usual_have"]) == (80, 120, 110, 3)
+    assert r["delta_pct"] == pytest.approx(-33.333, abs=1e-3)
+    assert r["vs_usual"] == pytest.approx(-27.27, abs=1e-2)
+    assert r["state"] == r["trend"] == "worse"
+
+
+# ---- six months ----------------------------------------------------------------------------
+
+def test_best_and_lowest_in_the_last_six_months():
+    k = kpi(values=[500, 10, 50, 40, 30, 20, 60, 45])     # month 0 is outside the 6-month window
+    s = six_months(k, 7)
+    assert s["high"] == {"value": 60, "month": 6} and s["low"] == {"value": 20, "month": 5}
+    assert s["best"] == s["high"] and s["worst"] == s["low"] and s["months"] == 6
+    assert not s["at_high"] and not s["at_low"]
+    lower = six_months(kpi(values=[500, 10, 50, 40, 30, 20, 60, 45], dir="lower"), 7)
+    assert lower["best"] == {"value": 20, "month": 5} and lower["worst"] == {"value": 60, "month": 6}
+
+
+def test_six_month_high_and_low_need_three_months_and_a_strict_record():
+    assert six_months(kpi(values=[1, 2, 3, 9]), 3)["at_high"]
+    assert six_months(kpi(values=[5, 4, 3, 1]), 3)["at_low"]
+    assert not six_months(kpi(values=[1, 9]), 1)["at_high"]                   # only 2 months
+    assert not six_months(kpi(values=[9, 2, 3, 9]), 3)["at_high"]             # a tie is no new high
+    assert six_months(kpi(values=[9, 2, 3, 9]), 3)["high"]["month"] == 3      # the latest month wins the tie
+    assert six_months(kpi(values=[None, None, 5]), 2) is None
 
 
 # ---- comparisons ---------------------------------------------------------------------------
@@ -105,7 +167,7 @@ def test_comparison_with_no_data_has_no_change():
     k = kpi(values=[None, None, 40])
     r = analyze_kpi(k, 2, 2, "prev")
     assert r["value"] == 40 and r["base"] is None and r["delta_pct"] is None and r["better"] is None
-    r = analyze_kpi(k, 2, 2, "ly")  # 12 months back is before the data starts
+    r = analyze_kpi(k, 2, 2, "ly")
     assert r["base"] is None and r["delta_pct"] is None
 
 
@@ -116,167 +178,103 @@ def test_previous_period_change_and_direction():
     assert analyze_kpi(kpi(values=[1, 2], dir="neutral"), 1, 1, "prev")["better"] is None
 
 
-def test_compare_to_target():
-    k = kpi(values=[80, 90], target=100, combine="average")
-    r = analyze_kpi(k, 0, 1, "target")
-    assert r["base"] == 100 and r["delta_pct"] == -15.0 and r["base_state"] is None
+def test_js_round_is_half_up():
+    assert [js_round(x) for x in (0.5, 1.5, 2.5, -0.5)] == [1, 2, 3, 0]
 
 
-def test_analyze_period_scores_and_counts():
+# ---- department summary --------------------------------------------------------------------
+
+def test_department_summary_counts_and_verdict():
     data = {"depts": [
-        {"name": "A", "kpis": [kpi(name="a1", values=[100, 100], target=100),
-                               kpi(name="a2", values=[50, 95], target=100),
-                               kpi(name="a3", values=[1, 2], confirm=True)]},
-        {"name": "B", "kpis": [kpi(name="b1", values=[None, None], target=5)]},
-    ]}
-    res = analyze_period(data, 1, 1, "prev")
-    a, b = res["depts"]
-    assert a["score"] == {"points": 1.5, "count": 2, "score": 75}
-    assert a["base_score"] == {"points": 1.0, "count": 2, "score": 50}  # Jan: good + bad
-    assert b["score"]["score"] is None and b["counts"]["no_data"] == 1
-    assert res["score"]["score"] == 75
-    assert res["counts"]["to_confirm"] == 1
-    assert res["compare_range"] == (0, 0)
+        {"name": "D", "kpis": [
+            kpi(name="a", values=[100, 100, 100, 120]), kpi(name="b", values=[100, 100, 100, 130]),
+            kpi(name="c", values=[100, 100, 100, 101]), kpi(name="d", values=[100, 100, 100, 70]),
+            kpi(name="e", values=[100, 100, 100, 150], dir="neutral"),
+            kpi(name="f", values=[100, 100, 100, 150], confirm=True)]},
+        {"name": "E", "kpis": [kpi(name="g", values=[1, 2])]}]}
+    res = analyze_period(data, 3, 3)
+    sm = res["depts"][0]["summary"]
+    assert {x: sm[x] for x in ("better", "steady", "worse", "up", "down", "judged")} == \
+        {"better": 2, "steady": 1, "worse": 1, "up": 1, "down": 0, "judged": 4}
+    assert summary_text(sm) == "Better 2 · Steady 1 · Worse 1" and sm["verdict"] == "Mostly better than usual"
+    assert not sm["few"]
+    e = res["depts"][1]["summary"]
+    assert e["judged"] == 0 and e["verdict"] == "Not enough history to judge yet"
+    assert res["summary"]["judged"] == 4 and res["counts"]["to_confirm"] == 1
+    assert res["depts"][0]["counts"]["no_usual"] == 0 and res["depts"][1]["counts"]["no_data"] == 1
 
 
-# ---- settle_months: the latest month isn't scored until it is old enough -------------------
-
-def test_unsettled_month_shows_value_but_is_not_scored():
-    # 4 months, settle_months 1 -> settled_to = 2: month 3 (the report month) is not settled
-    k = kpi(values=[10, 12, 9, 5], target=10, settled_to=2, combine="average")
-    r = analyze_kpi(k, 3, 3, "prev")
-    assert r["value"] == 5 and r["state"] == "not_settled" and r["points"] is None
-    assert r["base"] == 9 and r["base_state"] == "watch"     # the month before is settled: scored
-    assert r["delta_pct"] == pytest.approx(-44.44, abs=0.01)
-    assert analyze_kpi(k, 2, 2, "prev")["state"] == "watch"
-    # a period that reaches into the unsettled month is not scored as a whole
-    assert analyze_kpi(k, 1, 3, "prev")["state"] == "not_settled"
-    assert analyze_kpi(k, 0, 2, "prev")["state"] == "good"
+@pytest.mark.parametrize("b,s,w,expected", [
+    (0, 0, 0, "Not enough history to judge yet"),
+    (0, 4, 0, "Holding steady: everything at its usual level"),
+    (3, 2, 0, "Better than usual, nothing below its usual level"),
+    (0, 2, 3, "Below usual: nothing better than its usual level"),
+    (4, 1, 2, "Mostly better than usual"),
+    (1, 1, 2, "Mostly worse than usual"),
+    (3, 0, 2, "Mixed: some better, some worse than usual"),
+])
+def test_verdict_from_the_counts(b, s, w, expected):
+    assert verdict(b, s, w) == expected
 
 
-def test_unsettled_ratio_and_ordering_of_states():
-    k = kpi(combine="ratio", num=[5, 3], den=[10, 10], target=0.5, settled_to=0)
-    assert state(k, period_value(k, 1, 1)) == "not_settled"
-    assert state(k, period_value(k, 0, 0)) == "good"
-    # no data / to confirm / neutral win over "not settled"
-    assert state(kpi(values=[1, None], target=1, settled_to=0), period_value(kpi(values=[1, None], settled_to=0), 1, 1)) == "no_data"
-    assert state(kpi(values=[1, 2], target=1, settled_to=0, confirm=True), {"value": 2, "have": 1, "n": 1, "settled": False}) == "to_confirm"
-    # no settle rule: always settled
-    assert period_value(kpi(values=[1, 2]), 1, 1)["settled"] is True
+def test_few_judged_kpis_are_flagged():
+    assert summary(["better", "worse"])["few"]
+    assert not summary(["better", "worse", "steady"])["few"]
+    assert not summary(["no_data"])["few"]
 
 
-def test_not_settled_kpis_are_left_out_of_the_score():
-    data = {"depts": [{"name": "D", "kpis": [
-        kpi(name="A", values=[10, 10], target=10),
-        kpi(name="B", values=[10, 1], target=10, settled_to=0),
-    ]}]}
-    res = analyze_period(data, 1, 1, "prev")
-    assert res["score"] == {"points": 1.0, "count": 1, "score": 100}
-    assert res["counts"]["not_settled"] == 1
-
-
-def test_low_confidence_below_three_scored_kpis():
-    from koc_review.analysis.period import based_on, low_confidence
-    assert low_confidence({"points": 1, "count": 1, "score": 100}) and low_confidence({"points": 1, "count": 2, "score": 50})
-    assert not low_confidence({"points": 3, "count": 3, "score": 100})
-    assert not low_confidence({"points": 0, "count": 0, "score": None}) and not low_confidence(None)
-    assert based_on({"points": 1, "count": 1, "score": 100}) == "based on 1 KPI"
-    assert based_on({"points": 2, "count": 4, "score": 50}) == "based on 4 KPIs"
-    assert based_on({"points": 0, "count": 0, "score": None}) == ""
-
-
-# ---- unreliable baselines ------------------------------------------------------------------
-from koc_review.analysis.period import baseline_outlier, baseline_window  # noqa: E402
-
-KEYS = ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
-
-
-def intl(sep=58_677.6, **kw):
-    return kpi(name="Intl", dir="lower", values=[12_710, 12_162.6, sep, 20_575, 14_736.7], target=27_750,
-               target_source="baseline", target_basis="avg Aug–Oct 2026", **kw)
-
-
-def test_baseline_window_from_the_basis_text():
-    assert baseline_window(intl(), KEYS) == [1, 2, 3]
-    assert baseline_window(kpi(target_basis="avg Oct 2026"), KEYS) == [3]
-    assert baseline_window(kpi(target_basis="avg Nov 2025–Jan 2026"), ["2025-11", "2025-12", "2026-01"]) == [0, 1, 2]
-    assert baseline_window(kpi(target_basis="avg Jan–Mar 2025"), KEYS) == []          # months not fetched
-    assert baseline_window(kpi(target_basis="agreed via targets sheet 2026-12-01"), KEYS) == []
-
-
-@pytest.mark.parametrize("sep,unreliable", [(58_677.6, True), (32_737.7, True), (32_737.6, False), (15_000, False)])
-def test_baseline_more_than_twice_the_median_of_the_others_is_unreliable(sep, unreliable):
-    assert (baseline_outlier(intl(sep), KEYS) is not None) is unreliable
-
-
-def test_unreliable_baseline_is_shown_with_zero_points_and_left_out_of_every_score():
-    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [
-        intl(), kpi(name="Days", dir="lower", values=[6, 6, 6, 6.3, 5.7], target=5.9)]}]}
-    res = analyze_period(data, 4, 4, "prev")
-    r = res["depts"][0]["kpis"][0]
-    assert r["state"] == "baseline_unreliable" and r["points"] == 0
-    assert r["value"] == 14_736.7 and r["delta_pct"] is not None and r["base_state"] == "baseline_unreliable"
-    assert res["score"] == {"points": 1.0, "count": 1, "score": 100}
-    assert res["counts"]["baseline_unreliable"] == 1 and res["counts"]["good"] == 1
-
-
-def test_agreed_target_is_never_unreliable():
-    k = intl() | {"target_source": "agreed", "target_basis": "agreed via targets sheet 2026-12-01"}
-    assert baseline_outlier(k, KEYS) is None
-    k = intl() | {"target_source": "agreed"}     # same numbers and basis text, but agreed
-    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [k]}]}
-    assert analyze_period(data, 4, 4, "prev")["depts"][0]["kpis"][0]["state"] == "good"
-
-
-def test_unreliable_comes_after_no_data_and_settling():
-    data = {"month_keys": KEYS, "depts": [{"name": "L", "kpis": [
-        intl() | {"values": [12_710, 12_162.6, 58_677.6, 20_575, None]}, intl() | {"settled_to": 3}]}]}
-    ks = analyze_period(data, 4, 4, "prev")["depts"][0]["kpis"]
-    assert [x["state"] for x in ks] == ["no_data", "not_settled"]
-
-
-# ---- momentum and trust (indicators, never in a score) -------------------------------------
-from koc_review.analysis.period import momentum, trust, trust_text  # noqa: E402
-
+# ---- momentum and trust --------------------------------------------------------------------
 
 @pytest.mark.parametrize("values,direction,expected", [
     ([1, 2, 3, 4], "higher", {"dir": "improving", "months": 3}),
     ([4, 3, 2, 1], "higher", {"dir": "worsening", "months": 3}),
     ([4, 3, 2, 1], "lower", {"dir": "improving", "months": 3}),
-    ([1, 5, 3, 2], "higher", {"dir": "worsening", "months": 2}),      # the up-move before doesn't count
-    ([1, 2, 1, 2], "higher", None),                                    # one move only
-    ([1, 2, 2, 3], "higher", None),                                    # unchanged breaks the run
-    ([1, 2, None, 3, 4], "higher", {"dir": "improving", "months": 3}), # months without data skipped
-    ([1, 2, 3, None], "higher", None),                                 # the last month needs data
+    ([1, 5, 3, 2], "higher", {"dir": "worsening", "months": 2}),
+    ([1, 2, 1, 2], "higher", None),
+    ([1, 2, 2, 3], "higher", None),
+    ([1, 2, None, 3, 4], "higher", {"dir": "improving", "months": 3}),
+    ([1, 2, 3, None], "higher", None),
     ([1, 2, 3, 4], "neutral", None),
 ])
 def test_momentum(values, direction, expected):
     assert momentum(kpi(values=values, dir=direction), len(values) - 1) == expected
 
 
-def test_momentum_skips_info_hidden_and_unsettled_months():
+def test_momentum_skips_info_hidden_housekeeping_and_unsettled_months():
     assert momentum(kpi(values=[1, 2, 3], info=True), 2) is None
     assert momentum(kpi(values=[1, 2, 3], hidden=True), 2) is None
-    # Nov (index 3) is not settled and looks like a drop: momentum ends at Oct instead
+    assert momentum(kpi(values=[1, 2, 3], housekeeping=True), 2) is None
     assert momentum(kpi(values=[1, 2, 3, 0.5], settled_to=2), 3) == {"dir": "improving", "months": 2}
 
 
-def test_momentum_does_not_change_the_score():
-    data = {"depts": [{"name": "D", "kpis": [kpi(values=[10, 8, 6, 5], target=4)]}]}
-    res = analyze_period(data, 3, 3, "prev")
+def test_momentum_is_an_indicator_beside_the_trend():
+    data = {"depts": [{"name": "D", "kpis": [kpi(values=[10, 10, 10, 10, 8, 6, 5.8])]}]}
+    res = analyze_period(data, 6, 6)
     r = res["depts"][0]["kpis"][0]
-    assert r["state"] == "good" and r["momentum"] == {"dir": "worsening", "months": 3}   # still on target
-    assert res["score"]["score"] == 100 and res["depts"][0]["momentum"] == {"improving": 0, "worsening": 1}
+    assert r["state"] == "worse" and r["momentum"] == {"dir": "worsening", "months": 3}
+    assert res["depts"][0]["momentum"] == {"improving": 0, "worsening": 1}
 
 
-def test_trust_counts_verified_kpis_and_agreed_targets_of_scored_kpis():
-    kpis = [kpi(name="A", values=[1, 2], target=1, verified=True, target_source="agreed"),
-            kpi(name="B", values=[1, 2], target=1, target_source="baseline"),
-            kpi(name="C", values=[1, 2], verified=True, confirm=True, target=1, target_source="agreed"),  # not scored
+def test_trust_counts_verified_kpis_only():
+    kpis = [kpi(name="A", values=[1, 2], verified=True), kpi(name="B", values=[1, 2]),
+            kpi(name="C", values=[1, 2], verified=True, confirm=True),
             kpi(name="H", values=[1, 2], hidden=True, verified=True)]
-    res = analyze_period({"depts": [{"name": "D", "kpis": kpis}]}, 1, 1, "prev")
+    res = analyze_period({"depts": [{"name": "D", "kpis": kpis}]}, 1, 1)
     t = res["depts"][0]["trust"]
-    assert t == {"verified": 2, "kpis": 3, "agreed": 1, "scored": 2} and res["trust"] == t
-    assert trust_text(t) == "2 of 3 KPIs verified · 1 of 2 scored KPIs have agreed targets"
-    assert trust_text({"verified": 1, "kpis": 1, "agreed": 0, "scored": 1}) == \
-        "1 of 1 KPI verified · 0 of 1 scored KPI has agreed targets"
+    assert t == {"verified": 2, "kpis": 3} and res["trust"] == t
+    assert trust_text(t) == "2 of 3 KPIs verified"
+    assert trust_text({"verified": 1, "kpis": 1}) == "1 of 1 KPI verified"
+
+
+# ---- segments ------------------------------------------------------------------------------
+
+def test_segment_period_sums_counts_and_recomputes_rates():
+    seg = {"columns": [{"key": "walkins"}, {"key": "ordered"}, {"key": "rate", "ratio": ["ordered", "walkins"]},
+                       {"key": "pbi", "same_as": ["ordered", "walkins"]}],
+           "rows": [[0, "A", [10, 5, None, 0.5]], [1, "A", [30, 6, None, 0.2]], [1, "B", [0, None, None, None]],
+                    [2, "A", [99, 99, None, 1]]]}
+    one = {r["key"]: r["values"] for r in segment_period(seg, 1, 1)}
+    assert one["A"] == [30, 6, 0.2, 0.2] and one["B"] == [0, None, None, None]
+    two = {r["key"]: r["values"] for r in segment_period(seg, 0, 1)}
+    assert two["A"] == [40, 11, 11 / 40, 11 / 40]        # the Power BI rate is recomputed over 2 months
+    assert segment_period(seg, 5, 6) == []

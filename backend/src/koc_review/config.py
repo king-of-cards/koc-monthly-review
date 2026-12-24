@@ -3,8 +3,12 @@
 Each KPI belongs to a report page and has exactly one source:
   measure: "<Power BI measure>"
   column:  {table, column, agg: sum | average | count_rows | distinct_count}
-  ratio:   {numerator: <kpi> or [<kpi>, ...], denominator: <kpi> or [...]}  (computed by us)
+  dax:     "<a scalar DAX expression>"   (aggregates only; evaluated per month like a measure)
+  ratio:   {numerator: <kpi key> or [<key>, ...], denominator: <key> or [...]}  (computed by us)
 plus optional filters, and a date_column ('Table[Column]') used to cut it by month.
+
+KPIs are judged against the store's own history (analysis/period.py), never against targets.
+Segments are small multi-column tables (per branch, per executive, per lead source...).
 """
 from __future__ import annotations
 
@@ -30,10 +34,12 @@ FILTER_OPS = {"eq", "ne", "in", "not_in", "not_blank", "blank"}
 # in_month: date in the month; up_to_month_end: everything up to the month end;
 # snapshot: no date filter, today's value, shown for the last fetched month only
 DATE_FILTERS = {"in_month", "up_to_month_end", "snapshot"}
-# where a target comes from: baseline = recent average (python -m koc_review targets --baseline),
-# agreed = set by the department head (targets sheet, --import); agreed is never overwritten
-TARGET_SOURCES = {"", "baseline", "agreed"}
+DEFAULT_STEADY_PCT = 5.0        # within ±5% of the usual level = Steady
+# Fields that belonged to the old target-based scoring: refused with a clear message.
+REMOVED_FIELDS = ("target", "target_source", "target_basis", "warn_pct", "ask_target")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_KEY = re.compile(r"^[a-z][a-z0-9_]*$")
+_MONTH = re.compile(r"^\d{4}-\d{2}$")
 
 _COLREF = re.compile(r"^'?(?P<table>.+?)'?\[(?P<column>[^\]]+)\]$")
 
@@ -41,6 +47,12 @@ _COLREF = re.compile(r"^'?(?P<table>.+?)'?\[(?P<column>[^\]]+)\]$")
 def normalize_name(name: str) -> str:
     """Report and page names are compared ignoring case and extra spaces."""
     return re.sub(r"\s+", " ", name).strip().casefold()
+
+
+def slug(name: str) -> str:
+    """'Walk-ins not attended' -> 'walk_ins_not_attended', 'Delivered %' -> 'delivered_pct' (a default key)."""
+    s = re.sub(r"[^a-z0-9]+", "_", name.lower().replace("%", " pct ")).strip("_")
+    return s if s and s[0].isalpha() else f"k_{s}"
 
 
 def parse_colref(ref: str) -> tuple[str, str]:
@@ -67,23 +79,23 @@ class ColumnSource:
 
 @dataclass
 class RatioSource:
-    numerator: list[str]        # KPI names, summed
+    numerator: list[str]        # KPI keys, summed
     denominator: list[str]
 
 
 @dataclass
 class KPI:
-    name: str
+    name: str                               # plain display name ("Walk-ins not attended")
+    key: str = ""                           # snake_case, stable ("store_walkins_not_attended")
+    tip: str = ""                           # one line: what this means (dashboard tooltip)
     format: str = "number"
-    higher_is_better: bool = True
-    target: float | None = None
-    warn_pct: float = 10
-    target_source: str = ""                 # baseline | agreed ("" = typed in by hand)
-    target_basis: str = ""                  # e.g. "avg Aug–Oct 2026"
+    direction: str = "higher"               # higher | lower | neutral
+    steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the usual level = Steady
     measure: str | None = None              # Power BI measure name
+    dax: str | None = None                  # scalar DAX expression (aggregate)
     # --- Power BI source and placement ---
     page: str = ""
-    direction: str | None = None            # higher | lower | neutral (default from higher_is_better)
+    block: str = ""                         # display group ("Footfall & conversion"); default: the page
     column: ColumnSource | None = None
     ratio: RatioSource | None = None
     filters: list[Filter] = field(default_factory=list)
@@ -91,31 +103,36 @@ class KPI:
     date_column: str | None = None
     date_filter: str = "in_month"
     date_guessed: bool = False              # no relationship / several candidates: check it
-    # --- how it is shown and scored ---
-    scored: bool | None = None              # default: has a direction and isn't info/hidden/unavailable
+    # --- how it is shown and judged ---
+    judged: bool | None = None              # gets Better / Steady / Worse (default: unless flagged below)
     info_only: bool = False
     unavailable: bool = False               # no source yet
     hidden: bool = False                    # helper for a ratio, not shown
-    confirm: bool = False                   # shown as "to confirm", never scored until verified
+    confirm: bool = False                   # shown as "to confirm", not judged until checked
     verified: bool = False                  # checked against Power BI by hand: shown as "Verified"
+    housekeeping: bool = False              # a data-quality count: shown as an action item, never a trend
     source_error: str = ""                  # known bug in the Power BI measure: "error in source"
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
-    settle_months: int = 0                  # a month is scored only once it is this many months old
-    ask_target: str = ""                    # not scored yet, but the targets sheet asks for this
-    priority: bool = False                  # key KPI: listed first (max 3 per department); no effect on scores
+    settle_months: int = 0                  # a month is judged only once it is this many months old
+    priority: bool = False                  # key KPI: listed first (max 3 per department)
+    check: dict | None = None               # cross-check with a number read off a report page (verify.md)
     note: str = ""
 
     def __post_init__(self) -> None:
-        if self.direction is None:
-            self.direction = "higher" if self.higher_is_better else "lower"
-        self.higher_is_better = self.direction != "lower"
-        if self.scored is None:
-            self.scored = (self.direction != "neutral" and not self.info_only and not self.hidden
-                           and not self.unavailable and not self.confirm and not self.source_error)
+        if not self.key:
+            self.key = slug(self.name)
+        if self.judged is None:
+            self.judged = not (self.info_only or self.hidden or self.unavailable or self.confirm
+                               or self.source_error or self.housekeeping)
+
+    @property
+    def higher_is_better(self) -> bool:
+        return self.direction != "lower"
 
     @property
     def source_kind(self) -> str | None:
-        return "measure" if self.measure else "column" if self.column else "ratio" if self.ratio else None
+        return ("measure" if self.measure else "dax" if self.dax else "column" if self.column
+                else "ratio" if self.ratio else None)
 
 
 @dataclass
@@ -136,6 +153,53 @@ class Breakdown:
 
 
 @dataclass
+class SegmentColumn:
+    key: str
+    name: str
+    format: str = "number"
+    measure: str | None = None
+    column: ColumnSource | None = None
+    dax: str | None = None
+    filters: list[Filter] = field(default_factory=list)
+    ratio: tuple[str, str] | None = None    # (numerator column key, denominator column key)
+    # a Power BI rate measure that should equal numerator ÷ denominator: used as fetched for single
+    # months, recomputed from the parts for longer periods, and checked against them in verify.md
+    same_as: tuple[str, str] | None = None
+    tip: str = ""
+
+    @property
+    def computed(self) -> bool:
+        return self.ratio is not None
+
+
+@dataclass
+class Segment:
+    """A multi-column table cut by one column (per branch, per executive, per lead source...)."""
+    key: str
+    name: str
+    page: str
+    by: str                                 # 'Table[Column]'
+    columns: list[SegmentColumn]
+    block: str = ""
+    date_column: str | None = None
+    date_guessed: bool = False
+    people: bool = False                    # keys are people's names: dashboard only, never to the AI
+    top: int | None = None                  # keep the top N keys (by sort_by over the window) ...
+    others: str = ""                        # ... and add the rest up under this label
+    blank_label: str = "(not filled in)"
+    sort_by: str = ""                       # column key to order rows by (default: the first column)
+    rank_by: str = ""                       # column key for best / weakest (e.g. conversion rate)
+    rank_min: tuple[str, float] | None = None   # (column key, minimum) to be ranked: no 100% from 2 walk-ins
+    movers_by: str = ""                     # column key for the biggest movers vs last month
+    tip: str = ""
+    note: str = ""
+    confirm: bool = False
+
+    def col(self, key: str) -> SegmentColumn:
+        return next(c for c in self.columns if c.key == key)
+
+
+@dataclass
 class PageNote:
     page: str
     note: str
@@ -152,15 +216,17 @@ class Department:
     page_notes: list[PageNote] = field(default_factory=list)
     data_starts: str = ""                   # YYYY-MM-DD when the source's data begins (partial month)
     note: str = ""
+    segments: list[Segment] = field(default_factory=list)
 
-    def kpi(self, name: str) -> KPI:
-        return next(k for k in self.kpis if k.name == name)
+    def kpi(self, name_or_key: str) -> KPI:
+        return next(k for k in self.kpis if name_or_key in (k.key, k.name))
 
     @property
     def pages(self) -> list[str]:
         """Pages this config covers, in first-seen order."""
         seen: dict[str, None] = {}
-        for p in [k.page for k in self.kpis] + [b.page for b in self.breakdowns] + [n.page for n in self.page_notes]:
+        for p in ([k.page for k in self.kpis] + [s.page for s in self.segments]
+                  + [b.page for b in self.breakdowns] + [n.page for n in self.page_notes]):
             if p:  # hidden ratio helpers have no page
                 seen.setdefault(p, None)
         return list(seen)
@@ -206,20 +272,28 @@ def _check_choice(value: str, allowed: set[str], what: str, where: str) -> None:
         raise ValueError(f"{where}: unknown {what} '{value}' (use {', '.join(sorted(allowed))})")
 
 
-def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
+def _check_key(key: str, where: str) -> None:
+    if not _KEY.match(key):
+        raise ValueError(f"{where}: key '{key}' must be snake_case (a-z, 0-9, _), starting with a letter")
+
+
+def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
     where = f"{dept['name']} / {k.get('name')}"
+    old = [f for f in REMOVED_FIELDS if f in k]
+    if old:
+        raise ValueError(f"{where}: {', '.join(old)} no longer exist(s): KPIs are compared with their own "
+                         "history (usual level), not targets. Remove the field(s).")
     get = lambda key, fallback=None: k.get(key, defaults.get(key, fallback))  # noqa: E731
     ratio = None
     if k.get("ratio"):
         ratio = RatioSource(_list(k["ratio"]["numerator"]), _list(k["ratio"]["denominator"]))
-    direction = k.get("direction")
-    if direction is None and "higher_is_better" in k:      # old style
-        direction = "higher" if k["higher_is_better"] else "lower"
+    judged = k.get("judged", k.get("scored"))           # `scored` is the old name
     kpi = KPI(
-        name=k["name"], format=get("format", "number"), target=k.get("target"),
-        warn_pct=k.get("warn_pct", default_warn), measure=k.get("measure"),
-        target_source=str(k.get("target_source") or ""), target_basis=str(k.get("target_basis") or ""),
-        page=k.get("page", ""), direction=direction or defaults.get("direction", "higher"),
+        name=k["name"], key=str(k.get("key") or ""), tip=str(k.get("tip") or ""),
+        format=get("format", "number"), measure=k.get("measure"), dax=k.get("dax"),
+        page=k.get("page", ""), block=str(k.get("block") or ""),
+        direction=k.get("direction") or defaults.get("direction", "higher"),
+        steady_pct=float(k.get("steady_pct", default_steady)),
         column=_column(k.get("column"), where), ratio=ratio,
         filters=_filters(k.get("filter"), where),
         combine=k.get("combine") or ("ratio" if ratio else defaults.get("combine", "sum")),
@@ -231,50 +305,55 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_warn: float) -> KPI:
         date_guessed=False if ratio or k.get("unavailable") or k.get("verified")
         or k.get("date_filter") == "snapshot"
         else bool(k.get("date_guessed", dept.get("date_guessed", False))),
-        scored=k.get("scored"), info_only=bool(k.get("info_only", False)),
+        judged=judged, info_only=bool(k.get("info_only", False)),
         unavailable=bool(k.get("unavailable", False)), hidden=bool(k.get("hidden", False)),
         confirm=bool(k.get("confirm", False)), verified=bool(k.get("verified", False)),
+        housekeeping=bool(k.get("housekeeping", False)),
         source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
-        settle_months=k.get("settle_months", 0), ask_target=str(k.get("ask_target") or ""),
-        priority=bool(k.get("priority", False)),
+        settle_months=k.get("settle_months", 0), priority=bool(k.get("priority", False)),
+        check=k.get("check"),
     )
+    _check_key(kpi.key, where)
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
     _check_choice(kpi.combine, COMBINES, "combine", where)
     _check_choice(kpi.date_filter, DATE_FILTERS, "date_filter", where)
-    _check_choice(kpi.target_source, TARGET_SOURCES, "target_source", where)
-    if kpi.target is not None and not isinstance(kpi.target, (int, float)):
-        raise ValueError(f"{where}: target must be a number")
+    if not 0 <= kpi.steady_pct <= 100:
+        raise ValueError(f"{where}: steady_pct must be between 0 and 100")
     if isinstance(kpi.settle_months, bool) or not isinstance(kpi.settle_months, int) or kpi.settle_months < 0:
         raise ValueError(f"{where}: settle_months must be a whole number of months (0 or more)")
-    if kpi.target_source and kpi.target is None:
-        raise ValueError(f"{where}: target_source without a target")
-    sources = [s for s in ("measure", "column", "ratio") if k.get(s)]
+    sources = [s for s in ("measure", "dax", "column", "ratio") if k.get(s)]
     if kpi.unavailable:
         if sources:
             raise ValueError(f"{where}: unavailable KPIs can't have a source")
-        kpi.scored = False
+        kpi.judged = False
     elif len(sources) != 1:
-        raise ValueError(f"{where}: needs exactly one of measure / column / ratio (got {sources or 'none'})")
+        raise ValueError(f"{where}: needs exactly one of measure / dax / column / ratio (got {sources or 'none'})")
     if kpi.ratio and kpi.combine != "ratio":
         raise ValueError(f"{where}: ratio KPIs must use combine: ratio")
     if kpi.combine == "ratio" and not kpi.ratio:
         raise ValueError(f"{where}: combine: ratio needs a ratio source")
-    # verified + confirm is allowed: the number matches Power BI, but the KPI waits for an agreed
-    # target (e.g. history that uses today's status) before it is scored
+    # verified + confirm is allowed: the number matches Power BI, but its meaning is still to agree
     if kpi.verified and (kpi.source_error or kpi.unavailable):
         raise ValueError(f"{where}: a verified KPI can't also be unavailable or in error")
-    if (kpi.measure or kpi.column) and not kpi.date_column and kpi.date_filter != "snapshot":
+    if (kpi.measure or kpi.dax or kpi.column) and not kpi.date_column and kpi.date_filter != "snapshot":
         raise ValueError(f"{where}: needs a date_column (or a department date_column)")
     if kpi.date_column:
         parse_colref(kpi.date_column)
-    if kpi.scored and (kpi.direction == "neutral" or kpi.info_only or kpi.hidden
-                       or kpi.confirm or kpi.source_error):
-        raise ValueError(f"{where}: neutral, info_only, hidden, to-confirm and source-error KPIs "
-                         "can't be scored")
+    if kpi.judged and (kpi.info_only or kpi.hidden or kpi.confirm or kpi.source_error or kpi.housekeeping):
+        raise ValueError(f"{where}: info_only, hidden, to-confirm, source-error and housekeeping KPIs "
+                         "can't be judged")
     if not kpi.page and not kpi.hidden:
         raise ValueError(f"{where}: needs a page")
+    if kpi.check is not None:
+        c = kpi.check
+        if not isinstance(c, dict) or not c.get("label") or not isinstance(c.get("values"), dict):
+            raise ValueError(f"{where}: check needs label and values ({{YYYY-MM: number}})")
+        for m, v in c["values"].items():
+            if not _MONTH.match(str(m)) or not isinstance(v, (int, float)):
+                raise ValueError(f"{where}: check values must be YYYY-MM: number")
+        c["values"] = {str(m): v for m, v in c["values"].items()}
     return kpi
 
 
@@ -297,21 +376,101 @@ def _breakdown(b: dict, dept: dict) -> Breakdown:
     return bd
 
 
+def _segment(s: dict, dept: dict) -> Segment:
+    where = f"{dept['name']} / segment {s.get('name')}"
+    cols = []
+    for c in _list(s.get("columns")):
+        cw = f"{where} / {c.get('name')}"
+        ratio = None
+        if c.get("ratio"):
+            r = _list(c["ratio"])
+            if len(r) != 2:
+                raise ValueError(f"{cw}: ratio is [numerator column key, denominator column key]")
+            ratio = (r[0], r[1])
+        same_as = None
+        if c.get("same_as"):
+            r = _list(c["same_as"])
+            if len(r) != 2:
+                raise ValueError(f"{cw}: same_as is [numerator column key, denominator column key]")
+            same_as = (r[0], r[1])
+        col = SegmentColumn(key=c.get("key") or slug(c["name"]), name=c["name"], same_as=same_as,
+                            format=c.get("format", "percent" if ratio or same_as else "number"),
+                            measure=c.get("measure"), column=_column(c.get("column"), cw), dax=c.get("dax"),
+                            filters=_filters(c.get("filter"), cw), ratio=ratio, tip=str(c.get("tip") or ""))
+        _check_key(col.key, cw)
+        _check_choice(col.format, FORMATS, "format", cw)
+        n = sum(bool(x) for x in (col.measure, col.column, col.dax, col.ratio))
+        if n != 1:
+            raise ValueError(f"{cw}: needs exactly one of measure / column / dax / ratio")
+        if col.same_as and col.ratio:
+            raise ValueError(f"{cw}: same_as is for fetched columns, not ratio columns")
+        cols.append(col)
+    keys = [c.key for c in cols]
+    if not cols:
+        raise ValueError(f"{where}: needs columns")
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"{where}: duplicate column keys")
+    for c in cols:
+        if c.same_as and not all(x in keys and not next(y for y in cols if y.key == x).ratio
+                                 and not next(y for y in cols if y.key == x).same_as for x in c.same_as):
+            raise ValueError(f"{where} / {c.name}: same_as must refer to fetched count columns of this segment")
+        if c.ratio and not all(x in keys and not next(y for y in cols if y.key == x).ratio for x in c.ratio):
+            raise ValueError(f"{where} / {c.name}: ratio must refer to fetched columns of this segment")
+    rank_min = None
+    if s.get("rank_min"):
+        rm = s["rank_min"]
+        rank_min = (rm["column"], float(rm["min"]))
+    seg = Segment(
+        key=s.get("key") or slug(s["name"]), name=s["name"], page=s["page"], by=s["by"], columns=cols,
+        block=str(s.get("block") or ""), date_column=s.get("date_column", dept.get("date_column")),
+        date_guessed=bool(s.get("date_guessed", dept.get("date_guessed", False))),
+        people=bool(s.get("people", False)), top=s.get("top"), others=str(s.get("others") or ""),
+        blank_label=str(s.get("blank_label") or "(not filled in)"),
+        sort_by=s.get("sort_by") or cols[0].key, rank_by=s.get("rank_by") or "", rank_min=rank_min,
+        movers_by=s.get("movers_by") or "", tip=str(s.get("tip") or ""), note=str(s.get("note") or ""),
+        confirm=bool(s.get("confirm", False)))
+    _check_key(seg.key, where)
+    parse_colref(seg.by)
+    if not seg.date_column:
+        raise ValueError(f"{where}: needs a date_column")
+    parse_colref(seg.date_column)
+    for ref in (seg.sort_by, seg.rank_by, seg.movers_by, rank_min[0] if rank_min else ""):
+        if ref and ref not in keys:
+            raise ValueError(f"{where}: unknown column key '{ref}'")
+    if seg.others and not seg.top:
+        raise ValueError(f"{where}: others needs top")
+    return seg
+
+
 MAX_PRIORITY = 3   # key KPIs per department
 
 
 def load_config(path: Path = CONFIG_FILE) -> Config:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     settings = raw.get("settings", {})
-    default_warn = settings.get("default_warn_pct", 10)
+    if "default_warn_pct" in settings:
+        raise ValueError("settings.default_warn_pct no longer exists: use default_steady_pct")
+    default_steady = float(settings.get("default_steady_pct", DEFAULT_STEADY_PCT))
     defaults = settings.get("kpi_defaults", {}) or {}
     depts = []
+    all_keys: dict[str, str] = {}
     for d in raw.get("departments", []):
-        kpis = [_kpi(k, d, defaults, default_warn) for k in d.get("kpis", [])]
+        kpis = [_kpi(k, d, defaults, default_steady) for k in d.get("kpis", [])]
         names = [k.name for k in kpis]
-        dupes = sorted({n for n in names if names.count(n) > 1})
+        keys = [k.key for k in kpis]
+        for label, xs in (("names", names), ("keys", keys)):
+            dupes = sorted({n for n in xs if xs.count(n) > 1})
+            if dupes:
+                raise ValueError(f"{d['name']}: duplicate KPI {label}: {', '.join(dupes)}")
+        segments = [_segment(s, d) for s in d.get("segments", []) or []]
+        local = keys + [s.key for s in segments]
+        dupes = sorted({x for x in local if local.count(x) > 1})
         if dupes:
-            raise ValueError(f"{d['name']}: duplicate KPI names: {', '.join(dupes)}")
+            raise ValueError(f"{d['name']}: key(s) used twice (KPIs and segments share one list): {', '.join(dupes)}")
+        for key in local:
+            if key in all_keys:
+                raise ValueError(f"key '{key}' is used in both {all_keys[key]} and {d['name']}")
+            all_keys[key] = d["name"]
         key = [k.name for k in kpis if k.priority]
         if len(key) > MAX_PRIORITY:
             raise ValueError(f"{d['name']}: {len(key)} KPIs have priority: true ({', '.join(key)}); "
@@ -319,20 +478,28 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
         hidden_key = [k.name for k in kpis if k.priority and k.hidden]
         if hidden_key:
             raise ValueError(f"{d['name']}: hidden KPI(s) can't be priority: {', '.join(hidden_key)}")
+        by_ref = {k.key: k for k in kpis} | {k.name: k for k in kpis}
         for k in kpis:
-            for ref in (k.ratio.numerator + k.ratio.denominator) if k.ratio else []:
-                if ref not in names:
-                    raise ValueError(f"{d['name']} / {k.name}: ratio refers to unknown KPI '{ref}'")
-                if kpis[names.index(ref)].ratio:
-                    raise ValueError(f"{d['name']} / {k.name}: ratio of a ratio ('{ref}') isn't supported")
-            if k.alternative_to and k.alternative_to not in names:
-                raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")
+            if k.ratio:
+                for part in ("numerator", "denominator"):
+                    refs = []
+                    for ref in getattr(k.ratio, part):
+                        if ref not in by_ref:
+                            raise ValueError(f"{d['name']} / {k.name}: ratio refers to unknown KPI '{ref}'")
+                        if by_ref[ref].ratio:
+                            raise ValueError(f"{d['name']} / {k.name}: ratio of a ratio ('{ref}') isn't supported")
+                        refs.append(by_ref[ref].key)
+                    setattr(k.ratio, part, refs)          # always keys from here on
+            if k.alternative_to:
+                if k.alternative_to not in by_ref:
+                    raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")
+                k.alternative_to = by_ref[k.alternative_to].key
         depts.append(Department(
             d["name"], d["report"], d.get("owner", ""), kpis,
             [_breakdown(b, d) for b in d.get("breakdowns", []) or []],
             [PageNote(p["page"], p.get("note", ""), bool(p.get("confirm", False)))
              for p in d.get("page_notes", []) or []],
-            str(d.get("data_starts") or ""), d.get("note", ""),
+            str(d.get("data_starts") or ""), d.get("note", ""), segments,
         ))
         if depts[-1].data_starts and not _DAY.match(depts[-1].data_starts):
             raise ValueError(f"{d['name']}: data_starts must be YYYY-MM-DD")

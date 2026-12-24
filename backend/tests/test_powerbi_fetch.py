@@ -234,7 +234,7 @@ def test_verify_checklist_headline_kpis_and_alternative():
     from koc_review.powerbi.fetch import to_verify_markdown
 
     def k(name, page, values, **kw):
-        return {"name": name, "page": page, "format": kw.get("format", "number"), "values": values,
+        return {"name": name, "key": kw.get("key", name), "page": page, "format": kw.get("format", "number"), "values": values,
                 "error": kw.get("error"), "hidden": kw.get("hidden", False), "unavailable": False,
                 "alternative_to": kw.get("alternative_to", ""), "date_column": kw.get("date_column", "D[Date]"),
                 "date_filter": "in_month", "date_guessed": kw.get("guessed", False),
@@ -245,7 +245,7 @@ def test_verify_checklist_headline_kpis_and_alternative():
                  k("Bills", "Main", [1, 2, 3, 532]),
                  k("AOV", "Main", [1, 2, 3, 900], format="currency"),        # third on the page: left out
                  k("Store Sales (store orders)", "", [1, 2, 3, 390000], format="currency", hidden=True,
-                   alternative_to="Store Sales"),
+                   alternative_to="Store Sales"),      # alternative_to holds the other KPI's key
                  k("Walk-ins", "Over view ", [1, 2, 3, None]),
                  k("Broken", "Alert", None, error="boom", filters=['T[x] = "y"'])],
         "breakdowns": [{"name": "Sales by branch", "page": "Branches", "format": "currency", "error": None,
@@ -284,7 +284,7 @@ def test_snapshot_kpi_is_recorded_for_the_last_month_only():
         def execute_query(self, ws, ds, dax, name):
             calls.append(dax)
             return [{"Y": 2026, "M": 11, "Value": 30}]
-    recs, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
+    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
     assert recs[0]["values"] == [None, None, 30.0] and recs[0]["warnings"] == []
     assert len(calls) == 1 and "{2026, 9}" not in calls[0]
 
@@ -306,8 +306,141 @@ def test_only_percent_kpis_lose_their_leading_zeros():
     class C:
         def execute_query(self, ws, ds, dax, name):
             return [{"Y": 2026, "M": m, "Value": v} for m, v in ((9, 0), (10, 0), (11, 0.16 if "Conv" in dax else 1))]
-    recs, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[pct, cnt]),
+    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[pct, cnt]),
                                ["2026-09", "2026-10", "2026-11"])
     assert recs[0]["values"] == [None, None, 0.16]
     assert "2 leading 0% month(s) before the first real value treated as no data" in recs[0]["warnings"]
     assert recs[1]["values"] == [0.0, 0.0, 1.0]   # a zero count can be real
+
+
+# ---------- segments (per branch, per executive, ...) ----------
+def seg_cfg(tmp_path):
+    p = tmp_path / "seg.yaml"
+    p.write_text(textwrap.dedent("""\
+        departments:
+        - name: Store
+          report: Store report
+          date_column: "Dates[Date]"
+          kpis:
+          - {name: Orders, key: store_orders, page: Main, measure: Total order count,
+             check: {page: Over view, label: Orders (monthly table), values: {"2026-11": 538, "2026-10": 700}}}
+          segments:
+          - key: staff
+            name: Staff
+            page: Exec
+            by: "I[Attended by]"
+            people: true
+            sort_by: attended
+            rank_by: rate
+            columns:
+            - {key: attended, name: Customers attended, column: {table: I, column: customer_id, agg: distinct_count}}
+            - {key: ordered, name: Customers who ordered, measure: Converted}
+            - {key: rate, name: Conversion rate, format: percent, measure: Executive conv %, same_as: [ordered, attended]}
+          - key: sources
+            name: Where customers come from
+            page: Main
+            by: "C[referral_source]"
+            top: 2
+            others: Other answers
+            blank_label: (not filled in)
+            sort_by: walkins
+            columns:
+            - {key: walkins, name: Walk-ins, measure: Gross walkins}
+            - {key: ordered, name: Ordered, measure: Converted}
+            - {key: rate, name: Conversion, format: percent, ratio: [ordered, walkins]}
+        """), encoding="utf-8")
+    return load_config(p)
+
+
+def seg_handler(body):
+    dax = body["queries"][0]["query"]
+    if "GENERATE(" in dax and "Attended by" in dax:
+        return ok({"results": [{"tables": [{"rows": [
+            {"[Y]": 2026, "[M]": 11, "I[Attended by]": "Asha", "[c_attended]": 10, "[c_ordered]": 4, "[c_rate]": 0.4},
+            {"[Y]": 2026, "[M]": 11, "I[Attended by]": "Ravi", "[c_attended]": 20, "[c_ordered]": 5, "[c_rate]": 0.25},
+            {"[Y]": 2026, "[M]": 11, "I[Attended by]": None, "[c_attended]": 2, "[c_ordered]": 1, "[c_rate]": 0.5},
+            {"[Y]": 2026, "[M]": 11, "I[Attended by]": "", "[c_attended]": 2, "[c_ordered]": 0, "[c_rate]": 0.0},
+        ]}]}]})
+    if "GENERATE(" in dax and "referral_source" in dax:
+        rows = [("Google", 100, 50), ("Direct", 80, 40), ("Friend Ravi", 3, 1), ("Instagram", 10, 2), (None, 7, 1)]
+        return ok({"results": [{"tables": [{"rows": [
+            {"[Y]": 2026, "[M]": 11, "C[referral_source]": k, "[c_walkins]": w, "[c_ordered]": o}
+            for k, w, o in rows]}]}]})
+    if "[Total order count]" in dax:
+        return ok(month_rows([500, 600, 700, 532]))
+    raise AssertionError(f"unexpected query: {dax}")
+
+
+@pytest.fixture
+def seg_fetched(tmp_path):
+    session = FakeSession({
+        ("GET", f"/groups/{WS}/reports"): ok({"value": [{"id": "r1", "name": "Store report", "datasetId": "d1"}]}),
+        ("POST", f"/groups/{WS}/datasets/d1/executeQueries"): seg_handler,
+    })
+    client = PowerBIClient(lambda: "tok", session=session, sleep=lambda s: None)
+    return fetch(client, WS, seg_cfg(tmp_path), "2026-11", 4)
+
+
+def test_segment_query_is_an_aggregate_per_month_and_key(tmp_path):
+    from koc_review.powerbi.fetch import segment_query
+    s = seg_cfg(tmp_path).departments[0].segments[0]
+    q = segment_query(s, MONTHS)
+    assert q.splitlines()[2:4] == ["EVALUATE", "GENERATE("]
+    assert "VALUES('I'[Attended by])" in q and "SELECTCOLUMNS" not in q
+    assert '"c_attended", CALCULATE(DISTINCTCOUNT(\'I\'[customer_id])' in q
+    assert '"c_rate", CALCULATE([Executive conv %]' in q
+
+
+def test_every_real_segment_query_is_an_aggregate():
+    from koc_review.powerbi.fetch import segment_query
+    for d in load_config().departments:
+        for s in d.segments:
+            q = segment_query(s, MONTHS)
+            assert q.splitlines()[2:4] == ["EVALUATE", "GENERATE("], s.key
+            assert "VALUES(" in q and "SELECTCOLUMNS" not in q and "CALCULATE(" in q
+
+
+def test_segment_rows_blank_keys_merge_and_rates_are_recomputed(seg_fetched):
+    staff = seg_fetched["departments"][0]["segments"][0]
+    rows = {r["key"]: r["values"] for r in staff["rows"]}
+    assert staff["people"] is True and staff["same_as"] == {"rate": ["ordered", "attended"]}
+    assert rows["Asha"] == {"attended": 10, "ordered": 4, "rate": 0.4}
+    # None and "" are one blank row; its rate is 1 / 4, not 0.5 + 0.0
+    assert rows["(not filled in)"]["attended"] == 4 and rows["(not filled in)"]["rate"] == 0.25
+
+
+def test_segment_top_n_rolls_the_rest_into_others(seg_fetched):
+    src = seg_fetched["departments"][0]["segments"][1]
+    rows = {r["key"]: r["values"] for r in src["rows"]}
+    assert set(rows) == {"Google", "Direct", "Other answers", "(not filled in)"}     # free text never kept
+    assert rows["Other answers"] == {"walkins": 13, "ordered": 3, "rate": 3 / 13}
+    assert rows["Google"]["rate"] == 0.5
+
+
+def test_verify_lists_the_orders_cross_check_and_the_staff_rate_check(seg_fetched):
+    from koc_review.powerbi.fetch import cross_checks, segment_checks, to_verify_markdown
+    checks = {c["month"]: c for c in cross_checks(seg_fetched)}
+    assert checks["2026-11"]["result"] == "MISMATCH (ours − theirs = -6)"
+    assert checks["2026-10"]["result"] == "match"
+    sc = [c for c in segment_checks(seg_fetched) if c["month"] == "2026-11"]
+    assert sc[0]["rows"] == 3 and sc[0]["mismatches"] == 0 and sc[0]["result"] == "match"
+    md = to_verify_markdown(seg_fetched)
+    assert "| Store report | Over view | Orders | Orders (monthly table) | Nov 2026 | 532 | 538 | MISMATCH" in md
+    assert "Executive conv %" not in md or "Asha" not in md
+    assert "Asha" not in md and "Ravi" not in md                 # people tables never list names here
+
+
+def test_staff_rate_mismatch_never_names_the_person(seg_fetched):
+    from koc_review.powerbi.fetch import segment_checks
+    staff = seg_fetched["departments"][0]["segments"][0]
+    for r in staff["rows"]:
+        if r["key"] == "Asha":
+            r["values"]["rate"] = 0.9
+    c = next(c for c in segment_checks(seg_fetched) if c["month"] == "2026-11")
+    assert c["mismatches"] == 1 and "Asha" not in c["result"] and c["result"].startswith("MISMATCH in 1 of 3 rows")
+
+
+def test_fetch_markdown_lists_people_segments_without_names(seg_fetched, tmp_path):
+    _, m = save(seg_fetched, tmp_path / "fetch")
+    md = m.read_text(encoding="utf-8")
+    assert "Staff" in md and "Asha" not in md and "Google" in md

@@ -1,4 +1,5 @@
-"""AI feedback: input contents, the number guard rail, and falling back to the rules."""
+"""AI feedback: input contents (no names, no targets), the number and wording guard rails, and falling
+back to the rules."""
 import json
 
 import pytest
@@ -8,9 +9,9 @@ from koc_review.analysis.period import analyze_period
 from koc_review.feedback import ai
 
 
-def kpi(name, values, direction="higher", fmt="number", target=None, **flags):
-    return {"name": name, "page": "P", "format": fmt, "dir": direction, "combine": "sum", "target": target,
-            "warn": 10, "scored": direction != "neutral", "values": values, **flags}
+def kpi(name, values, direction="higher", fmt="number", **flags):
+    return {"name": name, "key": name.lower().replace(" ", "_"), "page": "P", "format": fmt, "dir": direction,
+            "combine": "sum", "steady": 5, "tip": f"What {name} means.", "values": values, **flags}
 
 
 @pytest.fixture
@@ -20,31 +21,35 @@ def data():
             "default": {"from": 2, "to": 2, "compare": "prev"},
             "depts": [
                 {"name": "Shop", "owner": "Store manager", "kpis": [
-                    kpi("Store Sales", [9_000_000, 12_400_000, 8_394_938], fmt="currency", target=8_292_810),
-                    kpi("Delivered %", [0.5, 0.6, 0.462], fmt="percent", target=0.561, combine="average"),
+                    kpi("Store Sales", [9_000_000, 12_400_000, 8_394_938], fmt="currency"),
+                    kpi("Delivered %", [0.5, 0.6, 0.462], fmt="percent", combine="average"),
                     kpi("Returns", [3, 4, 5], "lower", confirm=True),
                 ], "breakdowns": [
                     {"name": "Sales by branch", "format": "currency", "top": 2, "error": None,
                      "src": {"detail": "x by spin[Branch]"}, "rows": [[2, "Andheri", 5_000_000.0], [2, "Thane", 3_000_000.0]]},
                     {"name": "Conversion by executive", "format": "number", "top": 2, "error": None,
                      "src": {"detail": "x by spin[Attended by]"}, "rows": [[2, "Ravi Kumar", 30.0]]},
-                ]},
-                {"name": "HR", "owner": "HR head", "kpis": [kpi("Attrition %", [0.1, 0.09, 0.081], "lower", "percent", 0.099)],
+                ], "segments": [
+                    {"key": "store_staff", "name": "Staff", "people": True, "columns": [{"key": "attended"}],
+                     "rows": [[2, "Meena Iyer", [12.0]], [2, "9876543210", [3.0]]]}]},
+                {"name": "HR", "owner": "HR head", "kpis": [kpi("Attrition %", [0.1, 0.09, 0.081], "lower", "percent",
+                                                                combine="average")],
                  "breakdowns": []},
             ]}
 
 
 def answer(**over):
     fb = {
-        "overall_summary": "November 2026: health 75/100. Store Sales reached ₹83.9 lakh against ₹82,92,810.",
-        "top_priorities": ["Delivered % at 46.2% vs 56.1% target (to confirm settling)."],
+        "overall_summary": "November 2026: Better 1 · Steady 0 · Worse 2. Store Sales reached ₹83.9 lakh, below "
+                           "its usual ₹1,07,00,000.",
+        "top_priorities": ["Delivered % at 46.2% vs a usual 55.0% (−16.0%)."],
         "cross_department_insights": ["Sales fell 32.3% while attrition improved to 8.1%."],
-        "action_plan": [{"priority": "High", "department": "Shop", "action": "Lift Delivered % to 56.1%.",
-                         "owner": "Store manager"}],
+        "action_plan": [{"priority": "High", "department": "Shop",
+                         "action": "Bring Delivered % back towards its usual 55.0%.", "owner": "Store manager"}],
         "sections": {
-            "Shop": {"summary": "Sales on target at ₹84 lakh.", "went_well": ["Store Sales on target."],
+            "Shop": {"summary": "Sales below usual at ₹84 lakh.", "went_well": ["Branch spread held."],
                      "needs_attention": ["Delivered % 46%."], "recommendations": ["Returns: to confirm first."]},
-            "HR": {"summary": "Attrition 8.1%, low confidence (1 KPI).", "went_well": [], "needs_attention": [],
+            "HR": {"summary": "Attrition 8.1%, better than usual (1 KPI).", "went_well": [], "needs_attention": [],
                    "recommendations": []},
         },
     }
@@ -67,7 +72,7 @@ def run(data, raw=None, exc=None, provider="claude"):
 def test_valid_ai_output_is_used(data):
     fb, seen = run(data, answer())
     assert fb["source"] == "claude (claude-opus-5-5)" and "fallback_reason" not in fb
-    assert fb["overall_summary"].startswith("November 2026: health 75/100")
+    assert fb["overall_summary"].startswith("November 2026: Better 1 · Steady 0 · Worse 2")
     assert fb["period"] == "November 2026"
     assert set(seen["schema"]["properties"]["sections"]["properties"]) == {"Shop", "HR"}
     assert "Use only the numbers in the input" in seen["system"]
@@ -76,6 +81,7 @@ def test_valid_ai_output_is_used(data):
                                    "items": ["Shop · Returns"]}]
     assert fb["sections"]["Shop"]["housekeeping"] == [fb["housekeeping"][0] | {"items": ["Returns"]}]
     assert fb["sections"]["HR"]["housekeeping"] == []
+    assert fb["wins"] == ["HR · Attrition % · 8.1% vs usual 9.5% (−14.7%) · down 10.0% from October's 9.0%"]
 
 
 def test_invented_number_falls_back_to_rules(data):
@@ -127,27 +133,56 @@ def test_number_formats_that_match(data):
         assert ai.check_numbers({"t": text}, inp), text
 
 
-def test_input_is_the_computed_summary_without_people(data):
+def test_input_is_the_computed_summary_without_people_or_targets(data):
     res = analyze_period(data, 2, 2, "prev")
     inp = ai.build_input(data, res)
     text = json.dumps(inp, ensure_ascii=False)
     assert "Ravi Kumar" not in text and "Conversion by executive" not in text
+    assert "Meena" not in text and "9876543210" not in text and "Staff" not in text   # people tables never sent
     assert "Andheri" in text                                            # branches are fine
+    for word in ("target", "points", "score", "on track", "off track"):
+        assert word not in text.lower().replace("there are no targets", ""), word
     shop = inp["departments"][0]
+    assert shop["summary"] == "Better 0 · Steady 0 · Worse 2" and shop["verdict"].startswith("Below usual")
     sales = shop["kpis"][0]
-    assert sales["value"] == "₹83,94,938" and sales["target"] == "₹82,92,810" and sales["status"] == "On track"
-    assert sales["change"] == "-32.3%" and sales["change_is"] == "worse" and sales["points"] == 1.0
-    assert "flags" not in sales
+    assert sales["value"] == "₹83,94,938" and sales["usual_level"] == "₹1,07,00,000" and sales["vs_usual"] == "-21.5%"
+    assert sales["trend"] == "Worse" and sales["previous"] == "₹1,24,00,000" and sales["change_vs_previous"] == "-32.3%"
+    assert sales["what_it_means"] == "What Store Sales means."
+    assert sales["highest_in_last_6_months"] == "₹1,24,00,000 (October 2026)"
+    assert sales["lowest_in_last_6_months"] == "₹83,94,938 (November 2026)"
+    assert sales["six_months"] == "3-month low" and "flags" not in sales
     ret = shop["kpis"][2]
-    assert ret["status"] == "To confirm" and "to confirm against Power BI" in ret["flags"]
+    assert ret["not_judged_because"] == "To confirm" and "to confirm against Power BI (not judged)" in ret["flags"]
     hr = inp["departments"][1]
-    assert hr["low_confidence"] is True and hr["based_on"] == "based on 1 KPI"
-    assert hr["kpis"][0]["streak"] == "on target 2 months in a row"
+    assert hr["few_kpis_judged"] is True and hr["trust"] == "0 of 1 KPI verified"
     assert hr["kpis"][0]["momentum"] == "improving 2 months in a row"         # 10% -> 9% -> 8.1%, lower is better
-    shop = next(d for d in inp["departments"] if d["department"] == "Shop")
+    assert hr["kpis"][0]["trend"] == "Better" and "streak" not in hr["kpis"][0]
     assert "momentum" not in shop["kpis"][0]                                   # Store Sales went up then down
     assert inp["period"] == "November 2026" and inp["compared_with"] == "October 2026"
+    assert inp["overall"]["summary"] == "Better 1 · Steady 0 · Worse 2"
     assert "values" not in text and "num" not in shop["kpis"][1]       # no raw series
+
+
+def test_phone_numbers_are_scrubbed_from_every_text():
+    assert ai.scrub({"a": ["call +91 98765 43210 now", "₹83,94,938", "2026"]}) == \
+        {"a": ["call [number removed] now", "₹83,94,938", "2026"]}
+
+
+def test_store_insights_go_in_as_aggregates_only(data):
+    data["depts"][0]["name"] = "Store Sales (POS)"
+    data["depts"][0]["kpis"][0]["key"] = "store_walkins"          # marks the Store Sales department
+    data["depts"][0]["segments"][0].update(
+        {"rank_by": "conversion_rate", "rank_min": ["customers_attended", 1], "sort_by": "customers_attended",
+         "columns": [{"key": "customers_attended"}, {"key": "customers_ordered"},
+                     {"key": "conversion_rate", "same_as": ["customers_ordered", "customers_attended"]}],
+         "rows": [[2, "Meena Iyer", [12.0, 6.0, 0.5]], [2, "Ravi", [10.0, 2.0, 0.2]], [2, "Asha", [8.0, 2.0, 0.25]]]})
+    res = analyze_period(data, 2, 2, "prev")
+    inp = ai.build_input(data, res)
+    store = inp["departments"][0]["store_insights"]
+    assert store["staff"] == ("Staff: 3 executives attended 1+ customers; the top executive converts 50.0%, "
+                              "the median 25.0%, the lowest 20.0%.")
+    text = json.dumps(inp, ensure_ascii=False)
+    assert "Meena" not in text and "Ravi" not in text and "Asha" not in text
 
 
 # ---------- the model is a setting ----------
@@ -228,7 +263,7 @@ def test_missing_list_fields_become_empty_lists(data):
     assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and len(prompts) == 1
     assert fb["cross_department_insights"] == [] and fb["action_plan"] == []
     assert fb["sections"]["Shop"]["recommendations"] == []
-    assert fb["sections"]["Shop"]["went_well"] == ["Store Sales on target."]        # the AI's own text kept
+    assert fb["sections"]["Shop"]["went_well"] == ["Branch spread held."]           # the AI's own text kept
     assert fb["ai_fixes"] == ["cross_department_insights missing: empty list", "action_plan missing: empty list",
                               "sections['Shop'].recommendations missing: empty list"]
 
@@ -242,7 +277,7 @@ def test_missing_section_summary_takes_the_rule_based_summary(data):
     assert fb["source"].startswith("gemini")
     assert fb["sections"]["HR"]["summary"] == rules["sections"]["HR"]["summary"]
     assert fb["sections"]["Shop"]["summary"] == rules["sections"]["Shop"]["summary"]
-    assert fb["sections"]["Shop"]["went_well"] == ["Store Sales on target."]
+    assert fb["sections"]["Shop"]["went_well"] == ["Branch spread held."]
     assert "sections['HR'].summary missing: rule-based summary used" in fb["ai_fixes"]
 
 
@@ -323,15 +358,19 @@ def test_gemini_is_asked_for_structured_json(data, monkeypatch):
     assert "secret-key" not in json.dumps(seen["body"])                # the key only travels in the header
 
 
-# ---------- wording: trend claims must match the input ----------
+# ---------- wording: no target talk; trend claims must match the input ----------
 INP = {"departments": [
     {"department": "Social", "kpis": [
-        {"kpi": "Leads", "momentum": "worsening 2 months in a row"},
-        {"kpi": "Cost per Lead"},
-        {"kpi": "Ad Spend", "momentum": "improving 3 months in a row", "streak": "on target 2 months in a row"},
-        {"kpi": "Total Orders"}]},
-    {"department": "Production", "kpis": [{"kpi": "Cancelled", "momentum": "improving 2 months in a row"}]},
-    {"department": "Amazon", "kpis": [{"kpi": "Cancelled Orders"}]},
+        {"kpi": "Leads", "better_when": "higher", "momentum": "worsening 2 months in a row"},
+        {"kpi": "Cost per Lead", "better_when": "lower", "six_months": "6-month high", "record": "highest since March 2026"},
+        {"kpi": "Ad Spend", "better_when": "neither", "momentum": "improving 3 months in a row",
+         "six_months": "6-month high"},
+        {"kpi": "Total Orders", "better_when": "higher"},
+        {"kpi": "Reach", "better_when": "higher", "six_months": "6-month high", "record": "best month on record"}]},
+    {"department": "Production", "kpis": [{"kpi": "Cancelled", "better_when": "lower",
+                                           "momentum": "improving 2 months in a row"}]},
+    {"department": "Amazon", "kpis": [{"kpi": "Cancelled Orders", "better_when": "lower"}]},
+    {"department": "Sales Calls", "kpis": [{"kpi": "Missed calls", "better_when": "lower"}]},
 ]}
 
 
@@ -342,23 +381,45 @@ def wording(*sentences, where="overall_summary"):
 
 
 @pytest.mark.parametrize("sentence", [
+    "Store sales missed the target.",
+    "Leads are on track.",
+    "Leads are off-track this month.",
+    "Hit the goal for Leads next month.",
+    "Set targets for Ad Spend.",
+    "Total Orders missed last month's level.",
+])
+def test_target_talk_is_rejected(sentence):
+    (bad,) = wording(sentence)
+    assert "there are no targets" in bad
+
+
+def test_missed_calls_is_a_kpi_name_not_target_talk():
+    assert wording("Missed calls fell to 12.") == []
+
+
+@pytest.mark.parametrize("sentence", [
     "Total Orders shows worsening momentum (-35.0%).",            # the Gemini mistake: a one-month change
     "Total Orders fell for 3 consecutive months.",
     "Total Orders is at a 6-month low.",
+    "Total Orders was the best month since May 2026.",
+    "Leads were the lowest on record.",
     "Cost per Lead has been rising 2 months in a row.",
 ])
-def test_trend_words_on_a_kpi_without_momentum_are_rejected(sentence):
+def test_trend_words_on_a_kpi_without_that_mark_are_rejected(sentence):
     (bad,) = wording(sentence)
     assert sentence in bad and "in the input" in bad
 
 
 @pytest.mark.parametrize("sentence, why", [
     ("Leads show improving momentum.", "worsening 2 months, not improving"),
-    ("Ad Spend has worsened 3 months in a row.", "improving 3 months, not worsening"),
     ("Leads have worsened for 4 months in a row.", "not 4 months"),
     ("Leads slid for three consecutive months.", "not 3 months"),
+    ("Reach fell to a 6-month low.", "marked as a high in the input, not a low"),
+    ("Cost per Lead is at its best in six months.", "marked as a high in the input, not a low"),  # lower is better
+    ("Cost per Lead is the highest since June 2026.", "since March 2026, not since June 2026"),
+    ("Ad Spend was its best month on record.", "neither good nor bad"),
 ])
-def test_wrong_direction_or_month_count_is_rejected(sentence, why):
+def test_wrong_direction_count_or_month_is_rejected(sentence, why):
     (bad,) = wording(sentence)
     assert why in bad
 
@@ -366,10 +427,12 @@ def test_wrong_direction_or_month_count_is_rejected(sentence, why):
 @pytest.mark.parametrize("sentence", [
     "Leads fell to 2,589 with worsening momentum 2 months in a row.",
     "Leads have declined for two months in a row.",
-    "Ad Spend improved 3 months in a row and has been on target 2 months in a row.",
-    "Ad Spend is on target 2 months in a row.",                    # the streak value
-    "Total Orders is down 35.0% from October.",                    # a one-month change, no trend words
+    "Ad Spend rose 3 months in a row.",
+    "Total Orders is down 35.0% from October, below its usual level.",
     "Reverse the worsening lead momentum.",                        # 'lead' is Leads
+    "Reach hit a 6-month high, its best month on record.",
+    "Cost per Lead is at a 6-month high, the highest since March 2026.",
+    "Cost per Lead was the worst in six months.",                   # lower is better: a high is the worst
 ])
 def test_correct_trend_claims_are_accepted(sentence):
     assert wording(sentence) == []
@@ -377,18 +440,73 @@ def test_correct_trend_claims_are_accepted(sentence):
 
 def test_a_sentence_naming_two_kpis_checks_each_claim_against_its_own_kpi():
     assert wording("Cost per Lead is ₹106 while Leads worsened 2 months in a row.") == []
-    assert wording("Leads worsened 2 months in a row and Ad Spend improved 3 months in a row.") == []
+    assert wording("Leads worsened 2 months in a row and Ad Spend rose 3 months in a row.") == []
     (bad,) = wording("Leads worsened 2 months in a row and Total Orders slid 2 months in a row.")
     assert "Total Orders has no momentum" in bad
-    (bad,) = wording("Ad Spend improved for 2 months in a row while Leads worsened 2 months in a row.")
-    assert "Ad Spend is 3 months in the input, not 2 months" in bad        # 2 is the streak, not the momentum
-    assert wording("Ad Spend is on target 2 months in a row while Leads worsened 2 months in a row.") == []
+    (bad,) = wording("Ad Spend rose for 2 months in a row while Leads worsened 2 months in a row.")
+    assert "Ad Spend is 3 months in the input, not 2 months" in bad
 
 
 def test_a_section_prefers_its_own_department_kpis():
     s = "Cancelled orders are 97, improving 2 months in a row."
     assert wording(s, where="sections.Production") == []                  # Production's 'Cancelled'
     assert "Cancelled Orders has no momentum" in wording(s, where="sections.Amazon")[0]
+
+
+def test_a_name_is_also_found_without_its_bracket():
+    # the live Gemini false positive: "leads worsening 2 months in a row" was put on Cost per lead
+    inp = {"departments": [{"department": "Social", "kpis": [
+        {"kpi": "Leads (messages)", "better_when": "higher", "momentum": "worsening 2 months in a row"},
+        {"kpi": "Cost per lead", "better_when": "lower"},
+        {"kpi": "Shipping cost", "better_when": "lower"},
+        {"kpi": "Shipping cost (domestic)", "better_when": "lower", "momentum": "improving 3 months in a row"}]}]}
+    ok = ["Cost per lead rose to ₹106, with leads worsening 2 months in a row.",
+          "Investigate rising cost per lead (₹106) and worsening lead generation momentum."]
+    assert ai.check_wording({"top_priorities": ok}, inp) == []
+    # "Shipping cost" is a KPI of its own: it never stands for "Shipping cost (domestic)"
+    (bad,) = ai.check_wording({"overall_summary": "Shipping cost improved 3 months in a row."}, inp)
+    assert "Shipping cost has no momentum" in bad
+
+
+def test_a_trend_phrase_may_describe_the_kpi_named_after_it():
+    # the live Gemini false positive: "a 6-month high ad spend" was put on Leads
+    s = "Investigate the drop in Leads to 2,589 (worsening 2 months in a row) alongside a 6-month high Ad Spend of ₹2,74,013."
+    assert wording(s) == []
+    (bad,) = wording("Leads fell 2 months in a row alongside a 6-month low Ad Spend.")      # Ad Spend is a high
+    assert "Leads" in bad
+    (bad,) = wording("Leads fell 3 months in a row alongside a 6-month high Ad Spend.")     # Leads is 2 months
+    assert "Leads" in bad
+
+
+def test_an_n_month_high_is_not_read_as_the_momentum_count():
+    # the live Gemini false positive: "a 6-month high ... 5 months in a row" was read as momentum 6
+    inp = {"departments": [{"department": "Store", "kpis": [
+        {"kpi": "Conversion rate", "better_when": "higher", "six_months": "6-month high",
+         "record": "best month on record", "momentum": "improving 5 months in a row"}]}]}
+    ok = "Conversion rate reached 43.9%, a 6-month high and best month on record, improving 5 months in a row."
+    assert ai.check_wording({"overall_summary": ok}, inp) == []
+    (bad,) = ai.check_wording({"overall_summary": "Conversion rate is up, a 6-month high, improving 4 months in a row."}, inp)
+    assert "5 months in the input, not 4 months" in bad
+
+
+def test_the_n_of_an_n_month_high_must_match_the_input():
+    inp = {"departments": [{"department": "Production", "kpis": [
+        {"kpi": "Jobs in progress", "better_when": "lower", "six_months": "4-month high"}]}]}
+    assert ai.check_wording({"overall_summary": "Jobs in progress hit a 4-month high."}, inp) == []
+    (bad,) = ai.check_wording({"overall_summary": "Jobs in progress hit a 6-month high."}, inp)
+    assert "has a 4-month high / low in the input, not 6-month high" in bad
+
+
+def test_a_trend_word_before_any_kpi_name_is_checked_against_that_departments_kpis():
+    # the live Gemini false positive: "highest on record" is about the chats (not named as the KPI),
+    # not about the first KPI named after it
+    ok = "Social reached more people (best month on record) while Total Orders fell to 12."
+    assert wording(ok) == []
+    assert wording("Answered more chats (best month on record), yet Total Orders fell.", where="sections.Social") == []
+    (bad,) = wording("Production had its best month on record, while Cancelled fell to 9.")
+    assert "before any KPI is named" in bad and "of Production" in bad
+    (bad,) = wording("Amazon had worsening momentum 4 months in a row and Cancelled Orders were 9.")
+    assert "before any KPI is named" in bad
 
 
 def wrong_trend(data):
@@ -403,6 +521,15 @@ def test_wrong_trend_is_retried_once_naming_the_sentence(data, tmp_path):
     assert "Store Sales shows worsening momentum (-32.3%)." in prompts[1]
     assert "only for KPIs whose input has a momentum" in prompts[1]
     assert len(fb["ai_retry_reasons"]) == 1 and "Store Sales has no momentum" in fb["ai_retry_reasons"][0]
+
+
+def test_target_talk_is_retried_then_falls_back_to_rules(data, tmp_path):
+    a = answer(top_priorities=["Store Sales missed its target."])
+    fb, prompts = run_seq(data, [a, answer()], tmp_path)
+    assert fb["source"].startswith("gemini") and "never write \"target\"" in prompts[1]
+    fb, prompts = run_seq(data, [a, a], tmp_path)
+    assert fb["source"] == "rules" and "there are no targets" in fb["fallback_reason"]
+    assert "after one retry" in fb["fallback_reason"]
 
 
 def test_wrong_trend_twice_falls_back_to_rules(data, tmp_path):
@@ -422,6 +549,8 @@ def test_correct_trend_from_the_input_is_accepted(data):
     assert fb["source"].startswith("gemini") and len(prompts) == 1
 
 
-def test_the_prompt_reserves_trend_words():
+def test_the_prompt_has_no_targets_and_reserves_trend_words():
     assert "ONLY about a KPI whose input has a \"momentum\" value" in ai.SYSTEM
-    assert "never \"momentum\"" in ai.SYSTEM and "6-month high" in ai.SYSTEM
+    assert "6-month high" in ai.SYSTEM and "There are no targets" in ai.SYSTEM
+    assert "Never write \"target\", \"goal\", \"on track\", \"off track\" or \"missed\"" in ai.SYSTEM
+    assert "never name staff" in ai.SYSTEM

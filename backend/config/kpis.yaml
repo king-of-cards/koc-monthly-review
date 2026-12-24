@@ -1,43 +1,54 @@
 # KPI configuration for the KOC Monthly Review.
 # Built from backend/output/discovery/discovery.json (python -m koc_review discover).
 #
+# Every KPI is compared with the store's OWN history (no targets): this month, last month, its usual
+# level (average of the 3 months before), and its best / lowest month in the last 6 months. The trend
+# word is Better / Steady / Worse vs the usual level (Up / Down for neutral KPIs).
+#
 # Every KPI belongs to a report page and has exactly one source:
 #   measure: "<Power BI measure name>"
 #   column:  {table, column, agg: sum | average | count_rows | distinct_count}
-#   ratio:   {numerator: <KPI> or [<KPI>, ...], denominator: <KPI> or [...]}   (computed by us)
+#   dax:     "<scalar DAX expression>"   (aggregates only, evaluated per month)
+#   ratio:   {numerator: <KPI key> or [<key>, ...], denominator: <key> or [...]}   (computed by us)
+# Each KPI has:
+#   name:  plain display name ("Walk-ins not attended", not a raw Power BI measure name)
+#   key:   snake_case, stable (history and the dashboard use it)
+#   tip:   one line, "what this means" (dashboard tooltip)
 # Optional:
+#   block:        display group on the dashboard (default: the page)
 #   filter:       [{column: 'Table[Column]', op: eq | ne | in | not_in | not_blank | blank, value: ...}]
 #   date_column:  'Table[Column]' used to cut the KPI by month (else the department's date_column)
-#   date_filter:  in_month (default) | up_to_month_end (snapshots, e.g. pending at month end)
+#   date_filter:  in_month (default) | up_to_month_end | snapshot (no date filter: today's value)
 #   date_guessed: true when no relationship shows which date the report uses: check it
 #   format:       number | percent | currency | days | hours | minutes   (percent = fraction, 0.25 = 25%)
-#   direction:    higher | lower | neutral
+#   direction:    higher | lower | neutral  (neutral: shown as Up / Down in grey, never Better / Worse)
 #   combine:      how months add up to a period: sum (counts, amounts) | average (days, times,
 #                 rates we can't rebuild) | ratio (sum of numerator / sum of denominator) | last (snapshots)
-#   target:       monthly target (null = shown, not scored); for summed KPIs it scales with the months
-#   target_source: baseline (average of recent months: python -m koc_review targets --baseline)
-#                 | agreed (from the targets sheet: targets --import; never overwritten by a baseline)
-#   target_basis: where the target came from, e.g. "avg Aug–Oct 2026"
-#   warn_pct:     allowed margin for Watch, in % of the target (default settings.default_warn_pct);
-#                 set by hand or from the sheet, never changed by targets --baseline
-#   settle_months: N  a month is scored only once it is N months old (statuses as of today, e.g.
+#   steady_pct:   within ±this % of the usual level counts as Steady (default settings.default_steady_pct;
+#                 25 for small-volume KPIs, where a few orders swing the % a lot)
+#   settle_months: N  a month is judged only once it is N months old (statuses as of today, e.g.
 #                 delivered: the latest month is understated); until then "not settled yet"
-#   ask_target:   not scored yet, but the targets sheet asks department heads for this number
-#   scored:       default true unless neutral / info_only / hidden / unavailable
-#   info_only:    shown for context, never scored
+#   judged:       default true unless info_only / hidden / unavailable / confirm / housekeeping
+#   info_only:    shown for context, never judged
+#   housekeeping: a data-quality count (Alert report): shown as an action item, never as a trend
 #   unavailable:  no source yet (shown as "no data")
 #   hidden:       helper used by a ratio, not shown
 #   confirm:      shown as "to confirm"; note: explains why
-#   verified:     checked against Power BI by hand (shown as "Verified"); with confirm it means the
-#                 number is right but the KPI waits for an agreed target
-#   date_filter: snapshot  no date filter: today's value, recorded for the last fetched month only
+#   verified:     checked against Power BI by hand (shown as "Verified")
+#   priority:     key KPI, listed first (max 3 per department)
+#   check:        {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand;
+#                 verify.md compares it with ours and flags a mismatch
+# Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
+#   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
+#   dashboard only, never sent to the AI), top + others (roll the rest up), sort_by, rank_by, rank_min,
+#   movers_by, blank_label.
 # Department options: data_starts: YYYY-MM-DD (the source's first month is shown as partial), note
 #
 # Rules: never row-level data (HR and POS hold Aadhaar, salary, phone numbers): only aggregates.
 #        No measures that depend on today's date (Current/Previous Month/Week/Day, Growth %).
 settings:
   history_months: 13
-  default_warn_pct: 10
+  default_steady_pct: 5
   kpi_defaults:
     format: number
     direction: higher
@@ -59,48 +70,47 @@ departments:
   owner: Amazon / marketplace lead
   date_column: "Date Dimension[Date]"        # Main sheet[Date] -> Date Dimension[Date]
   kpis:
-  - name: Total Orders
+  - name: Amazon orders
+    key: amazon_orders
+    tip: Orders received on Amazon in the month.
     page: Amazon Orders Dashboard
     measure: Total Orders
     verified: true                            # Nov 2026: 13
-    target: 14
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-    warn_pct: 25
-  - name: Delivered %
+    steady_pct: 25
+  - name: Orders delivered %
+    key: amazon_delivered_pct
+    tip: Share of the month's Amazon orders that have been delivered.
     page: Amazon Orders Dashboard
     format: percent
-    ratio: {numerator: Delivered Orders, denominator: Total Orders}
+    ratio: {numerator: amazon_delivered_orders, denominator: amazon_orders}
     verified: true                            # Nov 2026: 6 / 13 = 46.2%
-    target: 0.561
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
     settle_months: 1
-    warn_pct: 25
-  - name: Cancelled Orders
+    steady_pct: 25
+  - name: Cancelled orders
+    key: amazon_cancelled_orders
+    tip: Amazon orders cancelled in the month.
     page: Amazon Orders Dashboard
     measure: Total Cancelled Orders 1
     direction: lower
-    target: 6
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-    warn_pct: 25
-  - name: RTO
+    steady_pct: 25
+  - name: Orders returned (RTO)
+    key: amazon_rto
+    tip: Amazon orders returned to us undelivered (return to origin).
     page: Amazon Orders Dashboard
     measure: RTO
     direction: lower
-    warn_pct: 25
-  - name: Delivered Value
+    steady_pct: 25
+  - name: Delivered order value
+    key: amazon_delivered_value
+    tip: Value of the month's Amazon orders that have been delivered.
     page: Amazon Orders Dashboard
     measure: Total Delivered Amount
     format: currency
     verified: true                            # Nov 2026: 13,222
-    target: 14070
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
     settle_months: 1
-    warn_pct: 25
-  - name: Delivered Orders
+    steady_pct: 25
+  - name: Delivered orders
+    key: amazon_delivered_orders
     measure: Total Delivered Orders
     hidden: true
 
@@ -112,83 +122,91 @@ departments:
   date_guessed: true                          # MASTER also has Pickup date and Delivery date
   kpis:
   - name: Shipments
+    key: logistics_shipments
+    tip: Parcels booked with couriers in the month (domestic and international).
     page: Page 1
     column: {table: MASTER, agg: count_rows}
     direction: neutral
     verified: true                            # Nov 2026: 75 (72 domestic + 3 international)
-  - name: Avg Delivery Days
+  - name: Average delivery time
+    key: logistics_delivery_days
+    tip: Average days from booking to delivery.
     page: Page 1
     column: {table: MASTER, column: Delivery period, agg: average}
     format: days
     direction: lower
     combine: average
-    target: 5.9
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: RTO %
+  - name: Shipments returned %
+    key: logistics_rto_pct
+    tip: Share of shipments that came back undelivered (RTO).
     page: Page 1
     format: percent
     direction: lower
-    ratio: {numerator: RTO Shipments, denominator: Shipments}
+    ratio: {numerator: logistics_rto_shipments, denominator: logistics_shipments}
     note: "RTO shipments are a separate table ('RTO shipment'), not a value in MASTER."
-  - name: Shipping Cost / Order
+  - name: Shipping cost per shipment
+    key: logistics_cost_per_shipment
+    tip: Courier charges divided by shipments, domestic and international together.
     page: Page 1
     format: currency
     direction: lower
-    ratio: {numerator: Shipping Cost, denominator: Shipments}
-    info_only: true                           # domestic and international are scored separately
+    ratio: {numerator: logistics_shipping_cost, denominator: logistics_shipments}
+    info_only: true                           # domestic and international are judged separately
     verified: true                            # Nov 2026: 74,949 / 75 = 999
     note: "MASTER[Amount] is the amount paid to the courier. Mixes domestic and international."
-  - name: Shipping Cost / Order (Domestic)
+  - name: Shipping cost per shipment (domestic)
+    key: logistics_cost_per_shipment_domestic
+    tip: Courier charges per domestic shipment.
     page: Page 1
     format: currency
     direction: lower
-    ratio: {numerator: Shipping Cost Domestic, denominator: Shipments Domestic}
+    ratio: {numerator: logistics_shipping_cost_domestic, denominator: logistics_shipments_domestic}
     verified: true                            # Nov 2026: 30,739 / 72 = 427 (total minus international)
-    target: 390
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Shipping Cost / Order (International)
+  - name: Shipping cost per shipment (international)
+    key: logistics_cost_per_shipment_international
+    tip: Courier charges per international shipment (only a few a month, so it swings a lot).
     page: Page 1
     format: currency
     direction: lower
-    ratio: {numerator: Shipping Cost International, denominator: Shipments International}
+    ratio: {numerator: logistics_shipping_cost_international, denominator: logistics_shipments_international}
     verified: true                            # Nov 2026: 44,210 / 3 = 14,737
-    target: 27750
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-    warn_pct: 25
-  - name: Profit
+    steady_pct: 25
+  - name: Logistics profit
+    key: logistics_profit
+    tip: What customers paid for shipping minus what the couriers charged.
     page: Page 1
     measure: Profit
     format: currency
     verified: true                            # Nov 2026: 88,393
-    target: 81360
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: RTO Shipments
+  - name: Returned shipments
+    key: logistics_rto_shipments
     column: {table: RTO shipment, agg: count_rows}
     date_column: "RTO shipment[Booking date]"
     hidden: true
-  - name: Shipping Cost
+  - name: Shipping cost
+    key: logistics_shipping_cost
     column: {table: MASTER, column: Amount, agg: sum}
     format: currency
     hidden: true
-  - name: Shipping Cost Domestic
+  - name: Shipping cost (domestic)
+    key: logistics_shipping_cost_domestic
     column: {table: MASTER, column: Amount, agg: sum}
     filter: [{column: "MASTER[Type]", value: Domestic}]
     format: currency
     hidden: true
-  - name: Shipments Domestic
+  - name: Shipments (domestic)
+    key: logistics_shipments_domestic
     column: {table: MASTER, agg: count_rows}
     filter: [{column: "MASTER[Type]", value: Domestic}]
     hidden: true
-  - name: Shipping Cost International
+  - name: Shipping cost (international)
+    key: logistics_shipping_cost_international
     column: {table: MASTER, column: Amount, agg: sum}
     filter: [{column: "MASTER[Type]", value: International}]
     format: currency
     hidden: true
-  - name: Shipments International
+  - name: Shipments (international)
+    key: logistics_shipments_international
     column: {table: MASTER, agg: count_rows}
     filter: [{column: "MASTER[Type]", value: International}]
     hidden: true
@@ -206,47 +224,51 @@ departments:
   # wf_workflow_instances (both directions), so it filters the workflow statuses too.
   date_column: "order_line_items[Created date only]"
   kpis:
-  - name: Total Orders
+  - name: Orders received
+    key: production_orders
+    tip: Orders that entered production in the month.
     page: Main Dashboard
     column: {table: order_line_items, column: order_id, agg: distinct_count}
     direction: neutral
     verified: true                            # Nov 2026: 767
-  - name: Orders Completed
+  - name: Jobs completed
+    key: production_jobs_completed
+    tip: Production jobs (one per line item) from the month's orders that are finished.
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: COMPLETED}]
     verified: true                            # Nov 2026: 776
     confirm: true
-    note: "Counts workflows (one per line item), so it can be higher than Total Orders. History uses today's status; needs an agreed target from the production head."
-    ask_target: "an agreed monthly target (history uses today's status, so no baseline)"
-  - name: In Progress
+    note: "Counts jobs (one per line item), so it can be higher than orders received. History uses today's status, so older months always look finished."
+  - name: Jobs still in progress
+    key: production_jobs_in_progress
+    tip: Jobs from the month's orders that are still being worked on today.
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: IN_PROGRESS}]
     direction: lower
     verified: true                            # Nov 2026: 60
     confirm: true
-    note: "Workflows for orders created in the month that are still in progress today. History uses today's status; needs an agreed target from the production head."
-    ask_target: "an agreed monthly target (history uses today's status, so no baseline)"
-  - name: Cancelled
+    note: "History uses today's status, so older months always look finished; compare only the latest month."
+  - name: Jobs cancelled
+    key: production_jobs_cancelled
+    tip: Jobs from the month's orders that were cancelled.
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
     filter: [{column: "wf_workflow_instances[status]", value: CANCELLED}]
     direction: lower
     verified: true                            # Nov 2026: 97
-    target: 106
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Avg Turnaround
+  - name: Average turnaround time
+    key: production_turnaround_days
+    tip: Average days from order created to each production step.
     page: Main Dashboard
     column: {table: wf_step_movements, column: "Order Created Time Difference (Days)", agg: average}
     format: days
     direction: lower
     combine: average
-    target: 2.7
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Avg Order Delay
+  - name: Average delay in placing orders
+    key: production_order_delay_days
+    tip: Average days between the order date and when it was entered for production.
     page: Delay in order placed
     column: {table: order_line_items, column: Day Difference, agg: average}
     format: days
@@ -255,8 +277,9 @@ departments:
     date_column: "order_line_items[order_date]"
     date_guessed: true
     confirm: true
-    scored: false
-  - name: Pending Matter Approvals
+  - name: Card text awaiting approval
+    key: production_matter_pending
+    tip: Printing jobs still waiting for the customer to approve the card text (matter), as of today.
     page: "Matter approval "
     column: {table: order_line_items, agg: count_rows}
     filter:                                   # the page's filters, plus no matter approval yet
@@ -276,166 +299,432 @@ departments:
   date_column: "Date Dimension[Date]"         # spin_customer[Date Only] -> Date Dimension[Date]
   date_guessed: true
   kpis:
-  # Main Dashboard
-  - name: Store Sales
+  # ---- Footfall & conversion (Over view page, monthly table)
+  - name: Walk-ins
+    key: store_walkins
+    tip: Customers who came into a store (each customer counted once).
+    page: "Over view "
+    block: Footfall & conversion
+    measure: Gross walkins
+    verified: true                            # Nov 2026: 1,132
+    priority: true
+  - name: Customers who ordered
+    key: store_customers_ordered
+    tip: Walk-ins who placed at least one order.
+    page: "Over view "
+    block: Footfall & conversion
+    measure: Converted (customers)
+    verified: true                            # Nov 2026: 495 (19 Dec fetch; 497 after a later refresh)
+  - name: Conversion rate
+    key: store_conversion_rate
+    tip: Customers who ordered ÷ walk-ins.
+    page: "Over view "
+    block: Footfall & conversion
+    format: percent
+    ratio: {numerator: store_customers_ordered, denominator: store_walkins}
+    priority: true
+  - name: Orders
+    key: store_orders
+    tip: Orders placed in the stores (one customer can place more than one).
+    page: "Over view "
+    block: Footfall & conversion
+    measure: Total order count
+    verified: true                            # Nov 2026: 532 (19 Dec fetch)
+    check:
+      page: "Over view "
+      label: Orders (monthly table)
+      values: {"2026-11": 538}
+      note: "Read off the Over view page's monthly table; the Total order count measure gave 532 on 19 Dec."
+  - name: Walk-ins who didn't order
+    key: store_walkins_not_ordered
+    tip: Walk-ins who were attended but placed no order.
+    page: "Over view "
+    block: Footfall & conversion
+    measure: Non converted count
+    direction: neutral
+  - name: Walk-ins not attended
+    key: store_walkins_not_attended
+    tip: Walk-ins with no staff interaction recorded.
+    page: "Over view "
+    block: Footfall & conversion
+    measure: Non Interaction
+    direction: lower
+    steady_pct: 25
+  # ---- Sales value (Main Dashboard)
+  - name: Store sales (₹)
+    key: store_sales
+    tip: Total value of the orders placed in the stores (the "Total order value" card).
     page: Main Dashboard
+    block: Sales value
     column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}
     format: currency
     verified: true                            # Nov 2026: 8,394,938 ("Total order value" card)
-    target: 8292810
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Bills
+    priority: true
+  - name: Average order value
+    key: store_aov
+    tip: Store sales ÷ customers who ordered.
     page: Main Dashboard
-    measure: Total order count
-    verified: true                            # Nov 2026: 532
-    target: 564
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: AOV
-    page: Main Dashboard
+    block: Sales value
     format: currency
-    ratio: {numerator: Store Sales, denominator: Converted Customers}
+    ratio: {numerator: store_sales, denominator: store_customers_ordered}
     verified: true                            # Nov 2026: 16,959
-    note: "Power BI's AOV card = Store Sales / converted customers (495 in Nov 2026), not / Bills (532)."
-    target: 16320
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Converted Customers
-    measure: Converted (customers)
-    hidden: true
-  # Over view
-  - name: Gross Walk-ins
-    page: "Over view "
-    measure: Gross walkins
-    verified: true                            # Nov 2026: 1,132
-    target: 1465
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Conversion Rate %
-    page: "Over view "
-    measure: Conversion Rate %
+    note: "Power BI's AOV card = store sales ÷ customers who ordered, not ÷ orders."
+  - name: Printing sales
+    key: store_printing_sales
+    tip: Store sales of orders with printing.
+    page: Main Dashboard
+    block: Sales value
+    column: {table: spin_interaction_outcome, column: Printing order value, agg: sum}
+    format: currency
+  - name: Other sales
+    key: store_other_sales
+    tip: Store sales of orders without printing (printing + other = store sales).
+    page: Main Dashboard
+    block: Sales value
+    measure: Non printing orders
+    format: currency
+  - name: Customer budget
+    key: store_customer_budget
+    tip: What walk-ins said they would spend on cards (their full potential budget).
+    page: Main Dashboard
+    block: Sales value
+    measure: Full Potential Budget
+    format: currency
+  - name: Budget won
+    key: store_budget_won
+    tip: The budget of the walk-ins who ordered (converted budget).
+    page: Main Dashboard
+    block: Sales value
+    measure: Converted Budget
+    format: currency
+  - name: Budget captured %
+    key: store_budget_captured
+    tip: Budget won ÷ customer budget.
+    page: Main Dashboard
+    block: Sales value
     format: percent
-    combine: average
-    verified: true                            # Nov 2026: 43.7%
-    target: 0.34
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  # Alert report
-  - name: Non Recorded Orders %
-    page: Alert report
-    measure: Non Recorded Orders %
-    format: percent
-    direction: lower
-    combine: average
-    date_column: "order_order[Created Date]"
-  # Kwik Engage Analytics
+    ratio: {numerator: store_budget_won, denominator: store_customer_budget}
+  - name: Cards quantity ordered
+    key: store_cards_ordered
+    tip: Number of cards in the store orders (POS order quantity).
+    page: Main Dashboard
+    block: Sales value
+    column: {table: spin_interaction_outcome, column: Quantity db, agg: sum}
     confirm: true
-    scored: false
-  - name: Delivered %
+    note: "Uses the POS order quantity (Quantity db: 156,372 in Nov 2026). 'Converted Quantity' (322,495) is the quantity customers said they wanted; check which one the Main Dashboard card shows."
+  # ---- Google listing (GMB page)
+  - name: Google profile count
+    key: store_gmb_profile_count
+    tip: Activity on the stores' Google listings (the GMB page's count).
+    page: GMB
+    block: Google listing (GMB)
+    column: {table: GMB, column: Count, agg: sum}
+    date_column: "GMB[Date]"
+    date_guessed: false
+  - name: Google listing walk-ins
+    key: store_gmb_walkins
+    tip: Walk-ins as counted on the GMB page (Netwalkin POS).
+    page: GMB
+    block: Google listing (GMB)
+    measure: Netwalkin POS
+    date_column: "GMB[Date]"
+    date_guessed: false
+  - name: Google listing → walk-in %
+    key: store_gmb_walkin_pct
+    tip: Google listing walk-ins ÷ Google profile count (the report's "POS to GMB conv%").
+    page: GMB
+    block: Google listing (GMB)
+    format: percent
+    ratio: {numerator: store_gmb_walkins, denominator: store_gmb_profile_count}
+  # ---- Follow-ups: abandoned online carts (cart created date)
+  - name: Abandoned online carts
+    key: store_carts
+    tip: Website carts left without paying, by the date the cart was created.
+    page: Abandoned Cart Analysis
+    block: Follow-ups
+    measure: Total Abandoned Carts
+    direction: neutral
+    date_column: "Abandoned Cart[Created At]"
+    date_guessed: false
+    note: "The abandoned-cart table currently holds December 2026 only."
+  - name: Carts awaiting reply
+    key: store_carts_awaiting
+    tip: Abandoned carts with no final outcome yet (awaiting a response).
+    page: Abandoned Cart Analysis
+    block: Follow-ups
+    measure: Awaiting response from executive
+    direction: lower
+    date_column: "Abandoned Cart[Created At]"
+    date_guessed: false
+  - name: Carts – not interested
+    key: store_carts_not_interested
+    tip: Abandoned carts where the customer said they are not interested.
+    page: Abandoned Cart Analysis
+    block: Follow-ups
+    measure: Not interested
+    direction: neutral
+    date_column: "Abandoned Cart[Created At]"
+    date_guessed: false
+  - name: Carts converted
+    key: store_carts_converted
+    tip: Abandoned carts that turned into an order after follow-up.
+    page: Abandoned Cart Analysis
+    block: Follow-ups
+    measure: Converted
+    date_column: "Abandoned Cart[Created At]"
+    date_guessed: false
+    steady_pct: 25
+  - name: Carts to be contacted
+    key: store_carts_to_contact
+    tip: Abandoned carts nobody has contacted yet.
+    page: Abandoned Cart Analysis
+    block: Follow-ups
+    measure: Not Contacted
+    direction: lower
+    date_column: "Abandoned Cart[Created At]"
+    date_guessed: false
+  # ---- Follow-ups: WhatsApp campaigns – Kwik Engage (campaign date)
+  - name: WhatsApp messages sent
+    key: store_wa_sent
+    tip: Kwik Engage campaign messages sent, by campaign date.
     page: Kwik Engage Analytics
+    block: Follow-ups
+    measure: Total Count
+    direction: neutral
+    date_column: "Kwik Engage[Campaign date]"
+    date_guessed: false
+  - name: WhatsApp messages delivered %
+    key: store_wa_delivered_pct
+    tip: Share of campaign messages that reached the customer's phone.
+    page: Kwik Engage Analytics
+    block: Follow-ups
     measure: Delivered %
     format: percent
     combine: average
-    date_column: "Date Dimension kwik engage[Date]"   # Kwik Engage[Campaign date] -> this
+    date_column: "Kwik Engage[Campaign date]"
     date_guessed: false
-    target: 0.732
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Net Total Converted Value
+  - name: Customers who bought after a message
+    key: store_wa_buyers
+    tip: Campaign contacts who placed an order afterwards.
     page: Kwik Engage Analytics
+    block: Follow-ups
+    column: {table: Kwik Engage, agg: count_rows}
+    filter: [{column: "Kwik Engage[converted]", op: not_blank}]
+    date_column: "Kwik Engage[Campaign date]"
+    date_guessed: false
+  - name: Sales from WhatsApp campaigns
+    key: store_wa_sales
+    tip: Order value from customers who bought after a campaign message.
+    page: Kwik Engage Analytics
+    block: Follow-ups
     measure: Net Total Converted Value
     format: currency
-    date_column: "Date Dimension kwik engage[Date]"
+    date_column: "Kwik Engage[Campaign date]"
     date_guessed: false
-    target: 2582650
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  # GMB
-  - name: POS to GMB conv%
-    page: GMB
-    measure: POS to GMB conv%
-    format: percent
-    combine: average
-    date_column: "Date Dimension GMB[Date]"           # GMB[Date] -> this
-    date_guessed: false
-    target: 0.219
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  # Photographer's details
-  - name: "Photographer's conversion"
+  # ---- Follow-ups: photographer referrals (referral date)
+  - name: Photographer referrals
+    key: store_photo_referrals
+    tip: Customers referred by partner photographers.
     page: Photographer's details
+    block: Follow-ups
+    column: {table: Photographer's Master data, agg: count_rows}
+    date_column: "Photographer's Master data[Date]"
+    steady_pct: 25
+  - name: Photographer referral meetings held
+    key: store_photo_meetings
+    tip: Referred customers we met (status "Meeting done").
+    page: Photographer's details
+    block: Follow-ups
+    column: {table: Photographer's Master data, agg: count_rows}
+    filter: [{column: "Photographer's Master data[status]", value: Meeting done}]
+    date_column: "Photographer's Master data[Date]"
+    steady_pct: 25
+  - name: Photographer referrals converted
+    key: store_photo_converted
+    tip: Referred customers who placed an order.
+    page: Photographer's details
+    block: Follow-ups
     measure: Phototographer's conversion
     date_column: "Photographer's Master data[Date]"
-    target: 2
-    target_source: "baseline"
-    target_basis: "avg Aug–Sep 2026"
-  - name: Visited %
-    page: Photographer's details
-    measure: Visited %
-    format: percent
-    combine: average
-    date_column: "Photographer's Master data[Date]"
-    target: 0.774
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  # Abandoned Cart Analysis
-  - name: Total Abandoned Carts
-    page: Abandoned Cart Analysis
-    measure: Total Abandoned Carts
-    direction: lower
-    date_column: "Abandoned Cart[Created At]"
-    confirm: true
-    scored: false
-  - name: Recovered %
-    page: Abandoned Cart Analysis
-    format: percent
-    ratio: {numerator: Recovered Carts, denominator: Total Abandoned Carts}
-    confirm: true
-    scored: false
-  - name: Recovered Carts
-    measure: Converted
-    date_column: "Abandoned Cart[Created At]"
-    hidden: true
-  # Context only
-  - name: Quantity Difference
-    page: Quantity comparison report
-    column: {table: spin_interaction_outcome, column: Quantity Difference, agg: sum}
-    info_only: true
-    confirm: true
-    scored: false
-  - name: WhatsApp messages sent
+    steady_pct: 25
+  # ---- Follow-ups: Bitespeed WhatsApp enquiries (submission date)
+  - name: Bitespeed enquiries
+    key: store_bitespeed_enquiries
+    tip: WhatsApp enquiries received through Bitespeed, by submission date.
     page: Bite speed Analytics
-    measure: whatsapp message sent
-    info_only: true
+    block: Follow-ups
+    column: {table: Segregated, agg: count_rows}
+    date_column: "Segregated[Submission Date & Time]"
+    direction: neutral
     confirm: true
-    scored: false
-  - name: Distinct Pincode Count
-    page: Customer location
-    measure: Distinct Pincode Count
-    info_only: true
-    note: "Distinct count: summing months can count a pincode more than once."
-    confirm: true
-    scored: false
-    source_error: "The Power BI measure fails when filtered by month (compares Integer with Text)."
-  breakdowns:
-  - name: Sales by branch
-    page: Branch Performance
-    by: "spin_interaction_outcome[Branch]"
-    column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}
-    format: currency
-    top: 10
-  - name: Conversion by executive
-    page: Store Executive Analytics
-    by: "spin_interaction_outcome[Attended by]"
-    measure: Conversion Rate %
+    note: "Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page."
+  # ---- Data housekeeping (Alert report): action items, never trends
+  - name: Orders missing in POS
+    key: store_orders_missing_in_pos
+    tip: Store orders in the order system that were never recorded in the POS (spin wheel).
+    page: Alert report
+    block: Data housekeeping
+    column: {table: Non recorded POS orders, agg: count_rows}
+    date_column: "Non recorded POS orders[Date]"
+    direction: lower
+    housekeeping: true
+  - name: Orders still to be added
+    key: store_orders_to_add
+    tip: Orders missing in POS that have no reason given yet.
+    page: Alert report
+    block: Data housekeeping
+    column: {table: Non recorded POS orders, agg: count_rows}
+    filter: [{column: "Non recorded POS orders[Main reason]", op: blank}]
+    date_column: "Non recorded POS orders[Date]"
+    direction: lower
+    housekeeping: true
+    note: "Counted as missing orders with a blank 'Main reason'; check the Alert report's definition."
+  - name: Cancellations without reason
+    key: store_cancellations_no_reason
+    tip: POS orders marked cancelled with no reason or note recorded.
+    page: Alert report
+    block: Data housekeeping
+    column: {table: spin_interaction_outcome, agg: count_rows}
+    filter:
+    - {column: "spin_interaction_outcome[Cancelled Status]", value: "Yes"}
+    - {column: "spin_interaction_outcome[non_conversion_reason]", op: blank}
+    - {column: "spin_interaction_outcome[notes]", op: blank}
+    direction: lower
+    housekeeping: true
+    note: "Counted as POS outcomes with Cancelled Status = Yes and no reason or note; check the Alert report's definition."
+  - name: Orders with wrong order ID
+    key: store_wrong_order_ids
+    tip: Order numbers typed into the POS that don't exist in the order system.
+    page: Alert report
+    block: Data housekeeping
+    dax: >-
+      IF(COUNTROWS(spin_interaction_outcome) > 0, 0 +
+      CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[converted] = "1",
+      NOT spin_interaction_outcome[primary_order_no] IN ALL(order_order[id]))
+      + CALCULATE(COUNTROWS(spin_interaction_outcome), LEN(spin_interaction_outcome[additional_order_no_1]) > 0,
+      NOT spin_interaction_outcome[additional_order_no_1] IN ALL(order_order[id]))
+      + CALCULATE(COUNTROWS(spin_interaction_outcome), LEN(spin_interaction_outcome[additional_order_no_2]) > 0,
+      NOT spin_interaction_outcome[additional_order_no_2] IN ALL(order_order[id])))
+    direction: lower
+    housekeeping: true
+  - name: Walk-ins with lead source missing (%)
+    key: store_lead_source_missing
+    tip: Share of walk-ins where "how did you hear about us" is blank or NA.
+    page: Alert report
+    block: Data housekeeping
     format: percent
-    combine: average
-    top: 10
+    ratio: {numerator: store_walkins_lead_missing, denominator: store_walkins}
+    direction: lower
+    housekeeping: true
+  - name: Walk-ins with budget band blank (%)
+    key: store_budget_band_blank
+    tip: Share of walk-ins with no budget per card recorded.
+    page: Alert report
+    block: Data housekeeping
+    format: percent
+    ratio: {numerator: store_walkins_budget_blank, denominator: store_walkins}
+    direction: lower
+    housekeeping: true
+  - name: Walk-ins with lead source missing
+    key: store_walkins_lead_missing
+    dax: 'CALCULATE([Gross walkins], LEN(spin_customer[referral_source]) = 0 || spin_customer[referral_source] = "NA")'
+    hidden: true
+  - name: Walk-ins with budget band blank
+    key: store_walkins_budget_blank
+    measure: Gross walkins
+    filter: [{column: "spin_customer[estimated_budget_per_card]", op: blank}]
+    hidden: true
+  segments:
+  - key: store_branches
+    name: Branches
+    page: Branch Performance
+    block: Branches
+    by: "spin_customer[Branch]"
+    blank_label: "(no branch)"
+    sort_by: store_sales
+    rank_by: conversion_rate
+    rank_min: {column: walkins, min: 20}
+    movers_by: store_sales
+    tip: Each store's walk-ins, customers who ordered, conversion rate and sales.
+    columns:
+    - {key: walkins, name: Walk-ins, measure: Gross walkins}
+    - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
+    - {key: conversion_rate, name: Conversion rate, ratio: [customers_ordered, walkins]}
+    - {key: store_sales, name: Store sales, column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}, format: currency}
+  - key: store_staff
+    name: Staff
+    page: Store Executive Analytics
+    block: Staff
+    by: "spin_customer_interaction[Attended by]"
+    people: true
+    blank_label: "(not recorded)"
+    sort_by: store_sales
+    rank_by: conversion_rate
+    rank_min: {column: customers_attended, min: 10}
+    tip: Per store executive. Conversion rate = customers who ordered ÷ customers attended (the report's "Executive conv %"; verify.md checks it against the two counts).
+    columns:
+    - {key: customers_attended, name: Customers attended, column: {table: spin_customer_interaction, column: customer_id, agg: distinct_count}}
+    - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
+    - {key: conversion_rate, name: Conversion rate, measure: Executive conv %, same_as: [customers_ordered, customers_attended]}
+    - {key: store_sales, name: Store sales, column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}, format: currency}
+  - key: store_lead_sources
+    name: Walk-ins by lead source
+    page: "Over view "
+    block: Where customers come from
+    by: "spin_customer[referral_source]"
+    top: 8
+    others: Other answers
+    rank_by: conversion_rate
+    rank_min: {column: walkins, min: 20}
+    tip: How walk-ins heard about us, and how many of each ordered. Free-text answers outside the top 8 are added up as "Other answers".
+    columns:
+    - {key: walkins, name: Walk-ins, measure: Gross walkins}
+    - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
+    - {key: conversion_rate, name: Conversion rate, ratio: [customers_ordered, walkins]}
+  - key: store_budget_bands
+    name: Walk-ins by budget band
+    page: "Over view "
+    block: Where customers come from
+    by: "spin_customer[estimated_budget_per_card]"
+    rank_by: conversion_rate
+    rank_min: {column: walkins, min: 20}
+    tip: Walk-ins by the budget per card they gave (₹), and how many of each ordered.
+    columns:
+    - {key: walkins, name: Walk-ins, measure: Gross walkins}
+    - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
+    - {key: conversion_rate, name: Conversion rate, ratio: [customers_ordered, walkins]}
+  - key: store_gmb_branches
+    name: Google listing by branch
+    page: GMB
+    block: Google listing (GMB)
+    by: "GMB[GMB Branch]"
+    date_column: "GMB[Date]"
+    sort_by: profile_count
+    rank_by: walkin_pct
+    tip: Google profile count, walk-ins and Google listing → walk-in % per branch.
+    columns:
+    - {key: profile_count, name: Google profile count, column: {table: GMB, column: Count, agg: sum}}
+    - {key: walkins, name: Walk-ins, measure: Netwalkin POS}
+    - {key: walkin_pct, name: Google listing → walk-in %, ratio: [walkins, profile_count]}
+  - key: store_bitespeed_reasons
+    name: Bitespeed enquiries by reason
+    page: Bite speed Analytics
+    block: Follow-ups
+    by: "Segregated[status]"
+    date_column: "Segregated[Submission Date & Time]"
+    blank_label: "(no reason yet)"
+    confirm: true
+    tip: Bitespeed enquiries by the outcome / reason recorded by the team.
+    columns:
+    - {key: enquiries, name: Enquiries, column: {table: Segregated, agg: count_rows}}
   page_notes:
   - page: Google sheet replica
     note: raw data, no KPI
     confirm: true
+  - page: Customer location
+    note: "customer-level data (pincodes, locations): not used, for privacy"
+  - page: Quantity comparison report
+    note: "a per-customer comparison: not used, for privacy"
 
 # ---------------------------------------------------------------- Customer Support
 - name: Customer Support
@@ -444,68 +733,54 @@ departments:
   date_column: "Date Dimension[Date]"         # MASTER, Website orders, Executive response time -> this
   kpis:
   # Online
-  - name: Chats Attended
+  - name: Chats answered
+    key: support_chats
+    tip: Customer chats the support team answered.
     page: Online
     measure: Total attended chats
     direction: neutral
     verified: true                            # Nov 2026: 10,765
   # (Resolved % removed: unattended chats are 0 in Power BI too, so it is always 100%.)
-  - name: Avg Response Time
+  - name: Average reply time
+    key: support_reply_minutes
+    tip: Average minutes before a customer's chat got a reply.
     page: Online
     measure: Response time (min)
     format: minutes
     direction: lower
     combine: average
     verified: true                            # Nov 2026: 13.2
-    target: 24
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Conversion Rate
+  - name: Chats that became orders %
+    key: support_chat_conversion
+    tip: Share of chats that ended in an order.
     page: Online
     measure: Conversion Rate (%)
     format: percent
     combine: average
     verified: true                            # Nov 2026: 0.72%
-    target: 0.01
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
   # Website
-  - name: Net Conversion
+  - name: Website sales (net)
+    key: support_website_sales
+    tip: Website order value after cancellations.
     page: Website
     measure: Net Conversion
     format: currency
     verified: true                            # Nov 2026: 101,124
-    target: 73740
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Cancelled Amount
+  - name: Website cancellations (₹)
+    key: support_website_cancelled
+    tip: Value of website orders that were cancelled.
     page: Website
     measure: Cancelled Amount
     format: currency
     direction: lower
-  - name: Net pending amount
+  - name: Website payments pending (₹)
+    key: support_website_pending
+    tip: Value of website orders still waiting for payment.
     page: Website
     measure: Net pending amount
     format: currency
     direction: lower
-    target: 3420
-    target_source: "baseline"
-    target_basis: "avg Aug–Sep 2026"
-  # Online spinwheel
-  - name: Conversion Rate %
-    page: Online spinwheel
-    measure: Conversion Rate %
-    format: percent
-    combine: average
-    date_column: "Date Dimension spin wheel[Date]"   # Online spinwheel[Date Only] -> this
-    confirm: true
-    scored: false
-  - name: Converted count
-    page: Online spinwheel
-    measure: Converted count
-    date_column: "Date Dimension spin wheel[Date]"
-    confirm: true
-    scored: false
+  # (Online spinwheel: the page and its tables left the report in Dec 2026; its 2 KPIs were removed)
 
 # ---------------------------------------------------------------- Sales Calls
 - name: Sales Calls
@@ -516,134 +791,150 @@ departments:
   note: "Callyzer data starts on 27 Nov 2026, so November 2026 covers 4 days."
   kpis:
   # Main Dashboard
-  - name: Total Calls
+  - name: Calls
+    key: calls_total
+    tip: Voice calls made and received.
     page: Main Dashboard
     measure: Total Voice Call
     verified: true                            # Nov 2026: 1,233
-  - name: Connected %
+  - name: Calls answered %
+    key: calls_answered_pct
+    tip: Share of calls that connected (incoming answered + outgoing answered).
     page: Main Dashboard
     format: percent
-    ratio: {numerator: [Incoming Calls Attended, Outgoing Calls Attended], denominator: Total Calls}
+    ratio: {numerator: [calls_incoming_answered, calls_outgoing_answered], denominator: calls_total}
     verified: true                            # Nov 2026: 72.5%
-  - name: Missed Calls
+  - name: Missed calls
+    key: calls_missed
+    tip: Incoming calls nobody answered (each number counted once).
     page: Main Dashboard
     measure: Unique Missed Calls
     direction: lower
     verified: true                            # Nov 2026: 35
-  - name: Avg Call Duration
+  - name: Average call length
+    key: calls_avg_minutes
+    tip: Average minutes per call.
     page: Main Dashboard
     column: {table: Callyzer, column: Duration (mins), agg: average}
     format: minutes
     combine: average
-  - name: Incoming Calls Attended
+  - name: Incoming calls answered
+    key: calls_incoming_answered
     measure: Incoming Calls attended
     hidden: true
-  - name: Outgoing Calls Attended
+  - name: Outgoing calls answered
+    key: calls_outgoing_answered
     measure: Outgoing Calls attended
     hidden: true
   # Unknown numbers analytics
-  - name: Unique Unknown Numbers
+  - name: Calls from new numbers
+    key: calls_new_numbers
+    tip: Different phone numbers not saved as contacts that called.
     page: Unknown numbers analytics
     measure: Unique Unknown Numbers
     direction: neutral
     verified: true                            # Nov 2026: 196
-  - name: Converted Present in POS Count
+  - name: New callers who ordered
+    key: calls_new_callers_ordered
+    tip: New callers found in the POS with an order.
     page: Unknown numbers analytics
     measure: Converted Present in POS Count
-  - name: Order Value from POS (Unknown)
+  - name: Sales from new callers
+    key: calls_new_callers_sales
+    tip: POS order value from new callers.
     page: Unknown numbers analytics
     measure: Order Value from POS (Unknown)
     format: currency
   # Missed call analytics
-  - name: Callback %
+  - name: Missed calls called back %
+    key: calls_callback_pct
+    tip: Share of missed calls we called back.
     page: Missed call analytics
     format: percent
-    ratio: {numerator: Calls Responded, denominator: Missed Calls}
+    ratio: {numerator: calls_responded, denominator: calls_missed}
     confirm: true
-    scored: false
-  - name: Calls Responded
+  - name: Missed calls called back
+    key: calls_responded
     measure: Call responded
     hidden: true
 
 # ---------------------------------------------------------------- Social Media Ads
+  page_notes:
+  - page: Possible KOC Employees/Associates
+    note: "A list of phone numbers that may belong to staff or associates: row-level personal data, never fetched."
+
 - name: Social Media Ads
   report: Social media ads report
   owner: Marketing head
   date_column: "Date Dim[Date]"               # Master[Date] and Influncer list[Shoot Date] -> this
   kpis:
   # Main Dashboard
-  - name: Ad Spend
+  - name: Ad spend
+    key: social_ad_spend
+    tip: Money spent on social media ads.
     page: Main Dashboard
     measure: Total Amount Spent for Social Media
     format: currency
     verified: true                            # Nov 2026: 274,013
     direction: "neutral"
-    note: "Judge against the monthly ad budget once marketing provides it."
-    ask_target: "the monthly ad budget (₹)"
-  - name: Leads
+  - name: Leads (messages)
+    key: social_leads
+    tip: Messages received from the ads.
     page: Main Dashboard
     column: {table: Master, column: Messages, agg: sum}
     verified: true                            # Nov 2026: 2,589 (Messages)
-    target: 3156
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Cost per Lead
+  - name: Cost per lead
+    key: social_cost_per_lead
+    tip: Ad spend ÷ leads.
     page: Main Dashboard
     format: currency
     direction: lower
-    ratio: {numerator: Ad Spend, denominator: Leads}
-    target: 50
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
+    ratio: {numerator: social_ad_spend, denominator: social_leads}
   # Analytics
-  - name: CTR %
+  - name: Ad click rate
+    key: social_ctr
+    tip: Share of people who saw an ad and clicked it (CTR).
     page: Analytics
     measure: CTR %
     format: percent
     combine: average
-    target: 0.023
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
   - name: Engagement rate
+    key: social_engagement
+    tip: Likes, comments and shares as a share of people reached.
     page: Analytics
     measure: Engagement rate
     format: percent
     combine: average
     note: "The measure has no format string; check it is a fraction (0.05 = 5%)."
     confirm: true
-    scored: false
-  - name: Profile Visit Rate
+  - name: Profile visit rate
+    key: social_profile_visit_rate
+    tip: Share of people reached who opened our profile.
     page: Analytics
     measure: Profile Visit Rate
     format: percent
     combine: average
-    target: 0.031
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
   # Reach vs Ads Spend
-  - name: Paid reach
+  - name: People reached by ads
+    key: social_paid_reach
+    tip: People who saw our paid ads (paid reach).
     page: Reach vs Ads Spend
     measure: Paid reach
     verified: true                            # Nov 2026: paid + organic = 17,472,592
-    target: 7478035
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
-  - name: Organic reach
+  - name: People reached without ads
+    key: social_organic_reach
+    tip: People who saw our posts without ads (organic reach).
     page: Reach vs Ads Spend
     measure: Organic reach
     verified: true
-    target: 585544
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
   # Influencer's data
-  - name: Influencers cost
+  - name: Influencer spend
+    key: social_influencer_spend
+    tip: Money paid to influencers.
     page: Influencer's data
     measure: Influencers cost
     format: currency
     direction: lower
-    target: 13170
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
 
 # ---------------------------------------------------------------- HR
 - name: HR
@@ -652,7 +943,9 @@ departments:
   date_column: "Date Dim[Date]"               # Employee Master Data[Date] -> this
   kpis:
   # Main Dashboard
-  - name: Headcount
+  - name: Active employees
+    key: hr_headcount
+    tip: Employees on the rolls (active status).
     page: Main Dashboard
     column: {table: Employee Master Data, agg: count_rows}
     filter: [{column: "Employee Master Data[Employee Current Status]", value: Active Employee}]
@@ -662,46 +955,58 @@ departments:
     # Monthly snapshot dated the 1st, counting 'Employee Current Status' = Active Employee, as the
     # Power BI card does. That status is today's, so older months count only people still active now.
     note: "History counts only people active today; earlier months are understated."
-  - name: Attrition %
+  - name: Staff leaving %
+    key: hr_attrition
+    tip: Share of staff who left (net attrition).
     page: Main Dashboard
     measure: Net Attrition %
     format: percent
     direction: lower
     combine: average
     verified: true                            # Nov 2026: 8.14%
-    target: 0.099
-    target_source: "baseline"
-    target_basis: "avg Aug–Oct 2026"
   - name: Attendance %
+    key: hr_attendance
+    tip: Share of working days staff were present.
     page: Main Dashboard
     format: percent
     unavailable: true
     confirm: true
     note: "No attendance measure in the HR dataset yet."
-  - name: Retention %
+  - name: Staff staying %
+    key: hr_retention
+    tip: 100% minus staff leaving % (net retention).
     page: Main Dashboard
     measure: Net Retention %
     format: percent
     combine: average
     verified: true                            # Nov 2026: 91.86%
     info_only: true
-    note: "Net Retention % = 100% - Net Attrition %, so it is shown for information; Attrition % is the one scored."
+    note: "Staff staying % = 100% - staff leaving %, so it is shown for information; staff leaving % is the one judged."
   # Risk & Hiring Intelligence
-  - name: New Joiners
+  - name: New joiners
+    key: hr_new_joiners
+    tip: People who joined in the month.
     page: Risk & Hiring Intelligence
     measure: New Joiners Count
     direction: neutral
     verified: true                            # Nov 2026: 8
-  - name: Early Resignations
+    steady_pct: 25
+  - name: Early resignations
+    key: hr_early_resignations
+    tip: People who resigned soon after joining.
     page: Risk & Hiring Intelligence
     measure: Early Resigned Employee Count
     direction: lower
-  - name: On Notice Period
+    steady_pct: 25
+  - name: Staff on notice
+    key: hr_on_notice
+    tip: People serving their notice period.
     page: Risk & Hiring Intelligence
     measure: On Notice Period Count
     direction: lower
     combine: last
     verified: true                            # Nov 2026: 1
+    steady_pct: 25
   breakdowns:
   - name: Headcount by department
     page: Workforce Composition

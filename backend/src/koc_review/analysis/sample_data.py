@@ -1,8 +1,8 @@
 """Dev sample (frontend/src/sample-data.json) made from a real fetch, with every number replaced.
 
 Kept: departments, reports, pages, KPI names, formats, flags, sources, which months have data
-(nulls stay null). Changed: every value is random (seeded), scorable KPIs get made-up targets so
-the dashboard shows statuses, and person names in breakdowns become "Executive 1", "Executive 2"...
+(nulls stay null). Changed: every value is random (seeded), and person names in breakdowns and in
+people tables (segments with people: true, e.g. Staff) become "Executive 1", "Executive 2"...
 """
 from __future__ import annotations
 
@@ -62,23 +62,49 @@ def _random_kpi(rng: random.Random, k: dict) -> None:
         k["values"] = _scale(rng, vals, _real_mean(vals) * rng.uniform(0.3, 3), _is_int_series(vals))
 
 
-def _made_up_target(rng: random.Random, k: dict) -> float | None:
-    recent = [v for v in (k.get("values") or [])[-3:] if v is not None]
-    if not recent or not k["scored"] or k["dir"] == "neutral":
-        return None
-    avg = sum(recent) / len(recent)
-    t = avg * rng.uniform(0.85, 1.15)
-    if k["format"] == "number" and _is_int_series(k.get("values")):
-        return float(max(1, round(t)))
-    return round(t, 4) if k["format"] == "percent" or abs(t) < 100 else float(round(t, -1))
-
-
 def _anonymize(rows: list) -> list:
     names: dict[str, str] = {}
     for r in rows:
         if r[1] not in names:
             names[r[1]] = f"Executive {len(names) + 1}"
     return [[m, names[key], v] for m, key, v in rows]
+
+
+def _random_segment(rng: random.Random, seg: dict) -> None:
+    """Random fetched columns per row (counts stay whole numbers, a count never above the column it is
+    counted out of); ratio and same_as columns recomputed; people's names replaced."""
+    cols = seg["columns"]
+    rows = _anonymize(seg["rows"]) if seg.get("people") else seg["rows"]
+    idx = {c["key"]: i for i, c in enumerate(cols)}
+    parts = {c["ratio"][0]: c["ratio"][1] for c in cols if c.get("ratio")}
+    parts.update({c["same_as"][0]: c["same_as"][1] for c in cols if c.get("same_as")})
+    level: dict[tuple[str, str], float] = {}
+    new = []
+    for m, key, vals in rows:
+        out = list(vals)
+        for c in cols:
+            i = idx[c["key"]]
+            if c.get("ratio") or c.get("same_as") or vals[i] is None:
+                continue
+            if c["key"] in parts:          # a numerator: a share of its denominator, filled below
+                continue
+            base = level.setdefault((key, c["key"]), rng.uniform(0.3, 2.0) * max(abs(vals[i]), 1))
+            x = base * rng.uniform(0.8, 1.2)
+            out[i] = float(round(x)) if float(vals[i]).is_integer() else round(x, 2)
+        for num, den in parts.items():
+            i, j = idx[num], idx[den]
+            if vals[i] is None or out[j] is None:
+                continue
+            share = level.setdefault((key, num), rng.uniform(0.15, 0.75))
+            out[i] = float(min(out[j], round(out[j] * share * rng.uniform(0.85, 1.15))))
+        for c in cols:
+            pair = c.get("ratio") or c.get("same_as")
+            if pair:
+                n, d = out[idx[pair[0]]], out[idx[pair[1]]]
+                out[idx[c["key"]]] = None if n is None or not d or vals[idx[c["key"]]] is None and c.get("same_as") \
+                    else n / d
+        new.append([m, key, out])
+    seg["rows"] = new
 
 
 def _scrub(text: str | None) -> str | None:
@@ -94,7 +120,8 @@ def make_sample(result: dict, config: Config, seed: int = 7) -> dict:
         for k in d["kpis"]:
             _random_kpi(rng, k)
             k["note"] = _scrub(k.get("note"))
-            k["target"] = _made_up_target(rng, k)
+        for seg in d.get("segments") or []:
+            _random_segment(rng, seg)
         for b in d["breakdowns"]:
             rows = b["rows"]
             if any(w in b["name"].lower() for w in PERSON_BREAKDOWN_WORDS):

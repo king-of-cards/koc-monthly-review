@@ -56,6 +56,23 @@ def check_department(d: Department, r: dict) -> list[str]:
         if b.date_column:
             out += _check_colref(m, b.date_column, f"{what} date_column")
         out += _check_filters(m, b.filters, what)
+    for sg in d.segments:
+        what = f"{d.name} / segment {sg.name}"
+        if normalize_name(sg.page) not in m.pages:
+            out.append(f"{what}: page '{sg.page}' not in the report")
+        out += _check_colref(m, sg.by, f"{what} by")
+        if sg.date_column:
+            out += _check_colref(m, sg.date_column, f"{what} date_column")
+        for c in sg.columns:
+            cw = f"{what} / {c.name}"
+            if c.measure and c.measure not in m.measures:
+                out.append(f"{cw}: measure '{c.measure}' not in the dataset")
+            if c.column:
+                if c.column.table not in m.tables:
+                    out.append(f"{cw}: table '{c.column.table}' not in the dataset")
+                elif c.column.column and (c.column.table, c.column.column) not in m.columns:
+                    out.append(f"{cw}: column '{c.column.table}[{c.column.column}]' not in the dataset")
+            out += _check_filters(m, c.filters, cw)
     for n in d.page_notes:
         if normalize_name(n.page) not in m.pages:
             out.append(f"{d.name}: page note for unknown page '{n.page}'")

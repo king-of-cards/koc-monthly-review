@@ -1,4 +1,4 @@
-"""Steps 2-4 for any From-To period, on the dashboard data object.
+"""Steps 2-4 for any From-To period, on the dashboard data object: compare each KPI with its own history.
 
 frontend/src/analysis.js is a line-by-line port of this module (the dashboard re-runs it in the
 browser when the period changes); tests/test_analysis_parity.py checks that both give the same
@@ -7,45 +7,49 @@ answers on the sample data.
 Rules
   value      months combine by the KPI's rule: sum | average | ratio (sum num / sum den) | last.
              Months without data are skipped, never counted as 0; no months -> None ("no data").
-  target     monthly target; for summed KPIs it is multiplied by the months that have data.
-  status     gap = (value - target) / |target| * 100, negated if lower is better:
-             gap >= 0 good; gap >= -warn watch; else bad.
-  points     good 1, watch 0.5, bad 0. Only KPIs with a target, data, and no to-confirm / info /
-             neutral / error / unavailable flag are scored.
-  settling   a KPI with settle_months (data key settled_to = last settled month index) is not
-             scored while the period reaches past settled_to: "not settled yet", value still shown.
-  baseline   a BASELINE target (target_source baseline, target_basis "avg Aug–Oct 2026") is
-             unreliable when one month of its window is more than 2x the median of the other
-             months (needs 3+ months with data): "baseline unreliable, not scored", 0 points, out of
-             every score and count. Agreed targets are never checked.
-  momentum   indicator only (never in a score): "improving" / "worsening" when the KPI moved the
-             better / worse way in each of its last 2+ month-to-month changes up to the period's
-             last month (months without data are skipped; unsettled months are left out; the last
-             month needs data). Neutral, info and hidden KPIs get none.
-  trust      indicator only: verified KPIs of all KPIs, and scored KPIs with an agreed target.
-  score      round(100 * points / scored KPIs), shown with its working ("4.5 of 6 = 75").
-  compare    prev (same length, just before) | ly (12 months earlier) | target | custom range.
+  compare    the change column: prev (same length, just before; for one month = last month) |
+             ly (12 months earlier) | custom range.
+  usual      usual level = the 3 months before the period, combined like a baseline: ratios are
+             recomputed from their parts (sum num / sum den), other KPIs take the mean of the monthly
+             values. Fewer than 2 of those months with data -> no usual level ("not enough history").
+             For summed KPIs over a longer period the monthly usual level is multiplied by the months
+             that have data in the period (3 months of sales vs 3 usual months).
+  trend      vs the usual level: gap = (value - usual) / |usual| * 100. Within ±steady_pct (default 5,
+             per KPI in kpis.yaml) -> "steady"; otherwise "better" / "worse" by the KPI's direction.
+             Neutral KPIs get "up" / "down" (shown grey, never better / worse).
+  not judged no source, error in source, to confirm, info only, housekeeping (an action item, never a
+             trend), judged: false, no data, not settled yet (settle_months), no usual level.
+  six months best and lowest monthly value in the 6 months ending at the period's last month (with the
+             month); at_high / at_low when that last month is itself the 6-month high / low (needs 3+
+             months with data, and strictly above / below every other month).
+  momentum   indicator: "improving" / "worsening" when the KPI moved the better / worse way in each of
+             its last 2+ month-to-month changes up to the period's last month (months without data are
+             skipped; unsettled months are left out; the last month needs data). Neutral, info,
+             housekeeping and hidden KPIs get none.
+  summary    per department and overall: Better n · Steady n · Worse n and a one-line verdict.
+  trust      verified KPIs of all shown KPIs.
 """
 from __future__ import annotations
 
 import math
-import re
-import statistics
 from typing import Any
 
-POINTS = {"good": 1.0, "watch": 0.5, "bad": 0.0}
-SCORED_STATES = ("good", "watch", "bad")
-# Why a KPI isn't scored, in the order they are checked
+TREND_STATES = ("better", "steady", "worse", "up", "down")
+JUDGED_STATES = ("better", "steady", "worse")      # count toward the department summary
+# Why a KPI has no trend word, in the order they are checked
 STATE_LABELS = {
-    "good": "On track", "watch": "Watch", "bad": "Off track",
+    "better": "Better", "steady": "Steady", "worse": "Worse", "up": "Up", "down": "Down",
     "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
-    "info": "Info only", "neutral": "Not scored (neutral)", "not_scored": "Not scored",
-    "no_data": "No data", "not_settled": "Not settled yet",
-    "baseline_unreliable": "Baseline unreliable, not scored", "no_target": "No target",
+    "info": "Info only", "action": "Action item", "not_judged": "Not judged",
+    "no_data": "No data", "not_settled": "Not settled yet", "no_usual": "Not enough history",
 }
-COMPARE_MODES = ("prev", "ly", "target", "custom")
-LOW_CONFIDENCE_MIN = 3   # a department score on fewer scored KPIs is "low confidence" (still counted)
-OUTLIER_X = 2.0          # a baseline month > 2x the median of the other months makes the baseline unreliable
+COMPARE_MODES = ("prev", "ly", "custom")
+USUAL_MONTHS = 3          # the usual level is the average of the 3 months before
+USUAL_MIN = 2             # fewer months with data than this: no usual level
+SIX = 6                   # best / lowest month over this many months
+SIX_MIN = 3               # months with data needed before "6-month high / low" is claimed
+DEFAULT_STEADY = 5.0
+FEW_JUDGED = 3            # a department summary on fewer judged KPIs says so
 
 
 def js_round(x: float) -> int:
@@ -99,43 +103,52 @@ def period_value(k: dict, a: int, b: int) -> dict:
     return {"value": value, "have": len(nums), "n": n, "settled": settled}
 
 
-def period_target(k: dict, pv: dict) -> float | None:
-    t = k.get("target")
-    if t is None:
+def usual_level(k: dict, a: int, pv: dict) -> dict:
+    """{value, have, from, to}: the usual level for a period starting at month a (pv: its period_value).
+    value None when fewer than USUAL_MIN of the USUAL_MONTHS months before have data."""
+    lo, hi = a - USUAL_MONTHS, a - 1
+    used = []
+    if k["combine"] == "ratio":
+        nums, dens = [], []
+        for i in range(max(0, lo), hi + 1):
+            x, y = _at(k.get("num"), i), _at(k.get("den"), i)
+            if x is not None and y:
+                nums.append(x)
+                dens.append(y)
+                used.append(i)
+        value = sum(nums) / sum(dens) if used else None
+    else:
+        vals = []
+        for i in range(max(0, lo), hi + 1):
+            v = _at(k.get("values"), i)
+            if v is not None:
+                vals.append(v)
+                used.append(i)
+        value = sum(vals) / len(vals) if vals else None
+        if value is not None and k["combine"] == "sum" and pv["have"] > 1:
+            value = value * pv["have"]
+    if len(used) < USUAL_MIN:
+        value = None
+    return {"value": value, "have": len(used), "from": lo, "to": hi}
+
+
+def six_months(k: dict, b: int) -> dict | None:
+    """Best / lowest monthly value over the SIX months ending at month b (by the KPI's direction).
+    {high: {value, month}, low: {value, month}, best, worst, months, at_high, at_low}; None with < 2 months."""
+    pts = [(i, period_value(k, i, i)["value"]) for i in range(max(0, b - SIX + 1), b + 1)]
+    pts = [(i, v) for i, v in pts if v is not None]
+    if len(pts) < 2:
         return None
-    return t * pv["have"] if k["combine"] == "sum" else t
-
-
-_BASIS = re.compile(r"^avg ([A-Z][a-z]{2})(?: (\d{4}))?(?:–([A-Z][a-z]{2}))? (\d{4})$")
-_MON = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-
-def baseline_window(k: dict, month_keys: list[str]) -> list[int]:
-    """Month indexes behind a baseline target ('avg Aug–Oct 2026', 'avg Nov 2025–Jan 2026'); [] if unknown."""
-    m = _BASIS.match(k.get("target_basis") or "")
-    if not m or m.group(1) not in _MON or (m.group(3) and m.group(3) not in _MON):
-        return []
-    m1, y1, m2, y2 = m.group(1), m.group(2) or m.group(4), m.group(3) or m.group(1), m.group(4)
-    start, end = f"{y1}-{_MON.index(m1) + 1:02d}", f"{y2}-{_MON.index(m2) + 1:02d}"
-    if start not in month_keys or end not in month_keys:
-        return []
-    return list(range(month_keys.index(start), month_keys.index(end) + 1))
-
-
-def baseline_outlier(k: dict, month_keys: list[str]) -> dict | None:
-    """{month, value, others} when a baseline target is unreliable, else None (agreed targets: None)."""
-    if k.get("target_source") != "baseline" or k.get("target") is None:
-        return None
-    window = [(i, period_value(k, i, i)["value"]) for i in baseline_window(k, month_keys)]
-    window = [(i, v) for i, v in window if v is not None]
-    if len(window) < 3:
-        return None
-    for i, v in window:
-        others = [x for j, x in window if j != i]
-        med = statistics.median(others)
-        if med > 0 and v > OUTLIER_X * med:
-            return {"month": i, "value": v, "others": others}
-    return None
+    hi = max(pts, key=lambda p: (p[1], p[0]))          # latest month wins a tie
+    lo = min(pts, key=lambda p: (p[1], -p[0]))
+    cur = next((v for i, v in pts if i == b), None)
+    others = [v for i, v in pts if i != b]
+    at_high = cur is not None and len(pts) >= SIX_MIN and all(cur > v for v in others)
+    at_low = cur is not None and len(pts) >= SIX_MIN and all(cur < v for v in others)
+    high, low = {"value": hi[1], "month": hi[0]}, {"value": lo[1], "month": lo[0]}
+    lower = k["dir"] == "lower"
+    return {"high": high, "low": low, "best": low if lower else high, "worst": high if lower else low,
+            "months": len(pts), "at_high": at_high, "at_low": at_low}
 
 
 MOMENTUM_MIN = 2   # month-to-month moves in a row
@@ -143,7 +156,7 @@ MOMENTUM_MIN = 2   # month-to-month moves in a row
 
 def momentum(k: dict, i: int) -> dict | None:
     """{"dir": "improving" | "worsening", "months": n} for the moves ending at month i, else None."""
-    if k["dir"] == "neutral" or k.get("info") or k.get("hidden"):
+    if k["dir"] == "neutral" or k.get("info") or k.get("hidden") or k.get("housekeeping"):
         return None
     st = k.get("settled_to")
     end = i if st is None else min(i, st)
@@ -165,12 +178,10 @@ def momentum(k: dict, i: int) -> dict | None:
     return {"dir": "improving" if sign > 0 else "worsening", "months": run}
 
 
-def trust(kpis: list[dict], results: list[dict]) -> dict:
-    """{verified, kpis, agreed, scored}: verified of all (not hidden) KPIs; scored KPIs with an agreed target."""
-    shown = [(k, r) for k, r in zip(kpis, results) if not k.get("hidden")]
-    scored = [(k, r) for k, r in shown if r["state"] in SCORED_STATES]
-    return {"verified": sum(1 for k, _ in shown if k.get("verified")), "kpis": len(shown),
-            "agreed": sum(1 for k, _ in scored if k.get("target_source") == "agreed"), "scored": len(scored)}
+def trust(kpis: list[dict]) -> dict:
+    """{verified, kpis}: verified of all shown (not hidden) KPIs."""
+    shown = [k for k in kpis if not k.get("hidden")]
+    return {"verified": sum(1 for k in shown if k.get("verified")), "kpis": len(shown)}
 
 
 def add_trust(a: dict, b: dict) -> dict:
@@ -178,13 +189,11 @@ def add_trust(a: dict, b: dict) -> dict:
 
 
 def trust_text(t: dict) -> str:
-    """'5 of 8 KPIs verified · 0 of 4 scored KPIs have agreed targets'."""
-    return (f"{t['verified']} of {t['kpis']} KPI{'' if t['kpis'] == 1 else 's'} verified · "
-            f"{t['agreed']} of {t['scored']} scored KPI{'' if t['scored'] == 1 else 's'} "
-            f"{'has' if t['scored'] == 1 else 'have'} agreed targets")
+    """'5 of 8 KPIs verified'."""
+    return f"{t['verified']} of {t['kpis']} KPI{'' if t['kpis'] == 1 else 's'} verified"
 
 
-def state(k: dict, pv: dict, unreliable: bool = False) -> str:
+def state(k: dict, pv: dict, usual: float | None) -> str:
     if k.get("unavailable"):
         return "no_source"
     if k.get("error"):
@@ -193,52 +202,54 @@ def state(k: dict, pv: dict, unreliable: bool = False) -> str:
         return "to_confirm"
     if k.get("info"):
         return "info"
-    if k["dir"] == "neutral":
-        return "neutral"
-    if k.get("scored") is False:
-        return "not_scored"
+    if k.get("housekeeping"):
+        return "action"
+    if k.get("judged") is False:
+        return "not_judged"
     if pv["value"] is None:
         return "no_data"
     if not pv["settled"]:
         return "not_settled"
-    if unreliable:
-        return "baseline_unreliable"
-    t = period_target(k, pv)
-    if not t:
-        return "no_target"
-    gap = (pv["value"] - t) / abs(t) * 100
+    if not usual:
+        return "no_usual"
+    gap = (pv["value"] - usual) / abs(usual) * 100
+    steady = k.get("steady")
+    if abs(gap) <= (DEFAULT_STEADY if steady is None else steady):
+        return "steady"
+    if k["dir"] == "neutral":
+        return "up" if gap > 0 else "down"
     if k["dir"] == "lower":
         gap = -gap
-    if gap >= 0:
-        return "good"
-    warn = k.get("warn")
-    return "watch" if gap >= -(10 if warn is None else warn) else "bad"
+    return "better" if gap > 0 else "worse"
 
 
-def score(states: list[str]) -> dict:
-    """{points, count, score}; score None when nothing is scored."""
-    scored = [s for s in states if s in SCORED_STATES]
-    pts = sum(POINTS[s] for s in scored)
-    return {"points": pts, "count": len(scored),
-            "score": js_round(100 * pts / len(scored)) if scored else None}
+def summary(states: list[str]) -> dict:
+    """{better, steady, worse, up, down, judged, few, verdict} for a list of KPI states."""
+    c = {s: states.count(s) for s in TREND_STATES}
+    judged = c["better"] + c["steady"] + c["worse"]
+    return {**c, "judged": judged, "few": 0 < judged < FEW_JUDGED, "verdict": verdict(c["better"], c["steady"], c["worse"])}
 
 
-def low_confidence(sc: dict | None) -> bool:
-    return bool(sc) and sc["score"] is not None and sc["count"] < LOW_CONFIDENCE_MIN
+def verdict(b: int, s: int, w: int) -> str:
+    """One line from the counts."""
+    if b + s + w == 0:
+        return "Not enough history to judge yet"
+    if b == 0 and w == 0:
+        return "Holding steady: everything at its usual level"
+    if w == 0:
+        return "Better than usual, nothing below its usual level"
+    if b == 0:
+        return "Below usual: nothing better than its usual level"
+    if b >= 2 * w:
+        return "Mostly better than usual"
+    if w >= 2 * b:
+        return "Mostly worse than usual"
+    return "Mixed: some better, some worse than usual"
 
 
-def based_on(sc: dict) -> str:
-    """'based on 1 KPI' / 'based on 4 KPIs' ('' when nothing is scored)."""
-    if sc["score"] is None:
-        return ""
-    return f"based on {sc['count']} KPI{'' if sc['count'] == 1 else 's'}"
-
-
-def score_text(sc: dict) -> str:
-    if sc["score"] is None:
-        return "nothing scored"
-    pts = f"{sc['points']:g}"
-    return f"{pts} of {sc['count']} = {sc['score']}"
+def summary_text(sm: dict) -> str:
+    """'Better 4 · Steady 2 · Worse 3'."""
+    return f"Better {sm['better']} · Steady {sm['steady']} · Worse {sm['worse']}"
 
 
 def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = None) -> tuple[int, int] | None:
@@ -249,51 +260,72 @@ def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = No
         return a - 12, b - 12
     if mode == "custom":
         return custom
-    return None  # target
+    return None
 
 
-def analyze_kpi(k: dict, a: int, b: int, mode: str, custom: tuple[int, int] | None = None,
-                unreliable: bool = False) -> dict:
+def analyze_kpi(k: dict, a: int, b: int, mode: str = "prev", custom: tuple[int, int] | None = None) -> dict:
     pv = period_value(k, a, b)
-    st = state(k, pv, unreliable)
+    us = usual_level(k, a, pv)
+    st = state(k, pv, us["value"])
     rng = compare_range(mode, a, b, custom)
-    if mode == "target":
-        base, base_state = period_target(k, pv), None
-    elif rng is None:
-        base, base_state = None, None
-    else:
-        bpv = period_value(k, rng[0], rng[1])
-        base, base_state = bpv["value"], state(k, bpv, unreliable)
+    base = period_value(k, rng[0], rng[1])["value"] if rng else None
     p = pct(pv["value"], base)
-    return {"name": k["name"], "value": pv["value"], "have": pv["have"], "n": pv["n"],
-            "target": period_target(k, pv), "base": base, "delta_pct": p, "better": better(k["dir"], p),
-            "state": st, "points": 0.0 if st == "baseline_unreliable" else POINTS.get(st), "base_state": base_state,
-            "momentum": momentum(k, b)}
+    return {"name": k["name"], "key": k.get("key"), "value": pv["value"], "have": pv["have"], "n": pv["n"],
+            "base": base, "delta_pct": p, "better": better(k["dir"], p),
+            "usual": us["value"], "usual_have": us["have"], "vs_usual": pct(pv["value"], us["value"]),
+            "state": st, "trend": st if st in TREND_STATES else None,
+            "six": six_months(k, b), "momentum": momentum(k, b)}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
                    custom: tuple[int, int] | None = None) -> dict:
-    """Every department and KPI for months a..b, compared by mode."""
-    depts, all_states, all_base = [], [], []
+    """Every department and KPI for months a..b, with the change column compared by mode."""
+    depts, all_states = [], []
     all_trust: dict | None = None
-    keys = data.get("month_keys") or []
     for d in data["depts"]:
-        ks = [analyze_kpi(k, a, b, mode, custom, baseline_outlier(k, keys) is not None) for k in d["kpis"]]
+        ks = [analyze_kpi(k, a, b, mode, custom) for k in d["kpis"]]
         states = [x["state"] for x in ks]
-        base_states = [x["base_state"] for x in ks if x["base_state"] is not None]
-        sc = score(states)
-        bsc = score(base_states) if mode != "target" and base_states else None
-        tr = trust(d["kpis"], ks)
-        depts.append({"name": d["name"], "kpis": ks, "score": sc, "base_score": bsc,
+        tr = trust(d["kpis"])
+        depts.append({"name": d["name"], "kpis": ks, "summary": summary(states),
                       "counts": {s: states.count(s) for s in STATE_LABELS}, "trust": tr,
                       "momentum": {"improving": sum(1 for x in ks if (x["momentum"] or {}).get("dir") == "improving"),
                                    "worsening": sum(1 for x in ks if (x["momentum"] or {}).get("dir") == "worsening")}})
         all_states += states
-        all_base += base_states
         all_trust = add_trust(all_trust, tr) if all_trust else tr
-    sc = score(all_states)
     return {"from": a, "to": b, "compare": mode, "compare_range": compare_range(mode, a, b, custom),
-            "depts": depts, "score": sc,
-            "base_score": score(all_base) if mode != "target" and all_base else None,
+            "depts": depts, "summary": summary(all_states),
             "counts": {s: all_states.count(s) for s in STATE_LABELS},
-            "trust": all_trust or {"verified": 0, "kpis": 0, "agreed": 0, "scored": 0}}
+            "trust": all_trust or {"verified": 0, "kpis": 0}}
+
+
+# ---------- segments (per branch, per executive, ...) ----------
+def segment_period(seg: dict, a: int, b: int) -> list[dict]:
+    """[{key, values: [..per column..]}] over months a..b: fetched columns add up; ratio columns (and
+    same_as rate columns over more than one month) are recomputed from their parts."""
+    cols = seg["columns"]
+    acc: dict[str, list] = {}
+    order: list[str] = []
+    months: dict[str, int] = {}
+    for i, key, vals in seg.get("rows") or []:
+        if i < a or i > b:
+            continue
+        if key not in acc:
+            acc[key] = [None] * len(cols)
+            order.append(key)
+        months[key] = months.get(key, 0) + 1
+        for j, c in enumerate(cols):
+            v = vals[j] if j < len(vals) else None
+            if c.get("ratio") or v is None:
+                continue
+            acc[key][j] = v if acc[key][j] is None else acc[key][j] + v
+    idx = {c["key"]: j for j, c in enumerate(cols)}
+    out = []
+    for key in order:
+        row = acc[key]
+        for j, c in enumerate(cols):
+            parts = c.get("ratio") or (c.get("same_as") if months[key] > 1 else None)
+            if parts:
+                x, y = row[idx[parts[0]]], row[idx[parts[1]]]
+                row[j] = None if x is None or not y else x / y
+        out.append({"key": key, "values": row})
+    return out

@@ -9,7 +9,7 @@ The job runs on the 3rd at 09:00 IST and reports on the previous month. Manageme
 email with the dashboard attached. Check the result with:
 
 ```bash
-python -m koc_review history          # month, status, overall score, feedback source
+python -m koc_review history          # month, status, Better / Steady / Worse, feedback source
 ```
 
 | Exit code / status | Meaning | Who is told |
@@ -70,35 +70,26 @@ Then re-run the month. A KPI that is known to be broken in Power BI itself can b
 `source_error: "<why>"` in `kpis.yaml`. It then shows as "Error in source" and no longer counts
 as a run problem.
 
-## Targets change (the targets sheet)
+## How a KPI is judged (there are no targets)
 
-Department heads agree targets in an Excel sheet.
+Every KPI is compared with its own history: its usual level (the average of the 3 months before),
+last month and its best / lowest month of the last 6. A KPI is Better / Worse when it is more than
+`steady_pct` (default 5%, 25% for small numbers) away from its usual level, the good or the bad way,
+otherwise Steady. Nothing has to be agreed or imported.
 
-1. Make the sheet: `python -m koc_review targets --sheet` creates
-   `backend/output/targets/KOC_KPI_Targets.xlsx`. It has one tab per department; the last 3 months
-   and the current baseline target are filled in.
-2. Send it out. Heads fill in the yellow **Agreed target** column, and optionally the **Allowed
-   margin % for Watch**. KPIs marked "PLEASE PROVIDE" (e.g. the Ad Spend budget) ask for a number
-   even though they aren't scored yet.
-3. Import it:
+To change how sensitive a KPI is, set `steady_pct:` on it in `kpis.yaml`. To stop judging a KPI,
+set `judged: false` or `direction: neutral` (shown as Up / Down in grey). The old fields `target`,
+`target_source`, `target_basis`, `warn_pct` and `ask_target` are refused by `check` with a message.
 
-   ```bash
-   python -m koc_review targets --import path/to/KOC_KPI_Targets_filled.xlsx
-   ```
+## A cross-check in verify.md says MISMATCH
 
-   The command lists what it imported and anything it couldn't read (text instead of a number, a
-   margin outside 0–100, an unknown KPI). Fix those cells and import again. Imported targets are
-   saved as `target_source: agreed`, and the baseline command never overwrites them.
-4. Review the change (`git diff backend/config/kpis.yaml`), commit it, and pull it on the server.
-   The next run uses the new targets. To apply them to a month at once, re-run that month.
+`backend/output/fetch/verify.md` (and the run log) compare:
 
-**Baseline targets** (the average of the last 3 months, used until targets are agreed) can be
-refreshed with `python -m koc_review targets --baseline --end YYYY-MM`. This touches only
-`baseline` targets, never `agreed` ones or hand-set margins.
-
-For a KPI that is waiting for a target (Ad Spend, In Progress, Orders Completed), once the number
-is imported, switch the KPI on in `kpis.yaml`: remove `confirm: true`, or change
-`direction: neutral` to `lower`, and remove `ask_target`. Otherwise it stays "not scored".
+- **Store Sales Orders** with the Orders card on the POS report's Over view page. A small difference
+  usually means Power BI refreshed between the two reads: re-run `fetch`. A lasting difference means
+  the card's measure changed: compare it in `discover` output.
+- **Staff conversion**: the report's "Executive conv %" against our customers who ordered ÷
+  customers attended, per executive. Names never appear in the mismatch line.
 
 ## The Power BI licence or trial ends
 
@@ -122,20 +113,25 @@ Internal Reports workspace.
    file explains every option. Start with `confirm: true` until the number has been checked.
 3. Check it: `python -m koc_review check`, then `python -m koc_review fetch --months 3`. Compare
    the value in `backend/output/fetch/fetch.md` (and `verify.md`) with the Power BI report.
-4. When it matches, replace `confirm: true` with `verified: true`. Give it a target (agreed, or
-   `targets --baseline`), or leave it unscored with `info_only: true` / `direction: neutral`.
+4. When it matches, replace `confirm: true` with `verified: true`. Give it a plain `name`, a
+   one-line `tip` ("what this means") and, for the dashboard, a `block`. It is judged against its
+   own usual level once it has 2 months of history; leave it unjudged with `info_only: true`,
+   `judged: false` or `direction: neutral`. Add the rename to `docs/KPI_NAMES.md`.
 5. Commit, then `git pull` on the server. If `frontend/` changed, also run `npm run build`.
 
 Rules for KPIs: only aggregates, never row-level data (the HR and POS datasets hold Aadhaar,
-salary and phone numbers). No measures that depend on today's date (Current/Previous
+salary, customer names and phone numbers). In the POS report, never fetch Quantity comparison,
+Customer location rows, Bitespeed rows, Kwik Engage phone rows or Photographer rows: totals only.
+Staff names may appear in the dashboard's staff table, never in the AI input. No measures that depend on today's date (Current/Previous
 Month/Week/Day, Growth %).
 
 ## AI feedback
 
 Set `FEEDBACK_PROVIDER` (`claude`, `gemini` or `ollama`) and its key or model in `.env`. The AI
-gets only the computed summary (department and KPI names, values, targets, statuses, changes,
-streaks, notes), never row-level data or people's names. Its text is checked: every number in it
-must appear in the input. If it doesn't, or the call fails, the rule-based feedback is used
+gets only the computed summary (department and KPI names, values, usual levels, trend words,
+changes, momentum, notes, Store Sales aggregates), never row-level data or people's names. Its text
+is checked: every number in it must appear in the input, it may not talk about targets (target,
+goal, on / off track, missed), and trend words must match the input. If it fails (after one retry), or the call fails, the rule-based feedback is used
 instead. The reason is in the log and in the history (`feedback_source`), and the dashboard shows
 "Feedback by rules". Switch back at any time with `FEEDBACK_PROVIDER=rules`.
 
