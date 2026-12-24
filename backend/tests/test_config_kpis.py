@@ -337,7 +337,7 @@ def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
     assert cards.date_column == "Date Dimension[Date]" and not cards.date_guessed
     hand, other = cards.checks
     assert hand["values"] == {"2026-11": 133139}
-    assert other["kpi"] == "store_cards_quantity_db" and other["tolerance_pct"] == 0
+    assert other["kpi"] == "store_cards_quantity_db" and other["tolerance_pct"] == 20
     qdb = pos.kpi("store_cards_quantity_db")
     assert qdb.hidden and qdb.column.column == "Quantity db" and qdb.date_column == "Date Dimension[Date]"
     assert pos.kpi("store_wa_buyers").settle_months == 1

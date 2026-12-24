@@ -689,8 +689,8 @@ def segment_checks(result: dict, config_segments: dict | None = None) -> list[di
 def cross_checks(result: dict) -> list[dict]:
     """KPIs with a `check` vs our fetched value, month by month. A check is a number read off a report
     page by hand (values: {YYYY-MM: number}), or another fetched KPI of the department (kpi: key; the
-    last 3 months). Within tolerance_pct of theirs (default: equal) is "match", otherwise
-    "MISMATCH (ours − theirs = d, p%)"; "no value" when either side has none."""
+    last 3 months). Equal is "match"; a gap within tolerance_pct of theirs is "info (...)", shown but
+    not flagged; otherwise "MISMATCH (ours − theirs = d, p%)"; "no value" when either side has none."""
     months = result["months"]
     out = []
     for d in result["departments"]:
@@ -707,15 +707,18 @@ def cross_checks(result: dict) -> list[dict]:
                     v, tol = val(k, m), c.get("tolerance_pct") or 0
                     if v is None or theirs is None:
                         res = "no value"
-                    elif (abs(v - theirs) <= abs(theirs) * tol / 100 if tol else
-                          abs(v - theirs) < 0.5 if k["format"] in ("number", "currency") else abs(v - theirs) < 1e-6):
-                        res = "match" if not tol or v == theirs else f"match (within {tol:g}%)"
                     else:
                         diff = v - theirs
                         rel = diff / abs(theirs) * 100 if theirs else None
                         p = "" if rel is None else f", {rel:+.1f}%" if abs(rel) >= 0.1 else f", {rel:+.2f}%"
                         d_txt = f"{diff:+,.0f}" if k["format"] in ("number", "currency") else f"{diff:+,.4g}"
-                        res = f"MISMATCH (ours − theirs = {d_txt}{p})"
+                        same = abs(diff) < 0.5 if k["format"] in ("number", "currency") else abs(diff) < 1e-6
+                        if same:
+                            res = "match"
+                        elif tol and abs(diff) <= abs(theirs) * tol / 100:
+                            res = f"info (ours − theirs = {d_txt}{p}; within {tol:g}%)"
+                        else:
+                            res = f"MISMATCH (ours − theirs = {d_txt}{p}{f'; over {tol:g}%' if tol else ''})"
                     out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"],
                                 "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
                                 "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",

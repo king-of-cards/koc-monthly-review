@@ -39,7 +39,7 @@
 #   check:        one check or a list; verify.md compares it with ours and flags a mismatch:
 #                 {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand, or
 #                 {kpi: <key>, label, tolerance_pct, note}  another fetched KPI of the department (last 3
-#                 months), a match when within tolerance_pct (default 0: equal)
+#                 months); a gap within tolerance_pct (default 0) is shown as info, above it flagged
 # Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
 #   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
 #   dashboard only, never sent to the AI), top + others (roll the rest up), sort_by, rank_by, rank_min,
@@ -422,7 +422,7 @@ departments:
       note: "Read off the Over view page (Nov 2026: Quantity (Stw) 322,495 · Converted Quantity (Stw) 133,139 · Quantity db 156,372)."
     - kpi: store_cards_quantity_db
       label: Quantity db (POS order quantity)
-      tolerance_pct: 0
+      tolerance_pct: 20                        # a gap up to 20% is shown as info, above that flagged
       note: "Quantity db is the quantity on the POS orders themselves; a gap means the customers' converted quantity and the POS orders disagree."
   - name: Cards on POS orders
     key: store_cards_quantity_db

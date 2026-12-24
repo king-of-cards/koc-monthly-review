@@ -469,7 +469,8 @@ def test_a_check_against_another_kpi_compares_the_last_3_months():
     result["departments"][0]["kpis"][1]["values"][1] = 165217
     small = next(c for c in cross_checks(result) if c["month"] == "2026-09" and c["label"] == "Quantity db")
     assert small["result"] == "MISMATCH (ours − theirs = -46, -0.03%)"       # not "-0.0%"
-    assert got[("Quantity db (2%)", "2026-10")] == "match (within 2%)"
+    assert got[("Quantity db (2%)", "2026-10")] == "info (ours − theirs = -2, -2.0%; within 2%)"
+    assert got[("Quantity db (2%)", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%; over 2%)"
     assert got[("Quantity db", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%)"
     result["departments"][0]["kpis"][1]["values"][3] = None
     assert {c["result"] for c in cross_checks(result) if c["month"] == "2026-11"} == {"no value"}
