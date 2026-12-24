@@ -90,7 +90,8 @@ New in Store Sales:
 | Customer budget | `store_customer_budget` | Sales value |
 | Budget won | `store_budget_won` | Sales value |
 | Budget captured % | `store_budget_captured` | Sales value |
-| Cards quantity ordered | `store_cards_ordered` | Sales value |
+| Cards ordered (measure `Converted Quantity (Stw)`; was "Cards quantity ordered" from `Quantity db` until Dec 2026) | `store_cards_ordered` | Sales value |
+| Cards on POS orders *(part: Quantity db, for the verify.md check)* | `store_cards_quantity_db` | |
 | Google profile count | `store_gmb_profile_count` | Google listing (GMB) |
 | Google listing walk-ins | `store_gmb_walkins` | Google listing (GMB) |
 | Carts awaiting reply | `store_carts_awaiting` | Follow-ups |

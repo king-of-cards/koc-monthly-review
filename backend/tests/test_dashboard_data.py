@@ -7,7 +7,7 @@ from koc_review.analysis.sample_data import make_sample
 from koc_review.analysis.text import format_period
 from koc_review.paths import SAMPLE_DATA_FILE
 
-from test_powerbi_fetch import fetched, write_cfg  # noqa: F401  (pytest fixture)
+from test_powerbi_fetch import fetched, seg_fetched, write_cfg  # noqa: F401  (pytest fixtures)
 
 
 def dept(data, name="Shop"):
@@ -153,3 +153,20 @@ def test_confirm_set_in_config_after_the_fetch_still_counts(fetched, tmp_path):
     data = build_dashboard_data(result, cfg)
     assert k(data, "Orders")["confirm"] is True
     assert analyze_period(data, 3, 3, "prev")["depts"][0]["kpis"][0]["state"] == "to_confirm"
+
+
+def test_a_segment_with_hide_until_filled_is_left_off_while_every_key_is_blank(seg_fetched, tmp_path):
+    from test_powerbi_fetch import seg_cfg
+    cfg = seg_cfg(tmp_path)
+    src = next(s for s in cfg.departments[0].segments if s.key == "sources")
+    src.hide_until_filled = True
+    fsrc = next(s for s in seg_fetched["departments"][0]["segments"] if s["key"] == "sources")
+    filled = [r["key"] for r in fsrc["rows"]]
+    assert any(k not in (None, "", "(not filled in)") for k in filled)
+    keys = lambda: {s["key"] for s in build_dashboard_data(seg_fetched, cfg, with_feedback=False)["depts"][0]["segments"]}
+    assert keys() == {"staff", "sources"}                               # has real values: shown
+    for r in fsrc["rows"]:
+        r["key"] = "(not filled in)"
+    assert keys() == {"staff"}                                          # all blank: hidden
+    src.hide_until_filled = False
+    assert keys() == {"staff", "sources"}

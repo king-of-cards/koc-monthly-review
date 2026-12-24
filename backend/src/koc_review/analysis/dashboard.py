@@ -87,6 +87,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
             ckeys = [c.key for c in s.columns]
             rows = [[keys.index(x["month"]), x["key"], [x["values"].get(c) for c in ckeys]]
                     for x in (r.get("rows") or []) if x["month"] in keys]
+            if s.hide_until_filled and not r.get("error") and all(x[1] in (None, "", s.blank_label) for x in rows):
+                continue                    # e.g. Bitespeed reasons: shown once the team fills the column
             segs.append({"key": s.key, "name": s.name, "page": s.page, "block": s.block or s.page,
                          "people": s.people, "tip": s.tip or None, "note": s.note or None, "confirm": s.confirm,
                          "columns": [{"key": c.key, "name": c.name, "format": c.format,

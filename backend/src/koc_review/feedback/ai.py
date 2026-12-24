@@ -592,6 +592,8 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
         return bad
     regexes: dict[str | None, tuple[re.Pattern, list[str]]] = {}
     depts = [d.get("department") for d in inp.get("departments") or []]
+    dept_rx = re.compile("|".join(rf"(?<!\w){re.escape(d)}(?!\w)|(?<!\w){re.escape(re.sub(r'\s*\([^)]*\)$', '', d))}(?!\w)"
+                                  for d in sorted(filter(None, depts), key=len, reverse=True)), re.I) if any(depts) else None
     for path, text in _texts(fb):
         sec_dept = next((d for d in depts if d and path.startswith(f"sections.{d}.")), None)
         if sec_dept not in regexes:
@@ -603,19 +605,26 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
             cands = [f for f in facts[key] if f["dept"] == sec_dept] or facts[key]
             problems = [_claim_problem(seg, f) for f in cands]
             return problems[0] if all(problems) else None
-        for sentence in SENTENCE.split(text):
-            if not TREND.search(sentence):
+        for original in SENTENCE.split(text):
+            if not TREND.search(original):
                 continue
+            # department names are not KPI names: "Store Sales (POS)" must not read as "Store sales (₹)"
+            # (blanked only where it is longer than any KPI name there: "Amazon orders" stays a KPI)
+            def blank(m: re.Match) -> str:
+                k = names.match(original, m.start())
+                return " " * len(m.group(0)) if not k or k.end() < m.end() else m.group(0)
+            sentence = dept_rx.sub(blank, original) if dept_rx else original
             hits = list(names.finditer(sentence))
             # Text before the first KPI name ("Customer Support answered 10,765 chats (highest on record)")
             # is about a KPI not named as such: it passes if a KPI of that department supports the claim.
             pre = sentence[:hits[0].start()] if hits else sentence
             if TREND.search(pre):
-                dept = sec_dept or next((d for d in depts if d and d.lower() in pre.lower()), None)
+                head = original[:len(pre)]
+                dept = sec_dept or next((d for d in depts if d and d.lower() in head.lower()), None)
                 cands = [f for fs in facts.values() for f in fs if dept is None or f["dept"] == dept]
                 problems = [_claim_problem(pre, f) for f in cands] or ["no KPI to match"]
                 if all(problems):
-                    bad.append(f"{sentence.strip()!r} (a trend word before any KPI is named, and no KPI"
+                    bad.append(f"{original.strip()!r} (a trend word before any KPI is named, and no KPI"
                                f"{' of ' + dept if dept else ''} in the input fits it) in {path}")
             for n, h in enumerate(hits):
                 start = h.start()
@@ -633,7 +642,7 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
                             and not _fits(tail, keys[int(hits[n + 1].lastgroup[1:])]):
                         problems = None
                 if problems:
-                    bad.append(f"{sentence.strip()!r} ({problems}) in {path}")
+                    bad.append(f"{original.strip()!r} ({problems}) in {path}")
     return bad
 
 

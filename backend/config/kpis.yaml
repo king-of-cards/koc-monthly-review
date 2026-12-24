@@ -36,12 +36,14 @@
 #   confirm:      shown as "to confirm"; note: explains why
 #   verified:     checked against Power BI by hand (shown as "Verified")
 #   priority:     key KPI, listed first (max 3 per department)
-#   check:        {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand;
-#                 verify.md compares it with ours and flags a mismatch
+#   check:        one check or a list; verify.md compares it with ours and flags a mismatch:
+#                 {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand, or
+#                 {kpi: <key>, label, tolerance_pct, note}  another fetched KPI of the department (last 3
+#                 months), a match when within tolerance_pct (default 0: equal)
 # Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
 #   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
 #   dashboard only, never sent to the AI), top + others (roll the rest up), sort_by, rank_by, rank_min,
-#   movers_by, blank_label.
+#   movers_by, blank_label, hide_until_filled (left off the dashboard while every `by` value is blank).
 # Department options: data_starts: YYYY-MM-DD (the source's first month is shown as partial), note
 #
 # Rules: never row-level data (HR and POS hold Aadhaar, salary, phone numbers): only aggregates.
@@ -404,14 +406,30 @@ departments:
     block: Sales value
     format: percent
     ratio: {numerator: store_budget_won, denominator: store_customer_budget}
-  - name: Cards quantity ordered
+  - name: Cards ordered
     key: store_cards_ordered
-    tip: Number of cards in the store orders (POS order quantity).
-    page: Main Dashboard
+    tip: Number of cards the customers who ordered bought (the Over view's Converted Quantity).
+    page: "Over view "
     block: Sales value
+    measure: Converted Quantity (Stw)
+    date_column: "Date Dimension[Date]"        # spin_customer[Date Only] -> Date Dimension[Date]; checked
+    date_guessed: false
+    verified: true                             # Nov 2026: 133,139 (Over view)
+    check:
+    - page: "Over view "
+      label: Converted Quantity (Stw) card
+      values: {"2026-11": 133139}
+      note: "Read off the Over view page (Nov 2026: Quantity (Stw) 322,495 · Converted Quantity (Stw) 133,139 · Quantity db 156,372)."
+    - kpi: store_cards_quantity_db
+      label: Quantity db (POS order quantity)
+      tolerance_pct: 0
+      note: "Quantity db is the quantity on the POS orders themselves; a gap means the customers' converted quantity and the POS orders disagree."
+  - name: Cards on POS orders
+    key: store_cards_quantity_db
+    hidden: true
     column: {table: spin_interaction_outcome, column: Quantity db, agg: sum}
-    confirm: true
-    note: "Uses the POS order quantity (Quantity db: 156,372 in Nov 2026). 'Converted Quantity' (322,495) is the quantity customers said they wanted; check which one the Main Dashboard card shows."
+    date_column: "Date Dimension[Date]"
+    date_guessed: false
   # ---- Google listing (GMB page)
   - name: Google profile count
     key: store_gmb_profile_count
@@ -512,6 +530,7 @@ departments:
     filter: [{column: "Kwik Engage[converted]", op: not_blank}]
     date_column: "Kwik Engage[Campaign date]"
     date_guessed: false
+    settle_months: 1                           # buyers keep coming in after the campaign month
   - name: Sales from WhatsApp campaigns
     key: store_wa_sales
     tip: Order value from customers who bought after a campaign message.
@@ -713,6 +732,7 @@ departments:
     by: "Segregated[status]"
     date_column: "Segregated[Submission Date & Time]"
     blank_label: "(no reason yet)"
+    hide_until_filled: true                   # every reason is blank so far (Dec 2026)
     confirm: true
     tip: Bitespeed enquiries by the outcome / reason recorded by the team.
     columns:

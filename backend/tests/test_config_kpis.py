@@ -206,7 +206,8 @@ def test_nov_2026_verification_against_power_bi():
                       "logistics_cost_per_shipment_domestic", "logistics_cost_per_shipment_international"],
         "Production Workflow": ["production_orders", "production_jobs_completed", "production_jobs_in_progress",
                                 "production_jobs_cancelled"],
-        "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered"],
+        "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered",
+                              "store_cards_ordered"],
         "Customer Support": ["support_chats", "support_reply_minutes", "support_chat_conversion",
                              "support_website_sales"],
         "Sales Calls": ["calls_total", "calls_missed", "calls_new_numbers", "calls_answered_pct"],
@@ -217,11 +218,11 @@ def test_nov_2026_verification_against_power_bi():
         for key in keys:
             k = cfg[dept].kpi(key)
             assert k.verified and not k.date_guessed, (dept, key)
-    # exactly these 34, no others (the dashboard's coverage page counts the same flag)
+    # exactly these 35, no others (the dashboard's coverage page counts the same flag)
     all_verified = {(d.name, k.key) for d in cfg.values() for k in d.kpis if k.verified}
     assert all_verified == {(d, n) for d, keys in verified.items() for n in keys}
-    assert len(all_verified) == 34
-    still = {"Store Sales (POS)": ["store_cards_ordered", "store_bitespeed_enquiries"],
+    assert len(all_verified) == 35
+    still = {"Store Sales (POS)": ["store_bitespeed_enquiries"],
              "Sales Calls": ["calls_callback_pct"],
              "Production Workflow": ["production_order_delay_days", "production_matter_pending"]}
     for dept, keys in still.items():
@@ -236,7 +237,7 @@ def test_nov_2026_verification_against_power_bi():
     assert pos.kpi("store_conversion_rate").ratio.numerator == ["store_customers_ordered"]
     assert pos.kpi("store_conversion_rate").ratio.denominator == ["store_walkins"]
     assert pos.kpi("store_orders").name == "Orders" and pos.kpi("store_orders").measure == "Total order count"
-    assert pos.kpi("store_orders").check["values"] == {"2026-11": 538}
+    assert pos.kpi("store_orders").checks[0]["values"] == {"2026-11": 538}
     assert all(k.name not in ("Resolved %", "Unattended Chats") for k in cfg["Customer Support"].kpis)
     pw = cfg["Production Workflow"]
     assert pw.kpi("production_jobs_completed").date_column == "order_line_items[Created date only]"
@@ -326,3 +327,53 @@ def test_verified_rules(tmp_path):
         cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, verified: true, source_error: x}\n")
     s = cfg_from(tmp_path, "kpis:\n- {name: A, page: P, measure: M, date_filter: snapshot, combine: last}\n").kpis[0]
     assert s.date_column is None and s.date_filter == "snapshot"
+
+
+def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
+    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    cards = pos.kpi("store_cards_ordered")
+    assert cards.name == "Cards ordered" and cards.measure == "Converted Quantity (Stw)"
+    assert cards.verified and cards.judged and not cards.confirm
+    assert cards.date_column == "Date Dimension[Date]" and not cards.date_guessed
+    hand, other = cards.checks
+    assert hand["values"] == {"2026-11": 133139}
+    assert other["kpi"] == "store_cards_quantity_db" and other["tolerance_pct"] == 0
+    qdb = pos.kpi("store_cards_quantity_db")
+    assert qdb.hidden and qdb.column.column == "Quantity db" and qdb.date_column == "Date Dimension[Date]"
+    assert pos.kpi("store_wa_buyers").settle_months == 1
+    assert next(s for s in pos.segments if s.key == "store_bitespeed_reasons").hide_until_filled
+
+
+@pytest.mark.parametrize("check, err", [
+    ("{kpi: nope, label: x}", "check refers to unknown KPI 'nope'"),
+    ("{kpi: a, label: x}", "check refers to unknown KPI 'a'"),                # not itself
+    ("{kpi: b, label: x, values: {'2026-11': 1}}", "either values or kpi"),
+    ("{kpi: b, label: x, tolerance_pct: -1}", "tolerance_pct"),
+    ("[{label: x, values: {'2026-11': 1}}, {label: y}]", "check needs label and values"),
+])
+def test_check_options_are_validated(tmp_path, check, err):
+    p = tmp_path / "k.yaml"
+    p.write_text(f"""departments:
+- name: D
+  report: R
+  date_column: "T[Date]"
+  kpis:
+  - {{name: A, key: a, page: P, measure: M, check: {check}}}
+  - {{name: B, key: b, hidden: true, measure: N}}
+""", encoding="utf-8")
+    with pytest.raises(ValueError, match=re.escape(err)):
+        load_config(p)
+
+
+def test_a_check_against_another_kpi_resolves_its_name_to_the_key(tmp_path):
+    p = tmp_path / "k.yaml"
+    p.write_text("""departments:
+- name: D
+  report: R
+  date_column: "T[Date]"
+  kpis:
+  - {name: A, key: a, page: P, measure: M, check: {kpi: Bee, label: x, tolerance_pct: 2}}
+  - {name: Bee, key: b, hidden: true, measure: N}
+""", encoding="utf-8")
+    (c,) = load_config(p).departments[0].kpi("a").checks
+    assert c == {"kpi": "b", "label": "x", "tolerance_pct": 2}

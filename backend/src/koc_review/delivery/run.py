@@ -209,8 +209,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                  result["months"][-1], len(result["departments"]))
         for c in cross_checks(result):
             (log.info if c["result"] == "match" else log.warning)(
-                "Cross-check %s / %s %s: ours %s, report page %s -> %s", c["dept"], c["kpi"], c["month"],
-                c["ours_text"], c["theirs_text"], c["result"])
+                "Cross-check %s / %s %s: ours %s, %s %s -> %s", c["dept"], c["kpi"], c["month"],
+                c["ours_text"], c["label"], c["theirs_text"], c["result"])
         for c in segment_checks(result):
             if c["month"] == month:
                 (log.info if c["mismatches"] == 0 else log.warning)(

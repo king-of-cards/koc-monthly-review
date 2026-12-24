@@ -99,7 +99,8 @@ the rule-based feedback is used and the reason recorded.
 
 `verify.md` is a checklist of one or two headline KPIs per page with an empty "Power BI value"
 column, for checking our numbers against the reports by hand. It also holds automatic cross-checks:
-Store Sales Orders vs the Over view page's Orders card, and staff conversion (the report's
+Store Sales Orders vs the Over view page's Orders card, Cards ordered vs the Over view card and vs
+the POS order quantity (Quantity db), and staff conversion (the report's
 "Executive conv %") vs our own customers who ordered ÷ customers attended. A difference is flagged
 MISMATCH there and in the run log.
 

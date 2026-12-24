@@ -244,7 +244,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
-        "check": k.check,
+        "checks": k.checks,
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
@@ -649,7 +649,8 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
         for c in checks:
             out.append(f"| {_cell(c['report'])} | {_cell(c['page'])} | {_cell(c['kpi'])} | {_cell(c['label'])} | "
                        f"{month_label(c['month'])} | {c['ours_text']} | {c['theirs_text']} | {c['result']} |")
-        out += [""] + [f"- {_cell(c['kpi'])}: {c['note']}" for c in checks if c.get("note")]
+        out += [""] + list(dict.fromkeys(f"- {_cell(c['kpi'])} / {_cell(c['label'])}: {c['note']}"
+                                         for c in checks if c.get("note")))
     else:
         out.append("- none configured (kpis.yaml `check:`)")
     sc = segment_checks(result)
@@ -686,31 +687,40 @@ def segment_checks(result: dict, config_segments: dict | None = None) -> list[di
 
 
 def cross_checks(result: dict) -> list[dict]:
-    """KPIs with a `check` (a number read off a report page by hand) vs our fetched value, month by month.
-    result: "match" or "MISMATCH (ours − theirs = d)"; "no value" when we have none."""
+    """KPIs with a `check` vs our fetched value, month by month. A check is a number read off a report
+    page by hand (values: {YYYY-MM: number}), or another fetched KPI of the department (kpi: key; the
+    last 3 months). Within tolerance_pct of theirs (default: equal) is "match", otherwise
+    "MISMATCH (ours − theirs = d, p%)"; "no value" when either side has none."""
     months = result["months"]
     out = []
     for d in result["departments"]:
+        by_key = {k["key"]: k for k in d["kpis"]}
+
+        def val(k: dict, m: str):
+            return None if not k or k["error"] or not k["values"] else k["values"][months.index(m)]
         for k in d["kpis"]:
-            c = k.get("check")
-            if not c:
-                continue
-            for m, theirs in sorted(c["values"].items()):
-                if m not in months:
-                    continue
-                v = None if k["error"] or not k["values"] else k["values"][months.index(m)]
-                if v is None:
-                    res = "no value"
-                elif abs(v - theirs) < 0.5 if k["format"] in ("number", "currency") else abs(v - theirs) < 1e-6:
-                    res = "match"
-                else:
-                    diff = v - theirs
-                    res = f"MISMATCH (ours − theirs = {diff:+,.4g})"
-                out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"],
-                            "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
-                            "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
-                            "theirs_text": fmt_value(theirs, k["format"]), "result": res,
-                            "note": c.get("note") or ""})
+            for c in k.get("checks") or []:
+                other = by_key.get(c["kpi"]) if c.get("kpi") else None
+                pairs = ([(m, val(other, m)) for m in months[-3:]] if c.get("kpi")
+                         else [(m, t) for m, t in sorted(c["values"].items()) if m in months])
+                for m, theirs in pairs:
+                    v, tol = val(k, m), c.get("tolerance_pct") or 0
+                    if v is None or theirs is None:
+                        res = "no value"
+                    elif (abs(v - theirs) <= abs(theirs) * tol / 100 if tol else
+                          abs(v - theirs) < 0.5 if k["format"] in ("number", "currency") else abs(v - theirs) < 1e-6):
+                        res = "match" if not tol or v == theirs else f"match (within {tol:g}%)"
+                    else:
+                        diff = v - theirs
+                        rel = diff / abs(theirs) * 100 if theirs else None
+                        p = "" if rel is None else f", {rel:+.1f}%" if abs(rel) >= 0.1 else f", {rel:+.2f}%"
+                        d_txt = f"{diff:+,.0f}" if k["format"] in ("number", "currency") else f"{diff:+,.4g}"
+                        res = f"MISMATCH (ours − theirs = {d_txt}{p})"
+                    out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"],
+                                "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
+                                "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
+                                "theirs_text": fmt_value(theirs, k["format"]) if theirs is not None else "no data",
+                                "result": res, "note": c.get("note") or ""})
     return out
 
 

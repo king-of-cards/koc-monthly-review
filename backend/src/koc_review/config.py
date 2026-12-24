@@ -115,7 +115,7 @@ class KPI:
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
     settle_months: int = 0                  # a month is judged only once it is this many months old
     priority: bool = False                  # key KPI: listed first (max 3 per department)
-    check: dict | None = None               # cross-check with a number read off a report page (verify.md)
+    checks: list[dict] = field(default_factory=list)   # verify.md cross-checks (see `check` in kpis.yaml)
     note: str = ""
 
     def __post_init__(self) -> None:
@@ -194,6 +194,7 @@ class Segment:
     tip: str = ""
     note: str = ""
     confirm: bool = False
+    hide_until_filled: bool = False         # left off the dashboard while every row's `by` value is blank
 
     def col(self, key: str) -> SegmentColumn:
         return next(c for c in self.columns if c.key == key)
@@ -312,7 +313,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
         settle_months=k.get("settle_months", 0), priority=bool(k.get("priority", False)),
-        check=k.get("check"),
+        checks=_checks(k.get("check")),
     )
     _check_key(kpi.key, where)
     _check_choice(kpi.format, FORMATS, "format", where)
@@ -346,15 +347,27 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
                          "can't be judged")
     if not kpi.page and not kpi.hidden:
         raise ValueError(f"{where}: needs a page")
-    if kpi.check is not None:
-        c = kpi.check
-        if not isinstance(c, dict) or not c.get("label") or not isinstance(c.get("values"), dict):
-            raise ValueError(f"{where}: check needs label and values ({{YYYY-MM: number}})")
-        for m, v in c["values"].items():
+    for c in kpi.checks:
+        if not isinstance(c, dict) or not c.get("label") or not (isinstance(c.get("values"), dict) or c.get("kpi")):
+            raise ValueError(f"{where}: check needs label and values ({{YYYY-MM: number}}) or kpi (another KPI's key)")
+        if c.get("values") is not None and c.get("kpi"):
+            raise ValueError(f"{where}: a check has either values or kpi, not both")
+        for m, v in (c.get("values") or {}).items():
             if not _MONTH.match(str(m)) or not isinstance(v, (int, float)):
                 raise ValueError(f"{where}: check values must be YYYY-MM: number")
-        c["values"] = {str(m): v for m, v in c["values"].items()}
+        if c.get("values") is not None:
+            c["values"] = {str(m): v for m, v in c["values"].items()}
+        tol = c.setdefault("tolerance_pct", 0)
+        if not isinstance(tol, (int, float)) or tol < 0:
+            raise ValueError(f"{where}: check tolerance_pct must be a number ≥ 0")
     return kpi
+
+
+def _checks(raw) -> list[dict]:
+    """`check:` is one check or a list of them."""
+    if raw is None:
+        return []
+    return [dict(c) if isinstance(c, dict) else c for c in (raw if isinstance(raw, list) else [raw])]
 
 
 def _breakdown(b: dict, dept: dict) -> Breakdown:
@@ -428,7 +441,7 @@ def _segment(s: dict, dept: dict) -> Segment:
         blank_label=str(s.get("blank_label") or "(not filled in)"),
         sort_by=s.get("sort_by") or cols[0].key, rank_by=s.get("rank_by") or "", rank_min=rank_min,
         movers_by=s.get("movers_by") or "", tip=str(s.get("tip") or ""), note=str(s.get("note") or ""),
-        confirm=bool(s.get("confirm", False)))
+        confirm=bool(s.get("confirm", False)), hide_until_filled=bool(s.get("hide_until_filled", False)))
     _check_key(seg.key, where)
     parse_colref(seg.by)
     if not seg.date_column:
@@ -490,6 +503,11 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                             raise ValueError(f"{d['name']} / {k.name}: ratio of a ratio ('{ref}') isn't supported")
                         refs.append(by_ref[ref].key)
                     setattr(k.ratio, part, refs)          # always keys from here on
+            for c in k.checks:
+                if c.get("kpi"):
+                    if c["kpi"] not in by_ref or by_ref[c["kpi"]] is k:
+                        raise ValueError(f"{d['name']} / {k.name}: check refers to unknown KPI '{c['kpi']}'")
+                    c["kpi"] = by_ref[c["kpi"]].key
             if k.alternative_to:
                 if k.alternative_to not in by_ref:
                     raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")

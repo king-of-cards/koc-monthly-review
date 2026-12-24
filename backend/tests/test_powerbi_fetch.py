@@ -420,7 +420,7 @@ def test_segment_top_n_rolls_the_rest_into_others(seg_fetched):
 def test_verify_lists_the_orders_cross_check_and_the_staff_rate_check(seg_fetched):
     from koc_review.powerbi.fetch import cross_checks, segment_checks, to_verify_markdown
     checks = {c["month"]: c for c in cross_checks(seg_fetched)}
-    assert checks["2026-11"]["result"] == "MISMATCH (ours − theirs = -6)"
+    assert checks["2026-11"]["result"] == "MISMATCH (ours − theirs = -6, -1.1%)"
     assert checks["2026-10"]["result"] == "match"
     sc = [c for c in segment_checks(seg_fetched) if c["month"] == "2026-11"]
     assert sc[0]["rows"] == 3 and sc[0]["mismatches"] == 0 and sc[0]["result"] == "match"
@@ -444,3 +444,34 @@ def test_fetch_markdown_lists_people_segments_without_names(seg_fetched, tmp_pat
     _, m = save(seg_fetched, tmp_path / "fetch")
     md = m.read_text(encoding="utf-8")
     assert "Staff" in md and "Asha" not in md and "Google" in md
+
+
+def test_a_check_against_another_kpi_compares_the_last_3_months():
+    from koc_review.powerbi.fetch import cross_checks, to_verify_markdown
+    from koc_review.config import KPI
+    from koc_review.powerbi.fetch import _kpi_record
+
+    def k(key, name, values, checks=None):
+        r = _kpi_record(KPI(name=name, key=key, page="Over view", measure="M", date_column="D[Date]",
+                            hidden=checks is None))
+        return r | {"values": values, "checks": checks or []}
+    result = {"months": ["2026-08", "2026-09", "2026-10", "2026-11"], "end": "2026-11", "departments": [{
+        "name": "Store", "report": "POS", "breakdowns": [], "segments": [], "error": None, "kpis": [
+            k("cards", "Cards ordered", [1, 100, 98, 133139], [
+                {"kpi": "qdb", "label": "Quantity db", "tolerance_pct": 0, "note": "gap note"},
+                {"kpi": "qdb", "label": "Quantity db (2%)", "tolerance_pct": 2}]),
+            k("qdb", "Cards on POS orders", [5, 100, 100, 156372])]}]}
+    got = {(c["label"], c["month"]): c["result"] for c in cross_checks(result)}
+    assert ("Quantity db", "2026-08") not in got                       # last 3 months only
+    assert got[("Quantity db", "2026-09")] == "match"
+    assert got[("Quantity db", "2026-10")] == "MISMATCH (ours − theirs = -2, -2.0%)"
+    result["departments"][0]["kpis"][0]["values"][1] = 165171                # Sep 2026, live
+    result["departments"][0]["kpis"][1]["values"][1] = 165217
+    small = next(c for c in cross_checks(result) if c["month"] == "2026-09" and c["label"] == "Quantity db")
+    assert small["result"] == "MISMATCH (ours − theirs = -46, -0.03%)"       # not "-0.0%"
+    assert got[("Quantity db (2%)", "2026-10")] == "match (within 2%)"
+    assert got[("Quantity db", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%)"
+    result["departments"][0]["kpis"][1]["values"][3] = None
+    assert {c["result"] for c in cross_checks(result) if c["month"] == "2026-11"} == {"no value"}
+    md = to_verify_markdown(result)
+    assert md.count("gap note") == 1                                  # one note, not one per month

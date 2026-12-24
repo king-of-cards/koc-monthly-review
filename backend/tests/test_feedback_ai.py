@@ -554,3 +554,18 @@ def test_the_prompt_has_no_targets_and_reserves_trend_words():
     assert "6-month high" in ai.SYSTEM and "There are no targets" in ai.SYSTEM
     assert "Never write \"target\", \"goal\", \"on track\", \"off track\" or \"missed\"" in ai.SYSTEM
     assert "never name staff" in ai.SYSTEM
+
+
+def test_a_department_name_is_not_read_as_a_kpi_name():
+    # the live Gemini false positive: "Store Sales (POS)" was read as the KPI "Store sales (₹)"
+    inp = {"departments": [
+        {"department": "Store Sales (POS)", "kpis": [
+            {"kpi": "Walk-ins", "better_when": "higher", "six_months": "6-month low"},
+            {"kpi": "Store sales (₹)", "better_when": "higher"}]},
+        {"department": "Amazon", "kpis": [{"kpi": "Amazon orders", "better_when": "higher"}]}]}
+    ok = "Walk-ins in Store Sales (POS) are at a 6-month low of 1,132."
+    assert ai.check_wording({"top_priorities": [ok]}, inp) == []
+    (bad,) = ai.check_wording({"top_priorities": ["Store sales hit a 6-month low."]}, inp)   # the KPI itself
+    assert "no high, low or record is marked in the input for Store sales" in bad
+    (bad,) = ai.check_wording({"top_priorities": ["Amazon orders hit a 6-month low."]}, inp)
+    assert "Amazon orders" in bad
