@@ -700,8 +700,12 @@ def cross_checks(result: dict) -> list[dict]:
             return None if not k or k["error"] or not k["values"] else k["values"][months.index(m)]
         for k in d["kpis"]:
             for c in k.get("checks") or []:
-                other = by_key.get(c["kpi"]) if c.get("kpi") else None
-                pairs = ([(m, val(other, m)) for m in months[-3:]] if c.get("kpi")
+                others = [by_key.get(x) for x in (c["kpi"] if isinstance(c.get("kpi"), list) else [c.get("kpi")])]
+
+                def total(m: str):                  # one KPI, or the sum of several (None if any is missing)
+                    vs = [val(o, m) for o in others]
+                    return None if any(v is None for v in vs) else sum(vs)
+                pairs = ([(m, total(m)) for m in months[-3:]] if c.get("kpi")
                          else [(m, t) for m, t in sorted(c["values"].items()) if m in months])
                 for m, theirs in pairs:
                     v, tol = val(k, m), c.get("tolerance_pct") or 0

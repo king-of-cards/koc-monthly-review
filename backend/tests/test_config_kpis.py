@@ -207,7 +207,8 @@ def test_nov_2026_verification_against_power_bi():
         "Production Workflow": ["production_orders", "production_jobs_completed", "production_jobs_in_progress",
                                 "production_jobs_cancelled"],
         "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered",
-                              "store_cards_ordered"],
+                              "store_cards_ordered", "store_orders_missing_in_pos", "store_missing_with_reason",
+                              "store_missing_awaiting_reason", "store_orders_to_add", "store_cancelled_orders"],
         "Customer Support": ["support_chats", "support_reply_minutes", "support_chat_conversion",
                              "support_website_sales"],
         "Sales Calls": ["calls_total", "calls_missed", "calls_new_numbers", "calls_answered_pct"],
@@ -218,10 +219,10 @@ def test_nov_2026_verification_against_power_bi():
         for key in keys:
             k = cfg[dept].kpi(key)
             assert k.verified and not k.date_guessed, (dept, key)
-    # exactly these 35, no others (the dashboard's coverage page counts the same flag)
+    # exactly these 40, no others (the dashboard's coverage page counts the same flag)
     all_verified = {(d.name, k.key) for d in cfg.values() for k in d.kpis if k.verified}
     assert all_verified == {(d, n) for d, keys in verified.items() for n in keys}
-    assert len(all_verified) == 35
+    assert len(all_verified) == 40
     still = {"Store Sales (POS)": ["store_bitespeed_enquiries"],
              "Sales Calls": ["calls_callback_pct"],
              "Production Workflow": ["production_order_delay_days", "production_matter_pending"]}
@@ -377,3 +378,42 @@ def test_a_check_against_another_kpi_resolves_its_name_to_the_key(tmp_path):
 """, encoding="utf-8")
     (c,) = load_config(p).departments[0].kpi("a").checks
     assert c == {"kpi": "b", "label": "x", "tolerance_pct": 2}
+
+
+def test_alert_report_cards_use_backend_created_date_and_the_koc_branch_group():
+    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    names = {"store_orders_missing_in_pos": ("Orders missing in POS", 46),
+             "store_missing_with_reason": ("Missing orders with reason given", 38),
+             "store_missing_awaiting_reason": ("Missing orders awaiting reason", 8),
+             "store_orders_to_add": ("Orders still to be added", 0)}
+    for key, (name, nov) in names.items():
+        k = pos.kpi(key)
+        assert k.name == name and k.housekeeping and k.verified and not k.date_guessed
+        assert k.date_column == "Order Summary Table[Created Date]"
+        assert [(f.column, f.value) for f in k.filters] == [("Order Summary Table[Branch (groups)]", "KOC")]
+        assert k.checks[0]["values"] == {"2026-11": nov}
+        assert "LEN('Order Summary Table'[Present in POS]) = 0" in k.dax and k.dax.startswith("IF(COUNTROWS(")
+    assert pos.kpi("store_orders_missing_in_pos").checks[1]["kpi"] == [
+        "store_missing_with_reason", "store_missing_awaiting_reason", "store_orders_to_add"]
+    c = pos.kpi("store_cancelled_orders")
+    assert c.name == "Cancelled orders" and c.date_column == "order_order[Created Date]"
+    assert 'Cancelled Status] = "Yes"' in c.dax and c.checks[0]["values"] == {"2026-11": 10}
+    assert all(k.key != "store_cancellations_no_reason" for k in pos.kpis)
+
+
+def test_a_check_can_sum_several_kpis_and_each_must_exist(tmp_path):
+    p = tmp_path / "k.yaml"
+    body = """departments:
+- name: D
+  report: R
+  date_column: "T[Date]"
+  kpis:
+  - {{name: A, key: a, page: P, measure: M, check: {{kpi: {refs}, label: x}}}}
+  - {{name: B, key: b, hidden: true, measure: N}}
+  - {{name: C, key: c, hidden: true, measure: O}}
+"""
+    p.write_text(body.format(refs="[b, C]"), encoding="utf-8")
+    assert load_config(p).departments[0].kpi("a").checks[0]["kpi"] == ["b", "c"]
+    p.write_text(body.format(refs="[b, nope]"), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown KPI 'nope'"):
+        load_config(p)

@@ -38,7 +38,7 @@
 #   priority:     key KPI, listed first (max 3 per department)
 #   check:        one check or a list; verify.md compares it with ours and flags a mismatch:
 #                 {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand, or
-#                 {kpi: <key>, label, tolerance_pct, note}  another fetched KPI of the department (last 3
+#                 {kpi: <key> or [<key>, ...] (summed), label, tolerance_pct, note}  other fetched KPIs (last 3
 #                 months); a gap within tolerance_pct (default 0) is shown as info, above it flagged
 # Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
 #   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
@@ -578,39 +578,82 @@ departments:
     confirm: true
     note: "Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page."
   # ---- Data housekeeping (Alert report): action items, never trends
+  # ---- Alert report (Backend created date = Order Summary Table[Created Date]; the page counts the
+  # "KOC" branch group, which leaves out Banjara Hills Hyderabad: it isn't in that group yet).
+  # Missing orders = with reason given + awaiting reason + still to be added (checked in verify.md).
   - name: Orders missing in POS
     key: store_orders_missing_in_pos
-    tip: Store orders in the order system that were never recorded in the POS (spin wheel).
+    tip: Backend orders with no matching POS entry (the Alert report's "Non recorded orders").
+    dax: >-
+      IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0))
     page: Alert report
     block: Data housekeeping
-    column: {table: Non recorded POS orders, agg: count_rows}
-    date_column: "Non recorded POS orders[Date]"
+    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
+    date_guessed: false
     direction: lower
     housekeeping: true
+    verified: true
+    check:
+    - {page: Alert report, label: Non recorded orders card, values: {"2026-11": 46}}
+    - kpi: [store_missing_with_reason, store_missing_awaiting_reason, store_orders_to_add]
+      label: reason given + awaiting reason + still to be added
+      note: "The Alert report's three cards always add up to Non recorded orders."
+  - name: Missing orders with reason given
+    key: store_missing_with_reason
+    tip: Missing orders where the store has written a reason (the Alert report's "Reason updated").
+    dax: >-
+      IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = "Not yet", LEN('Order Summary Table'[Reason]) > 0))
+    page: Alert report
+    block: Data housekeeping
+    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
+    date_guessed: false
+    direction: lower
+    housekeeping: true
+    verified: true
+    check: {page: Alert report, label: Reason updated card, values: {"2026-11": 38}}
+  - name: Missing orders awaiting reason
+    key: store_missing_awaiting_reason
+    tip: Missing orders with no reason written yet (the Alert report's "Reason pending").
+    dax: >-
+      IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = "Not yet", LEN('Order Summary Table'[Reason]) = 0))
+    page: Alert report
+    block: Data housekeeping
+    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
+    date_guessed: false
+    direction: lower
+    housekeeping: true
+    verified: true
+    check: {page: Alert report, label: Reason pending card, values: {"2026-11": 8}}
   - name: Orders still to be added
     key: store_orders_to_add
-    tip: Orders missing in POS that have no reason given yet.
+    tip: Missing orders marked "To be updated" that still have to be entered in the POS (the Alert report's "orders to be added").
+    dax: >-
+      IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, LEN('Order Summary Table'[Reason Accepted]) = 0))
     page: Alert report
     block: Data housekeeping
-    column: {table: Non recorded POS orders, agg: count_rows}
-    filter: [{column: "Non recorded POS orders[Main reason]", op: blank}]
-    date_column: "Non recorded POS orders[Date]"
+    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
+    date_guessed: false
     direction: lower
     housekeeping: true
-    note: "Counted as missing orders with a blank 'Main reason'; check the Alert report's definition."
-  - name: Cancellations without reason
-    key: store_cancellations_no_reason
-    tip: POS orders marked cancelled with no reason or note recorded.
+    verified: true
+    check: {page: Alert report, label: orders to be added card ((Blank) = 0), values: {"2026-11": 0}}
+  - name: Cancelled orders
+    key: store_cancelled_orders
+    tip: POS entries marked cancelled, by the backend order's created date (the Alert report's "Count of Cancelled").
     page: Alert report
     block: Data housekeeping
-    column: {table: spin_interaction_outcome, agg: count_rows}
-    filter:
-    - {column: "spin_interaction_outcome[Cancelled Status]", value: "Yes"}
-    - {column: "spin_interaction_outcome[non_conversion_reason]", op: blank}
-    - {column: "spin_interaction_outcome[notes]", op: blank}
+    dax: >-
+      IF(COUNTROWS(spin_interaction_outcome) > 0, 0 + CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[Cancelled Status] = "Yes"))
+    date_column: "order_order[Created Date]"  # filters the POS entries through their primary order
+    date_guessed: false
     direction: lower
     housekeeping: true
-    note: "Counted as POS outcomes with Cancelled Status = Yes and no reason or note; check the Alert report's definition."
+    verified: true
+    check: {page: Alert report, label: Count of Cancelled card, values: {"2026-11": 10}}
   - name: Orders with wrong order ID
     key: store_wrong_order_ids
     tip: Order numbers typed into the POS that don't exist in the order system.

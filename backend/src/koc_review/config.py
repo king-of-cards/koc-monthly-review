@@ -505,9 +505,12 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                     setattr(k.ratio, part, refs)          # always keys from here on
             for c in k.checks:
                 if c.get("kpi"):
-                    if c["kpi"] not in by_ref or by_ref[c["kpi"]] is k:
-                        raise ValueError(f"{d['name']} / {k.name}: check refers to unknown KPI '{c['kpi']}'")
-                    c["kpi"] = by_ref[c["kpi"]].key
+                    refs = c["kpi"] if isinstance(c["kpi"], list) else [c["kpi"]]
+                    for ref in refs:
+                        if not isinstance(ref, str) or ref not in by_ref or by_ref[ref] is k:
+                            raise ValueError(f"{d['name']} / {k.name}: check refers to unknown KPI '{ref}'")
+                    keys_ = [by_ref[ref].key for ref in refs]
+                    c["kpi"] = keys_ if isinstance(c["kpi"], list) else keys_[0]   # a list is summed
             if k.alternative_to:
                 if k.alternative_to not in by_ref:
                     raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")
