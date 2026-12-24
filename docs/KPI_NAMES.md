@@ -103,9 +103,11 @@ New in Store Sales:
 | Photographer referrals | `store_photo_referrals` | Follow-ups |
 | Photographer referral meetings held | `store_photo_meetings` | Follow-ups |
 | Bitespeed enquiries | `store_bitespeed_enquiries` | Follow-ups |
-| Orders missing in POS | `store_orders_missing_in_pos` | Data housekeeping |
-| Orders still to be added | `store_orders_to_add` | Data housekeeping |
-| Cancellations without reason | `store_cancellations_no_reason` | Data housekeeping |
+| Orders missing in POS (Alert report "Non recorded orders") | `store_orders_missing_in_pos` | Data housekeeping |
+| Missing orders with reason given ("Reason updated") | `store_missing_with_reason` | Data housekeeping |
+| Missing orders awaiting reason ("Reason pending") | `store_missing_awaiting_reason` | Data housekeeping |
+| Orders still to be added ("orders to be added"; until Dec 2026 this key counted missing orders with a blank main reason) | `store_orders_to_add` | Data housekeeping |
+| Cancelled orders ("Count of Cancelled"; replaces "Cancellations without reason", `store_cancellations_no_reason`) | `store_cancelled_orders` | Data housekeeping |
 | Orders with wrong order ID | `store_wrong_order_ids` | Data housekeeping |
 | Walk-ins with lead source missing (%) | `store_lead_source_missing` | Data housekeeping |
 | Walk-ins with budget band blank (%) | `store_budget_band_blank` | Data housekeeping |

@@ -3969,7 +3969,7 @@
     {
      "name": "Orders missing in POS",
      "key": "store_orders_missing_in_pos",
-     "tip": "Store orders in the order system that were never recorded in the POS (spin wheel).",
+     "tip": "Backend orders with no matching POS entry (the Alert report's \"Non recorded orders\").",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -3978,7 +3978,7 @@
      "steady": 5.0,
      "judged": false,
      "confirm": false,
-     "verified": false,
+     "verified": true,
      "priority": false,
      "housekeeping": true,
      "snapshot": false,
@@ -3996,7 +3996,6 @@
       null,
       null,
       null,
-      163.0,
       null,
       null,
       null,
@@ -4006,26 +4005,145 @@
       null,
       null,
       null,
-      197.0,
-      194.0,
-      182.0,
-      178.0,
       null,
-      152.0,
-      194.0,
-      199.0
+      null,
+      153.0,
+      151.0,
+      141.0,
+      139.0,
+      137.0,
+      139.0,
+      138.0
      ],
      "src": {
-      "detail": "COUNTROWS(Non recorded POS orders)",
-      "filters": [],
-      "date_column": "Non recorded POS orders[Date]",
-      "date_guessed": true
+      "detail": "DAX IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0)) where Order Summary Table[Branch (groups)] = \"KOC\"",
+      "filters": [
+       "Order Summary Table[Branch (groups)] = \"KOC\""
+      ],
+      "date_column": "Order Summary Table[Created Date]",
+      "date_guessed": false
+     }
+    },
+    {
+     "name": "Missing orders with reason given",
+     "key": "store_missing_with_reason",
+     "tip": "Missing orders where the store has written a reason (the Alert report's \"Reason updated\").",
+     "page": "Alert report",
+     "block": "Data housekeeping",
+     "format": "number",
+     "dir": "lower",
+     "combine": "sum",
+     "steady": 5.0,
+     "judged": false,
+     "confirm": false,
+     "verified": true,
+     "priority": false,
+     "housekeeping": true,
+     "snapshot": false,
+     "info": false,
+     "unavailable": false,
+     "error": null,
+     "note": "",
+     "settle": null,
+     "settled_to": null,
+     "values": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      41.0,
+      41.0,
+      42.0,
+      36.0,
+      43.0,
+      39.0,
+      46.0
+     ],
+     "src": {
+      "detail": "DAX IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = \"Not yet\", LEN('Order Summary Table'[Reason]) > 0)) where Order Summary Table[Branch (groups)] = \"KOC\"",
+      "filters": [
+       "Order Summary Table[Branch (groups)] = \"KOC\""
+      ],
+      "date_column": "Order Summary Table[Created Date]",
+      "date_guessed": false
+     }
+    },
+    {
+     "name": "Missing orders awaiting reason",
+     "key": "store_missing_awaiting_reason",
+     "tip": "Missing orders with no reason written yet (the Alert report's \"Reason pending\").",
+     "page": "Alert report",
+     "block": "Data housekeeping",
+     "format": "number",
+     "dir": "lower",
+     "combine": "sum",
+     "steady": 5.0,
+     "judged": false,
+     "confirm": false,
+     "verified": true,
+     "priority": false,
+     "housekeeping": true,
+     "snapshot": false,
+     "info": false,
+     "unavailable": false,
+     "error": null,
+     "note": "",
+     "settle": null,
+     "settled_to": null,
+     "values": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "src": {
+      "detail": "DAX IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = \"Not yet\", LEN('Order Summary Table'[Reason]) = 0)) where Order Summary Table[Branch (groups)] = \"KOC\"",
+      "filters": [
+       "Order Summary Table[Branch (groups)] = \"KOC\""
+      ],
+      "date_column": "Order Summary Table[Created Date]",
+      "date_guessed": false
      }
     },
     {
      "name": "Orders still to be added",
      "key": "store_orders_to_add",
-     "tip": "Orders missing in POS that have no reason given yet.",
+     "tip": "Missing orders marked \"To be updated\" that still have to be entered in the POS (the Alert report's \"orders to be added\").",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4034,14 +4152,14 @@
      "steady": 5.0,
      "judged": false,
      "confirm": false,
-     "verified": false,
+     "verified": true,
      "priority": false,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Counted as missing orders with a blank 'Main reason'; check the Alert report's definition.",
+     "note": "",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -4063,27 +4181,27 @@
       null,
       null,
       null,
-      13.0,
-      12.0,
-      12.0,
-      null,
-      null,
-      10.0,
-      10.0
+      82.0,
+      94.0,
+      76.0,
+      103.0,
+      109.0,
+      126.0,
+      107.0
      ],
      "src": {
-      "detail": "COUNTROWS(Non recorded POS orders) where LEN(Non recorded POS orders[Main reason]) = 0",
+      "detail": "DAX IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, LEN('Order Summary Table'[Reason Accepted]) = 0)) where Order Summary Table[Branch (groups)] = \"KOC\"",
       "filters": [
-       "LEN(Non recorded POS orders[Main reason]) = 0"
+       "Order Summary Table[Branch (groups)] = \"KOC\""
       ],
-      "date_column": "Non recorded POS orders[Date]",
-      "date_guessed": true
+      "date_column": "Order Summary Table[Created Date]",
+      "date_guessed": false
      }
     },
     {
-     "name": "Cancellations without reason",
-     "key": "store_cancellations_no_reason",
-     "tip": "POS orders marked cancelled with no reason or note recorded.",
+     "name": "Cancelled orders",
+     "key": "store_cancelled_orders",
+     "tip": "POS entries marked cancelled, by the backend order's created date (the Alert report's \"Count of Cancelled\").",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4092,14 +4210,14 @@
      "steady": 5.0,
      "judged": false,
      "confirm": false,
-     "verified": false,
+     "verified": true,
      "priority": false,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Counted as POS outcomes with Cancelled Status = Yes and no reason or note; check the Alert report's definition.",
+     "note": "",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -4121,23 +4239,19 @@
       null,
       null,
       null,
-      null,
-      null,
-      null,
+      27.0,
+      22.0,
+      21.0,
+      21.0,
       19.0,
       24.0,
-      23.0,
-      22.0
+      23.0
      ],
      "src": {
-      "detail": "COUNTROWS(spin_interaction_outcome) where spin_interaction_outcome[Cancelled Status] = \"Yes\" and LEN(spin_interaction_outcome[non_conversion_reason]) = 0 and LEN(spin_interaction_outcome[notes]) = 0",
-      "filters": [
-       "spin_interaction_outcome[Cancelled Status] = \"Yes\"",
-       "LEN(spin_interaction_outcome[non_conversion_reason]) = 0",
-       "LEN(spin_interaction_outcome[notes]) = 0"
-      ],
-      "date_column": "Date Dimension[Date]",
-      "date_guessed": true
+      "detail": "DAX IF(COUNTROWS(spin_interaction_outcome) > 0, 0 + CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[Cancelled Status] = \"Yes\"))",
+      "filters": [],
+      "date_column": "order_order[Created Date]",
+      "date_guessed": false
      }
     },
     {
@@ -4181,13 +4295,13 @@
       null,
       null,
       null,
-      5.0,
-      5.0,
-      5.0,
-      5.0,
       4.0,
-      6.0,
-      6.0
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0,
+      3.0
      ],
      "src": {
       "detail": "DAX IF(COUNTROWS(spin_interaction_outcome) > 0, 0 + CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[converted] = \"1\", NOT spin_interaction_outcome[primary_order_no] IN ALL(order_order[id])) + CALCULATE(COUNTROWS(spin_interaction_outcome), LEN(spin_interaction_outcome[additional_order_no_1]) > 0, NOT spin_interaction_outcome[additional_order_no_1] IN ALL(order_order[id])) + CALCULATE(COUNTROWS(spin_interaction_outcome), LEN(spin_interaction_outcome[additional_order_no_2]) > 0, NOT spin_interaction_outcome[additional_order_no_2] IN ALL(order_order[id])))",
@@ -4237,13 +4351,13 @@
       null,
       null,
       null,
-      0.5667981478305608,
-      0.5313340227507756,
-      0.5252755606233371,
-      0.5374623057295291,
-      0.46835144071799717,
-      0.5468675274988044,
-      0.5083065380493034
+      0.2891662849289968,
+      0.3039085989176188,
+      0.2886467040524812,
+      0.2830169729838305,
+      0.3247607077250314,
+      0.33034795141033557,
+      0.2989641737147201
      ],
      "num": [
       null,
@@ -4264,13 +4378,13 @@
       null,
       null,
       null,
-      3305.0,
-      2569.0,
-      2764.0,
-      2317.0,
-      1983.0,
-      2287.0,
-      1897.0
+      2525.0,
+      2527.0,
+      2728.0,
+      2818.0,
+      3359.0,
+      3209.0,
+      3146.0
      ],
      "den": [
       null,
@@ -4291,13 +4405,13 @@
       null,
       null,
       null,
-      5831.0,
-      4835.0,
-      5262.0,
-      4311.0,
-      4234.0,
-      4182.0,
-      3732.0
+      8732.0,
+      8315.0,
+      9451.0,
+      9957.0,
+      10343.0,
+      9714.0,
+      10523.0
      ],
      "src": {
       "detail": "ratio: Walk-ins with lead source missing ÷ Walk-ins",
@@ -4347,13 +4461,13 @@
       null,
       null,
       null,
-      0.3679417122040073,
-      0.3617886178861789,
-      0.38635429510891905,
-      0.38332713062895424,
-      0.35150375939849626,
-      0.3745019920318725,
-      0.37527304499781566
+      0.12915129151291513,
+      0.13028649386084584,
+      0.13659099653712967,
+      0.13703844689760183,
+      0.14954296160877514,
+      0.15264586160108548,
+      0.1336489439184268
      ],
      "num": [
       null,
@@ -4374,13 +4488,13 @@
       null,
       null,
       null,
-      808.0,
-      979.0,
-      940.0,
-      1030.0,
-      748.0,
-      1034.0,
-      859.0
+      350.0,
+      382.0,
+      355.0,
+      360.0,
+      409.0,
+      450.0,
+      367.0
      ],
      "den": [
       null,
@@ -4401,13 +4515,13 @@
       null,
       null,
       null,
-      2196.0,
-      2706.0,
-      2433.0,
-      2687.0,
-      2128.0,
-      2761.0,
-      2289.0
+      2710.0,
+      2932.0,
+      2599.0,
+      2627.0,
+      2735.0,
+      2948.0,
+      2746.0
      ],
      "src": {
       "detail": "ratio: Walk-ins with budget band blank ÷ Walk-ins",
@@ -4483,800 +4597,800 @@
        18,
        "Chamrajpet",
        [
-        241.0,
-        150.0,
-        0.6224066390041494,
-        1799549.76
+        168.0,
+        86.0,
+        0.5119047619047619,
+        1898842.24
        ]
       ],
       [
        18,
        "Mysore",
        [
-        111.0,
-        57.0,
-        0.5135135135135135,
-        483214.33
+        43.0,
+        17.0,
+        0.3953488372093023,
+        647351.26
        ]
       ],
       [
        18,
        "Sahakar Nagar",
        [
-        118.0,
-        59.0,
-        0.5,
-        707667.73
+        188.0,
+        125.0,
+        0.6648936170212766,
+        764893.85
        ]
       ],
       [
        18,
        "Hyderabad - Kondhapur",
        [
-        166.0,
-        65.0,
-        0.39156626506024095,
-        1174688.3
+        82.0,
+        20.0,
+        0.24390243902439024,
+        981618.45
        ]
       ],
       [
        18,
        "Bommasandra",
+       [
+        67.0,
+        31.0,
+        0.4626865671641791,
+        67743.93
+       ]
+      ],
+      [
+       18,
+       "HSR Layout",
+       [
+        130.0,
+        19.0,
+        0.14615384615384616,
+        481042.31
+       ]
+      ],
+      [
+       18,
+       "Jayanagar",
+       [
+        192.0,
+        88.0,
+        0.4583333333333333,
+        465036.95
+       ]
+      ],
+      [
+       18,
+       "Hoodi(whitefield)",
+       [
+        110.0,
+        53.0,
+        0.4818181818181818,
+        541050.05
+       ]
+      ],
+      [
+       18,
+       "Visakhapatnam",
+       [
+        20.0,
+        4.0,
+        0.2,
+        210553.33
+       ]
+      ],
+      [
+       18,
+       "Hubballi",
+       [
+        58.0,
+        9.0,
+        0.15517241379310345,
+        257072.99
+       ]
+      ],
+      [
+       19,
+       "Visakhapatnam",
+       [
+        22.0,
+        4.0,
+        0.18181818181818182,
+        235260.14
+       ]
+      ],
+      [
+       19,
+       "Hyderabad - Kondhapur",
+       [
+        104.0,
+        26.0,
+        0.25,
+        920487.4
+       ]
+      ],
+      [
+       19,
+       "Bommasandra",
+       [
+        75.0,
+        41.0,
+        0.5466666666666666,
+        66971.48
+       ]
+      ],
+      [
+       19,
+       "HSR Layout",
+       [
+        96.0,
+        16.0,
+        0.16666666666666666,
+        510365.35
+       ]
+      ],
+      [
+       19,
+       "Chamrajpet",
+       [
+        148.0,
+        79.0,
+        0.5337837837837838,
+        2398615.98
+       ]
+      ],
+      [
+       19,
+       "Jayanagar",
+       [
+        177.0,
+        88.0,
+        0.4971751412429379,
+        470276.16
+       ]
+      ],
+      [
+       19,
+       "Hubballi",
+       [
+        57.0,
+        10.0,
+        0.17543859649122806,
+        199080.67
+       ]
+      ],
+      [
+       19,
+       "Mysore",
        [
         42.0,
         19.0,
         0.4523809523809524,
-        117304.44
+        484451.57
        ]
       ],
       [
-       18,
-       "HSR Layout",
+       19,
+       "Sahakar Nagar",
        [
-        66.0,
-        29.0,
-        0.4393939393939394,
-        306309.37
+        144.0,
+        91.0,
+        0.6319444444444444,
+        722835.02
        ]
       ],
       [
-       18,
-       "Jayanagar",
-       [
-        185.0,
-        122.0,
-        0.6594594594594595,
-        725544.13
-       ]
-      ],
-      [
-       18,
+       19,
        "Hoodi(whitefield)",
-       [
-        165.0,
-        81.0,
-        0.4909090909090909,
-        97714.24
-       ]
-      ],
-      [
-       18,
-       "Visakhapatnam",
        [
         95.0,
-        44.0,
-        0.4631578947368421,
-        228916.58
-       ]
-      ],
-      [
-       18,
-       "Hubballi",
-       [
-        60.0,
-        25.0,
-        0.4166666666666667,
-        160811.83
+        45.0,
+        0.47368421052631576,
+        367351.02
        ]
       ],
       [
        19,
+       "Chitradurga",
+       [
+        13.0,
+        8.0,
+        0.6153846153846154,
+        73722.44
+       ]
+      ],
+      [
+       20,
        "Visakhapatnam",
        [
-        87.0,
-        41.0,
-        0.47126436781609193,
-        181282.1
+        26.0,
+        6.0,
+        0.23076923076923078,
+        215808.14
        ]
       ],
       [
-       19,
+       20,
        "Hyderabad - Kondhapur",
        [
-        195.0,
-        78.0,
-        0.4,
-        1273971.27
+        106.0,
+        26.0,
+        0.24528301886792453,
+        1156417.74
        ]
       ],
       [
-       19,
+       20,
        "Bommasandra",
        [
-        42.0,
-        18.0,
-        0.42857142857142855,
-        115917.96
+        55.0,
+        30.0,
+        0.5454545454545454,
+        51157.51
        ]
       ],
       [
-       19,
+       20,
        "HSR Layout",
        [
-        81.0,
-        43.0,
-        0.5308641975308642,
-        251013.94
+        105.0,
+        14.0,
+        0.13333333333333333,
+        395557.71
        ]
       ],
       [
-       19,
+       20,
        "Chamrajpet",
        [
-        291.0,
-        191.0,
-        0.6563573883161512,
-        1608426.51
+        163.0,
+        80.0,
+        0.49079754601226994,
+        2246042.27
        ]
       ],
       [
-       19,
+       20,
        "Jayanagar",
        [
-        200.0,
-        150.0,
-        0.75,
-        557910.29
+        171.0,
+        85.0,
+        0.49707602339181284,
+        441619.78
        ]
       ],
       [
-       19,
+       20,
        "Hubballi",
        [
-        75.0,
-        29.0,
-        0.38666666666666666,
-        126575.56
+        54.0,
+        10.0,
+        0.18518518518518517,
+        234667.78
        ]
       ],
       [
-       19,
+       20,
        "Mysore",
        [
-        149.0,
-        69.0,
-        0.46308724832214765,
-        430633.3
+        38.0,
+        19.0,
+        0.5,
+        510001.4
        ]
       ],
       [
-       19,
+       20,
        "Sahakar Nagar",
        [
-        107.0,
-        57.0,
-        0.5327102803738317,
-        628960.18
+        168.0,
+        127.0,
+        0.7559523809523809,
+        709833.3
        ]
       ],
       [
-       19,
+       20,
        "Hoodi(whitefield)",
+       [
+        95.0,
+        45.0,
+        0.47368421052631576,
+        483736.39
+       ]
+      ],
+      [
+       20,
+       "Chitradurga",
+       [
+        13.0,
+        8.0,
+        0.6153846153846154,
+        73032.32
+       ]
+      ],
+      [
+       21,
+       "Hyderabad - Kondhapur",
+       [
+        78.0,
+        22.0,
+        0.28205128205128205,
+        1141427.11
+       ]
+      ],
+      [
+       21,
+       "Bommasandra",
+       [
+        53.0,
+        27.0,
+        0.5094339622641509,
+        49739.34
+       ]
+      ],
+      [
+       21,
+       "HSR Layout",
+       [
+        108.0,
+        17.0,
+        0.1574074074074074,
+        389681.16
+       ]
+      ],
+      [
+       21,
+       "Chamrajpet",
+       [
+        145.0,
+        58.0,
+        0.4,
+        2175205.45
+       ]
+      ],
+      [
+       21,
+       "Jayanagar",
+       [
+        206.0,
+        95.0,
+        0.46116504854368934,
+        432500.23
+       ]
+      ],
+      [
+       21,
+       "Hubballi",
+       [
+        46.0,
+        10.0,
+        0.21739130434782608,
+        255684.17
+       ]
+      ],
+      [
+       21,
+       "Mysore",
+       [
+        38.0,
+        19.0,
+        0.5,
+        548303.92
+       ]
+      ],
+      [
+       21,
+       "Sahakar Nagar",
+       [
+        146.0,
+        105.0,
+        0.7191780821917808,
+        620043.48
+       ]
+      ],
+      [
+       21,
+       "Hoodi(whitefield)",
+       [
+        118.0,
+        62.0,
+        0.5254237288135594,
+        442785.58
+       ]
+      ],
+      [
+       21,
+       "Visakhapatnam",
+       [
+        23.0,
+        4.0,
+        0.17391304347826086,
+        212652.07
+       ]
+      ],
+      [
+       21,
+       "Chitradurga",
+       [
+        13.0,
+        9.0,
+        0.6923076923076923,
+        82711.0
+       ]
+      ],
+      [
+       22,
+       "Visakhapatnam",
+       [
+        21.0,
+        4.0,
+        0.19047619047619047,
+        235658.03
+       ]
+      ],
+      [
+       22,
+       "Hyderabad - Kondhapur",
+       [
+        76.0,
+        18.0,
+        0.23684210526315788,
+        1046454.03
+       ]
+      ],
+      [
+       22,
+       "Bommasandra",
+       [
+        63.0,
+        37.0,
+        0.5873015873015873,
+        53209.94
+       ]
+      ],
+      [
+       22,
+       "HSR Layout",
+       [
+        120.0,
+        20.0,
+        0.16666666666666666,
+        503335.22
+       ]
+      ],
+      [
+       22,
+       "Chamrajpet",
+       [
+        171.0,
+        88.0,
+        0.5146198830409356,
+        1994380.07
+       ]
+      ],
+      [
+       22,
+       "Jayanagar",
        [
         170.0,
-        75.0,
-        0.4411764705882353,
-        115069.85
+        71.0,
+        0.4176470588235294,
+        467107.91
        ]
       ],
       [
-       19,
-       "Chitradurga",
-       [
-        28.0,
-        14.0,
-        0.5,
-        72460.17
-       ]
-      ],
-      [
-       20,
-       "Visakhapatnam",
-       [
-        96.0,
-        42.0,
-        0.4375,
-        153649.86
-       ]
-      ],
-      [
-       20,
-       "Hyderabad - Kondhapur",
-       [
-        159.0,
-        69.0,
-        0.4339622641509434,
-        1161210.01
-       ]
-      ],
-      [
-       20,
-       "Bommasandra",
-       [
-        42.0,
-        21.0,
-        0.5,
-        98207.26
-       ]
-      ],
-      [
-       20,
-       "HSR Layout",
-       [
-        85.0,
-        37.0,
-        0.43529411764705883,
-        311631.15
-       ]
-      ],
-      [
-       20,
-       "Chamrajpet",
-       [
-        278.0,
-        183.0,
-        0.658273381294964,
-        1925994.69
-       ]
-      ],
-      [
-       20,
-       "Jayanagar",
-       [
-        236.0,
-        166.0,
-        0.7033898305084746,
-        754062.88
-       ]
-      ],
-      [
-       20,
+       22,
        "Hubballi",
        [
-        56.0,
-        22.0,
-        0.39285714285714285,
-        178201.66
+        55.0,
+        10.0,
+        0.18181818181818182,
+        193541.02
        ]
       ],
       [
-       20,
+       22,
        "Mysore",
        [
-        121.0,
-        51.0,
-        0.4214876033057851,
-        408600.63
+        40.0,
+        20.0,
+        0.5,
+        460612.02
        ]
       ],
       [
-       20,
+       22,
        "Sahakar Nagar",
        [
-        103.0,
-        46.0,
-        0.44660194174757284,
-        587661.18
+        190.0,
+        129.0,
+        0.6789473684210526,
+        655772.48
        ]
       ],
       [
-       20,
+       22,
        "Hoodi(whitefield)",
        [
-        160.0,
-        73.0,
-        0.45625,
-        107139.65
+        91.0,
+        47.0,
+        0.5164835164835165,
+        362546.61
        ]
       ],
       [
-       20,
+       22,
        "Chitradurga",
        [
-        27.0,
-        13.0,
-        0.48148148148148145,
-        78164.92
+        14.0,
+        8.0,
+        0.5714285714285714,
+        73129.47
        ]
       ],
       [
-       21,
+       22,
+       "Banjara Hills Hyderabad",
+       [
+        2.0,
+        1.0,
+        0.5,
+        155958.35
+       ]
+      ],
+      [
+       23,
+       "Visakhapatnam",
+       [
+        27.0,
+        6.0,
+        0.2222222222222222,
+        278314.6
+       ]
+      ],
+      [
+       23,
        "Hyderabad - Kondhapur",
        [
-        153.0,
-        65.0,
-        0.42483660130718953,
-        1090093.19
+        78.0,
+        21.0,
+        0.2692307692307692,
+        909225.53
        ]
       ],
       [
-       21,
+       23,
+       "HSR Layout",
+       [
+        132.0,
+        21.0,
+        0.1590909090909091,
+        364934.71
+       ]
+      ],
+      [
+       23,
+       "Chamrajpet",
+       [
+        174.0,
+        81.0,
+        0.46551724137931033,
+        2386383.63
+       ]
+      ],
+      [
+       23,
+       "Jayanagar",
+       [
+        170.0,
+        69.0,
+        0.40588235294117647,
+        440391.0
+       ]
+      ],
+      [
+       23,
+       "Hubballi",
+       [
+        61.0,
+        10.0,
+        0.16393442622950818,
+        186850.37
+       ]
+      ],
+      [
+       23,
+       "Mysore",
+       [
+        37.0,
+        17.0,
+        0.4594594594594595,
+        654062.59
+       ]
+      ],
+      [
+       23,
+       "Sahakar Nagar",
+       [
+        186.0,
+        125.0,
+        0.6720430107526881,
+        619335.53
+       ]
+      ],
+      [
+       23,
+       "Hoodi(whitefield)",
+       [
+        117.0,
+        57.0,
+        0.48717948717948717,
+        390737.7
+       ]
+      ],
+      [
+       23,
+       "Banjara Hills Hyderabad",
+       [
+        2.0,
+        1.0,
+        0.5,
+        141609.33
+       ]
+      ],
+      [
+       23,
+       "Chitradurga",
+       [
+        14.0,
+        9.0,
+        0.6428571428571429,
+        96612.28
+       ]
+      ],
+      [
+       23,
        "Bommasandra",
+       [
+        53.0,
+        29.0,
+        0.5471698113207547,
+        59041.02
+       ]
+      ],
+      [
+       24,
+       "Visakhapatnam",
+       [
+        23.0,
+        5.0,
+        0.21739130434782608,
+        229809.73
+       ]
+      ],
+      [
+       24,
+       "Hyderabad - Kondhapur",
+       [
+        78.0,
+        21.0,
+        0.2692307692307692,
+        959068.66
+       ]
+      ],
+      [
+       24,
+       "Bommasandra",
+       [
+        67.0,
+        35.0,
+        0.5223880597014925,
+        57249.52
+       ]
+      ],
+      [
+       24,
+       "HSR Layout",
+       [
+        102.0,
+        17.0,
+        0.16666666666666666,
+        455551.18
+       ]
+      ],
+      [
+       24,
+       "Chamrajpet",
+       [
+        134.0,
+        64.0,
+        0.47761194029850745,
+        1824504.09
+       ]
+      ],
+      [
+       24,
+       "Jayanagar",
+       [
+        191.0,
+        75.0,
+        0.39267015706806285,
+        532048.07
+       ]
+      ],
+      [
+       24,
+       "Hubballi",
+       [
+        42.0,
+        8.0,
+        0.19047619047619047,
+        262282.68
+       ]
+      ],
+      [
+       24,
+       "Mysore",
        [
         39.0,
         20.0,
         0.5128205128205128,
-        112072.27
+        623429.76
        ]
       ],
       [
-       21,
-       "HSR Layout",
+       24,
+       "Sahakar Nagar",
+       [
+        152.0,
+        92.0,
+        0.6052631578947368,
+        655613.89
+       ]
+      ],
+      [
+       24,
+       "Hoodi(whitefield)",
        [
         85.0,
-        38.0,
-        0.4470588235294118,
-        264900.95
-       ]
-      ],
-      [
-       21,
-       "Chamrajpet",
-       [
-        220.0,
-        142.0,
-        0.6454545454545455,
-        1719165.7
-       ]
-      ],
-      [
-       21,
-       "Jayanagar",
-       [
-        177.0,
-        130.0,
-        0.7344632768361582,
-        542668.8
-       ]
-      ],
-      [
-       21,
-       "Hubballi",
-       [
-        70.0,
-        24.0,
-        0.34285714285714286,
-        164704.01
-       ]
-      ],
-      [
-       21,
-       "Mysore",
-       [
-        116.0,
-        55.0,
-        0.47413793103448276,
-        532766.21
-       ]
-      ],
-      [
-       21,
-       "Sahakar Nagar",
-       [
-        125.0,
-        56.0,
-        0.448,
-        615932.84
-       ]
-      ],
-      [
-       21,
-       "Hoodi(whitefield)",
-       [
-        126.0,
-        60.0,
-        0.47619047619047616,
-        129654.22
-       ]
-      ],
-      [
-       21,
-       "Visakhapatnam",
-       [
-        95.0,
-        41.0,
-        0.43157894736842106,
-        218453.3
-       ]
-      ],
-      [
-       21,
-       "Chitradurga",
-       [
-        36.0,
-        17.0,
-        0.4722222222222222,
-        78499.0
-       ]
-      ],
-      [
-       22,
-       "Visakhapatnam",
-       [
-        77.0,
-        32.0,
-        0.4155844155844156,
-        179579.37
-       ]
-      ],
-      [
-       22,
-       "Hyderabad - Kondhapur",
-       [
-        197.0,
-        65.0,
-        0.3299492385786802,
-        1389689.09
-       ]
-      ],
-      [
-       22,
-       "Bommasandra",
-       [
-        39.0,
-        17.0,
-        0.4358974358974359,
-        98004.95
-       ]
-      ],
-      [
-       22,
-       "HSR Layout",
-       [
-        63.0,
-        29.0,
-        0.4603174603174603,
-        305682.88
-       ]
-      ],
-      [
-       22,
-       "Chamrajpet",
-       [
-        261.0,
-        198.0,
-        0.7586206896551724,
-        1329436.62
-       ]
-      ],
-      [
-       22,
-       "Jayanagar",
-       [
-        163.0,
-        109.0,
-        0.6687116564417178,
-        666551.29
-       ]
-      ],
-      [
-       22,
-       "Hubballi",
-       [
-        70.0,
-        22.0,
-        0.3142857142857143,
-        180629.5
-       ]
-      ],
-      [
-       22,
-       "Mysore",
-       [
-        133.0,
-        52.0,
-        0.39097744360902253,
-        528606.42
-       ]
-      ],
-      [
-       22,
-       "Sahakar Nagar",
-       [
-        118.0,
-        67.0,
-        0.5677966101694916,
-        663046.04
-       ]
-      ],
-      [
-       22,
-       "Hoodi(whitefield)",
-       [
-        139.0,
-        68.0,
-        0.4892086330935252,
-        128774.32
-       ]
-      ],
-      [
-       22,
-       "Chitradurga",
-       [
-        28.0,
-        14.0,
-        0.5,
-        68225.65
-       ]
-      ],
-      [
-       22,
-       "Banjara Hills Hyderabad",
-       [
-        5.0,
-        2.0,
-        0.4,
-        202021.96
-       ]
-      ],
-      [
-       23,
-       "Visakhapatnam",
-       [
-        81.0,
-        33.0,
-        0.4074074074074074,
-        168073.52
-       ]
-      ],
-      [
-       23,
-       "Hyderabad - Kondhapur",
-       [
-        180.0,
-        68.0,
-        0.37777777777777777,
-        1148454.24
-       ]
-      ],
-      [
-       23,
-       "HSR Layout",
-       [
-        67.0,
-        34.0,
-        0.5074626865671642,
-        343090.35
-       ]
-      ],
-      [
-       23,
-       "Chamrajpet",
-       [
-        274.0,
-        201.0,
-        0.7335766423357665,
-        1834075.09
-       ]
-      ],
-      [
-       23,
-       "Jayanagar",
-       [
-        196.0,
-        133.0,
-        0.6785714285714286,
-        723759.0
-       ]
-      ],
-      [
-       23,
-       "Hubballi",
-       [
-        56.0,
-        21.0,
-        0.375,
-        141361.26
-       ]
-      ],
-      [
-       23,
-       "Mysore",
-       [
-        117.0,
-        47.0,
-        0.4017094017094017,
-        461317.84
-       ]
-      ],
-      [
-       23,
-       "Sahakar Nagar",
-       [
-        98.0,
-        54.0,
-        0.5510204081632653,
-        677536.84
-       ]
-      ],
-      [
-       23,
-       "Hoodi(whitefield)",
-       [
-        145.0,
-        64.0,
-        0.4413793103448276,
-        118781.7
-       ]
-      ],
-      [
-       23,
-       "Banjara Hills Hyderabad",
-       [
-        4.0,
-        2.0,
-        0.5,
-        202557.36
-       ]
-      ],
-      [
-       23,
-       "Chitradurga",
-       [
-        30.0,
-        15.0,
-        0.5,
-        71395.79
-       ]
-      ],
-      [
-       23,
-       "Bommasandra",
-       [
-        41.0,
-        21.0,
-        0.5121951219512195,
-        108599.31
-       ]
-      ],
-      [
-       24,
-       "Visakhapatnam",
-       [
-        96.0,
-        40.0,
-        0.4166666666666667,
-        209371.14
-       ]
-      ],
-      [
-       24,
-       "Hyderabad - Kondhapur",
-       [
-        157.0,
-        66.0,
-        0.42038216560509556,
-        1306974.95
-       ]
-      ],
-      [
-       24,
-       "Bommasandra",
-       [
-        37.0,
-        18.0,
-        0.4864864864864865,
-        108192.19
-       ]
-      ],
-      [
-       24,
-       "HSR Layout",
-       [
-        85.0,
-        40.0,
-        0.47058823529411764,
-        297281.88
-       ]
-      ],
-      [
-       24,
-       "Chamrajpet",
-       [
-        203.0,
-        162.0,
-        0.7980295566502463,
-        1437511.39
-       ]
-      ],
-      [
-       24,
-       "Jayanagar",
-       [
-        163.0,
-        101.0,
-        0.6196319018404908,
-        560058.77
-       ]
-      ],
-      [
-       24,
-       "Hubballi",
-       [
-        72.0,
-        27.0,
-        0.375,
-        150320.67
-       ]
-      ],
-      [
-       24,
-       "Mysore",
-       [
-        134.0,
-        66.0,
-        0.4925373134328358,
-        455718.1
-       ]
-      ],
-      [
-       24,
-       "Sahakar Nagar",
-       [
-        106.0,
-        52.0,
-        0.49056603773584906,
-        601839.91
-       ]
-      ],
-      [
-       24,
-       "Hoodi(whitefield)",
-       [
-        118.0,
-        65.0,
-        0.5508474576271186,
-        117426.25
+        43.0,
+        0.5058823529411764,
+        428265.41
        ]
       ],
       [
        24,
        "Banjara Hills Hyderabad",
        [
-        5.0,
         2.0,
-        0.4,
-        200670.24
+        1.0,
+        0.5,
+        164764.44
        ]
       ],
       [
        24,
        "Chitradurga",
        [
-        35.0,
-        16.0,
-        0.45714285714285713,
-        85833.27
+        12.0,
+        8.0,
+        0.6666666666666666,
+        93247.36
        ]
       ],
       [
        24,
        "(no branch)",
        [
-        3.0,
+        2.0,
         null,
         null,
-        1.0
+        2.0
        ]
       ]
      ]
@@ -5345,10 +5459,10 @@
        18,
        "Executive 1",
        [
-        9.0,
-        2.0,
-        0.2222222222222222,
-        232000.82
+        14.0,
+        7.0,
+        0.5,
+        298603.46
        ]
       ],
       [
@@ -5356,199 +5470,199 @@
        "Executive 2",
        [
         2.0,
-        1.0,
-        0.5,
-        25164.0
+        0.0,
+        0.0,
+        34108.0
        ]
       ],
       [
        18,
        "Executive 3",
        [
-        12.0,
-        3.0,
-        0.25,
-        144547.69
+        37.0,
+        25.0,
+        0.6756756756756757,
+        48105.28
        ]
       ],
       [
        18,
        "Executive 4",
        [
-        24.0,
-        11.0,
-        0.4583333333333333,
-        181134.57
+        16.0,
+        4.0,
+        0.25,
+        91396.16
        ]
       ],
       [
        18,
        "Executive 5",
        [
-        39.0,
-        17.0,
-        0.4358974358974359,
-        163455.15
+        48.0,
+        33.0,
+        0.6875,
+        268472.19
        ]
       ],
       [
        18,
        "Executive 6",
        [
-        452.0,
-        231.0,
-        0.5110619469026548,
-        2418822.8
+        908.0,
+        289.0,
+        0.31828193832599116,
+        3107360.21
        ]
       ],
       [
        18,
        "Executive 7",
        [
-        26.0,
-        6.0,
-        0.23076923076923078,
-        181156.14
+        25.0,
+        7.0,
+        0.28,
+        113405.43
        ]
       ],
       [
        18,
        "Executive 8",
        [
-        21.0,
-        12.0,
-        0.5714285714285714,
-        237346.71
+        35.0,
+        22.0,
+        0.6285714285714286,
+        114700.6
        ]
       ],
       [
        18,
        "Executive 9",
        [
-        4.0,
-        1.0,
-        0.25,
-        27613.0
+        6.0,
+        2.0,
+        0.3333333333333333,
+        16551.0
        ]
       ],
       [
        18,
        "Executive 10",
        [
-        13.0,
-        9.0,
-        0.6923076923076923,
-        227397.18
+        23.0,
+        10.0,
+        0.43478260869565216,
+        86679.28
        ]
       ],
       [
        18,
        "Executive 11",
        [
-        20.0,
-        5.0,
-        0.25,
-        100150.08
+        10.0,
+        3.0,
+        0.3,
+        15006.79
        ]
       ],
       [
        18,
        "Executive 12",
        [
-        35.0,
-        8.0,
-        0.22857142857142856,
-        755906.72
+        46.0,
+        24.0,
+        0.5217391304347826,
+        148605.71
        ]
       ],
       [
        18,
        "Executive 13",
        [
-        4.0,
         2.0,
+        1.0,
         0.5,
-        24954.0
+        15315.0
        ]
       ],
       [
        18,
        "Executive 14",
        [
-        21.0,
-        11.0,
-        0.5238095238095238,
-        23697.98
+        24.0,
+        17.0,
+        0.7083333333333334,
+        57164.0
        ]
       ],
       [
        18,
        "Executive 15",
        [
-        4.0,
-        1.0,
-        0.25,
-        57750.0
+        10.0,
+        7.0,
+        0.7,
+        27134.0
        ]
       ],
       [
        18,
        "Executive 16",
        [
-        9.0,
-        3.0,
-        0.3333333333333333,
-        8607.4
+        35.0,
+        21.0,
+        0.6,
+        12368.29
        ]
       ],
       [
        18,
        "Executive 17",
        [
-        17.0,
-        10.0,
-        0.5882352941176471,
-        233409.74
+        27.0,
+        5.0,
+        0.18518518518518517,
+        152946.17
        ]
       ],
       [
        18,
        "Executive 18",
        [
-        25.0,
-        13.0,
-        0.52,
-        9169.0
+        16.0,
+        4.0,
+        0.25,
+        12797.0
        ]
       ],
       [
        18,
        "Executive 19",
        [
-        42.0,
-        23.0,
-        0.5476190476190477,
-        70919.05
+        24.0,
+        10.0,
+        0.4166666666666667,
+        36993.31
        ]
       ],
       [
        18,
        "Executive 20",
        [
-        24.0,
-        17.0,
-        0.7083333333333334,
-        181667.69
+        29.0,
+        9.0,
+        0.3103448275862069,
+        53026.66
        ]
       ],
       [
        18,
        "Executive 21",
        [
-        11.0,
-        5.0,
-        0.45454545454545453,
-        36325.0
+        42.0,
+        30.0,
+        0.7142857142857143,
+        83311.0
        ]
       ],
       [
@@ -5558,7 +5672,7 @@
         1.0,
         null,
         null,
-        1.0
+        2.0
        ]
       ],
       [
@@ -5568,24 +5682,24 @@
         2.0,
         null,
         null,
-        0.0
+        1.0
        ]
       ],
       [
        18,
        "Executive 24",
        [
-        1.0,
+        0.0,
         null,
         null,
-        1.0
+        2.0
        ]
       ],
       [
        18,
        "Executive 25",
        [
-        0.0,
+        1.0,
         null,
         null,
         1.0
@@ -5605,27 +5719,27 @@
        19,
        "Executive 27",
        [
-        1.0,
+        2.0,
         null,
         null,
-        2.0
+        1.0
        ]
       ],
       [
        19,
        "Executive 28",
        [
-        1.0,
+        2.0,
         null,
         null,
-        2.0
+        1.0
        ]
       ],
       [
        20,
        "Executive 29",
        [
-        1.0,
+        2.0,
         null,
         null,
         1.0
@@ -5635,7 +5749,7 @@
        20,
        "Executive 30",
        [
-        2.0,
+        1.0,
         null,
         null,
         2.0
@@ -5645,10 +5759,10 @@
        20,
        "Executive 31",
        [
-        1.0,
+        2.0,
         null,
         null,
-        2.0
+        1.0
        ]
       ],
       [
@@ -5685,37 +5799,37 @@
        22,
        "Executive 31",
        [
-        1.0,
-        null,
-        null,
-        2.0
-       ]
-      ],
-      [
-       22,
-       "Executive 7",
-       [
-        29.0,
-        null,
-        null,
-        153254.0
-       ]
-      ],
-      [
-       22,
-       "Executive 34",
-       [
-        0.0,
+        2.0,
         null,
         null,
         1.0
        ]
       ],
       [
+       22,
+       "Executive 7",
+       [
+        18.0,
+        null,
+        null,
+        151775.0
+       ]
+      ],
+      [
+       22,
+       "Executive 34",
+       [
+        1.0,
+        null,
+        null,
+        0.0
+       ]
+      ],
+      [
        23,
        "Executive 30",
        [
-        2.0,
+        1.0,
         null,
         null,
         2.0
@@ -5725,10 +5839,10 @@
        23,
        "Executive 35",
        [
-        2.0,
+        1.0,
         null,
         null,
-        0.0
+        1.0
        ]
       ],
       [
@@ -5755,260 +5869,260 @@
        24,
        "Executive 35",
        [
-        2.0,
+        1.0,
         null,
         null,
-        0.0
+        1.0
        ]
       ],
       [
        18,
        "Executive 36",
        [
+        3.0,
         1.0,
-        0.0,
-        0.0,
-        8564.41
+        0.3333333333333333,
+        2715.04
        ]
       ],
       [
        19,
        "Executive 6",
        [
-        625.0,
-        342.0,
-        0.5472,
-        1855595.35
+        764.0,
+        238.0,
+        0.31151832460732987,
+        3438135.41
        ]
       ],
       [
        19,
        "Executive 12",
        [
-        26.0,
-        5.0,
-        0.19230769230769232,
-        769252.0
+        33.0,
+        16.0,
+        0.48484848484848486,
+        173261.43
        ]
       ],
       [
        19,
        "Executive 1",
        [
-        10.0,
-        2.0,
-        0.2,
-        250253.71
+        14.0,
+        9.0,
+        0.6428571428571429,
+        220549.97
        ]
       ],
       [
        19,
        "Executive 18",
        [
-        34.0,
-        15.0,
-        0.4411764705882353,
-        10253.89
+        11.0,
+        3.0,
+        0.2727272727272727,
+        12123.19
        ]
       ],
       [
        19,
        "Executive 4",
        [
-        28.0,
-        12.0,
-        0.42857142857142855,
-        211284.42
+        18.0,
+        5.0,
+        0.2777777777777778,
+        80281.42
        ]
       ],
       [
        19,
        "Executive 7",
        [
-        27.0,
-        6.0,
-        0.2222222222222222,
-        134030.02
+        24.0,
+        7.0,
+        0.2916666666666667,
+        147391.58
        ]
       ],
       [
        19,
        "Executive 10",
        [
-        12.0,
-        7.0,
-        0.5833333333333334,
-        255344.95
+        29.0,
+        13.0,
+        0.4482758620689655,
+        107170.54
        ]
       ],
       [
        19,
        "Executive 5",
        [
-        33.0,
-        16.0,
-        0.48484848484848486,
-        135923.0
+        40.0,
+        25.0,
+        0.625,
+        304726.0
        ]
       ],
       [
        19,
        "Executive 20",
        [
-        29.0,
-        19.0,
-        0.6551724137931034,
-        201701.8
+        33.0,
+        11.0,
+        0.3333333333333333,
+        76840.93
        ]
       ],
       [
        19,
        "Executive 15",
        [
-        4.0,
+        11.0,
         null,
         null,
-        61820.0
+        26964.0
        ]
       ],
       [
        19,
        "Executive 17",
        [
-        18.0,
-        9.0,
-        0.5,
-        273771.43
+        33.0,
+        7.0,
+        0.21212121212121213,
+        148214.42
        ]
       ],
       [
        19,
        "Executive 36",
        [
+        3.0,
         1.0,
-        0.0,
-        0.0,
-        7756.45
+        0.3333333333333333,
+        3315.08
        ]
       ],
       [
        19,
        "Executive 21",
        [
-        11.0,
-        5.0,
-        0.45454545454545453,
-        27967.52
+        48.0,
+        31.0,
+        0.6458333333333334,
+        98949.47
        ]
       ],
       [
        19,
        "Executive 3",
        [
-        12.0,
-        2.0,
-        0.16666666666666666,
-        141923.32
+        49.0,
+        37.0,
+        0.7551020408163265,
+        39801.68
        ]
       ],
       [
        19,
        "Executive 19",
        [
-        49.0,
-        31.0,
-        0.6326530612244898,
-        54792.36
+        32.0,
+        12.0,
+        0.375,
+        35254.31
        ]
       ],
       [
        19,
        "Executive 8",
        [
-        20.0,
-        12.0,
-        0.6,
-        207672.0
+        30.0,
+        22.0,
+        0.7333333333333333,
+        155101.97
        ]
       ],
       [
        19,
        "Executive 14",
        [
-        17.0,
-        11.0,
-        0.6470588235294118,
-        19928.98
+        24.0,
+        14.0,
+        0.5833333333333334,
+        57601.33
        ]
       ],
       [
        19,
        "Executive 11",
        [
-        21.0,
-        6.0,
-        0.2857142857142857,
-        92289.73
+        9.0,
+        4.0,
+        0.4444444444444444,
+        12247.12
        ]
       ],
       [
        19,
        "Executive 2",
        [
-        2.0,
+        3.0,
         1.0,
-        0.5,
-        29034.0
+        0.3333333333333333,
+        30267.0
        ]
       ],
       [
        19,
        "Executive 37",
        [
-        24.0,
-        6.0,
-        0.25,
-        77985.67
+        25.0,
+        10.0,
+        0.4,
+        64867.81
        ]
       ],
       [
        19,
        "Executive 38",
        [
-        54.0,
-        15.0,
-        0.2777777777777778,
-        413960.45
+        29.0,
+        9.0,
+        0.3103448275862069,
+        748987.16
        ]
       ],
       [
        19,
        "Executive 16",
        [
-        9.0,
-        3.0,
-        0.3333333333333333,
-        7640.36
+        35.0,
+        18.0,
+        0.5142857142857142,
+        9744.94
        ]
       ],
       [
        19,
        "Executive 13",
        [
-        3.0,
         2.0,
-        0.6666666666666666,
-        35303.0
+        1.0,
+        0.5,
+        15242.0
        ]
       ],
       [
        19,
        "Executive 39",
        [
-        39.0,
-        12.0,
-        0.3076923076923077,
-        123906.13
+        47.0,
+        30.0,
+        0.6382978723404256,
+        104437.98
        ]
       ],
       [
@@ -6016,8 +6130,8 @@
        "Executive 29",
        [
         2.0,
-        2.0,
         1.0,
+        0.5,
         1.0
        ]
       ],
@@ -6025,10 +6139,10 @@
        19,
        "Executive 9",
        [
-        4.0,
+        5.0,
         1.0,
-        0.25,
-        34619.84
+        0.2,
+        15227.77
        ]
       ],
       [
@@ -6045,30 +6159,30 @@
        19,
        "Executive 40",
        [
-        90.0,
-        57.0,
-        0.6333333333333333,
-        923907.3
+        47.0,
+        28.0,
+        0.5957446808510638,
+        1019148.8
        ]
       ],
       [
        19,
        "Executive 41",
        [
-        70.0,
-        29.0,
-        0.4142857142857143,
-        273068.5
+        124.0,
+        48.0,
+        0.3870967741935484,
+        324497.62
        ]
       ],
       [
        19,
        "Executive 42",
        [
-        16.0,
         6.0,
-        0.375,
-        52892.55
+        3.0,
+        0.5,
+        232790.61
        ]
       ],
       [
@@ -6076,18 +6190,18 @@
        "Executive 43",
        [
         1.0,
-        0.0,
-        0.0,
-        9990.45
+        1.0,
+        1.0,
+        28823.9
        ]
       ],
       [
        19,
        "Executive 25",
        [
-        0.0,
-        0.0,
-        null,
+        1.0,
+        1.0,
+        1.0,
         1.0
        ]
       ],
@@ -6095,90 +6209,90 @@
        20,
        "Executive 6",
        [
-        513.0,
-        264.0,
-        0.5146198830409356,
-        2506693.22
+        845.0,
+        320.0,
+        0.378698224852071,
+        4488291.64
        ]
       ],
       [
        20,
        "Executive 38",
        [
-        44.0,
-        12.0,
-        0.2727272727272727,
-        286026.0
+        29.0,
+        8.0,
+        0.27586206896551724,
+        682885.0
        ]
       ],
       [
        20,
        "Executive 17",
        [
-        20.0,
-        12.0,
-        0.6,
-        184874.37
+        29.0,
+        6.0,
+        0.20689655172413793,
+        142309.69
        ]
       ],
       [
        20,
        "Executive 42",
        [
-        19.0,
-        7.0,
-        0.3684210526315789,
-        52743.68
+        6.0,
+        3.0,
+        0.5,
+        268393.25
        ]
       ],
       [
        20,
        "Executive 12",
        [
-        29.0,
-        6.0,
-        0.20689655172413793,
-        795313.68
+        44.0,
+        23.0,
+        0.5227272727272727,
+        147027.11
        ]
       ],
       [
        20,
        "Executive 16",
        [
-        7.0,
-        3.0,
-        0.42857142857142855,
-        6757.38
+        30.0,
+        16.0,
+        0.5333333333333333,
+        11285.23
        ]
       ],
       [
        20,
        "Executive 13",
        [
-        3.0,
+        2.0,
         1.0,
-        0.3333333333333333,
-        27362.64
+        0.5,
+        14602.16
        ]
       ],
       [
        20,
        "Executive 36",
        [
+        2.0,
         1.0,
-        0.0,
-        0.0,
-        7912.7
+        0.5,
+        3198.69
        ]
       ],
       [
        20,
        "Executive 14",
        [
+        28.0,
         19.0,
-        11.0,
-        0.5789473684210527,
-        24072.69
+        0.6785714285714286,
+        41626.58
        ]
       ],
       [
@@ -6188,7 +6302,7 @@
         5.0,
         1.0,
         0.2,
-        34857.43
+        16162.47
        ]
       ],
       [
@@ -6196,59 +6310,59 @@
        "Executive 22",
        [
         1.0,
-        1.0,
-        1.0,
-        1.05
+        0.0,
+        0.0,
+        1.47
        ]
       ],
       [
        20,
        "Executive 4",
        [
-        26.0,
-        12.0,
-        0.46153846153846156,
-        204588.0
+        20.0,
+        5.0,
+        0.25,
+        66699.0
        ]
       ],
       [
        20,
        "Executive 19",
        [
-        60.0,
-        33.0,
-        0.55,
-        68484.79
+        25.0,
+        10.0,
+        0.4,
+        34122.59
        ]
       ],
       [
        20,
        "Executive 11",
        [
-        17.0,
+        11.0,
         4.0,
-        0.23529411764705882,
-        88218.0
+        0.36363636363636365,
+        12752.0
        ]
       ],
       [
        20,
        "Executive 40",
        [
-        69.0,
-        53.0,
-        0.7681159420289855,
-        904651.01
+        60.0,
+        40.0,
+        0.6666666666666666,
+        758066.65
        ]
       ],
       [
        20,
        "Executive 41",
        [
-        73.0,
-        36.0,
-        0.4931506849315068,
-        273790.09
+        133.0,
+        46.0,
+        0.3458646616541353,
+        350988.6
        ]
       ],
       [
@@ -6256,109 +6370,109 @@
        "Executive 37",
        [
         23.0,
-        6.0,
-        0.2608695652173913,
-        72143.85
+        12.0,
+        0.5217391304347826,
+        57208.44
        ]
       ],
       [
        20,
        "Executive 2",
        [
-        2.0,
+        3.0,
         1.0,
-        0.5,
-        20768.0
+        0.3333333333333333,
+        34372.0
        ]
       ],
       [
        20,
        "Executive 3",
        [
-        14.0,
-        3.0,
-        0.21428571428571427,
-        158739.04
+        33.0,
+        23.0,
+        0.696969696969697,
+        50210.59
        ]
       ],
       [
        20,
        "Executive 39",
        [
-        37.0,
-        10.0,
-        0.2702702702702703,
-        96174.0
+        39.0,
+        19.0,
+        0.48717948717948717,
+        115446.78
        ]
       ],
       [
        20,
        "Executive 10",
        [
+        29.0,
         12.0,
-        7.0,
-        0.5833333333333334,
-        240948.78
+        0.41379310344827586,
+        98427.4
        ]
       ],
       [
        20,
        "Executive 5",
        [
+        48.0,
         35.0,
-        15.0,
-        0.42857142857142855,
-        145806.62
+        0.7291666666666666,
+        323525.6
        ]
       ],
       [
        20,
        "Executive 20",
        [
-        32.0,
-        22.0,
-        0.6875,
-        183924.26
+        27.0,
+        10.0,
+        0.37037037037037035,
+        64623.3
        ]
       ],
       [
        20,
        "Executive 15",
        [
-        4.0,
-        1.0,
-        0.25,
-        52957.58
+        9.0,
+        6.0,
+        0.6666666666666666,
+        26818.58
        ]
       ],
       [
        20,
        "Executive 1",
        [
-        11.0,
-        2.0,
-        0.18181818181818182,
-        222996.0
+        14.0,
+        9.0,
+        0.6428571428571429,
+        233420.0
        ]
       ],
       [
        20,
        "Executive 18",
        [
-        27.0,
-        13.0,
-        0.48148148148148145,
-        11560.83
+        12.0,
+        3.0,
+        0.25,
+        11093.48
        ]
       ],
       [
        20,
        "Executive 8",
        [
-        20.0,
-        12.0,
-        0.6,
-        220341.84
+        36.0,
+        22.0,
+        0.6111111111111112,
+        125725.11
        ]
       ],
       [
@@ -6368,27 +6482,27 @@
         1.0,
         0.0,
         0.0,
-        0.74
+        1.22
        ]
       ],
       [
        20,
        "Executive 44",
        [
-        142.0,
-        59.0,
-        0.4154929577464789,
-        93319.15
+        100.0,
+        35.0,
+        0.35,
+        62495.4
        ]
       ],
       [
        20,
        "Executive 25",
        [
-        0.0,
-        0.0,
-        null,
-        1.58
+        1.0,
+        1.0,
+        1.0,
+        0.68
        ]
       ],
       [
@@ -6396,26 +6510,26 @@
        "Executive 23",
        [
         2.0,
-        0.0,
-        0.0,
-        0.0
+        1.0,
+        0.5,
+        1.0
        ]
       ],
       [
        20,
        "Executive 35",
        [
-        2.0,
         1.0,
-        0.5,
-        0.36
+        1.0,
+        1.0,
+        1.27
        ]
       ],
       [
        20,
        "Executive 45",
        [
-        2.0,
+        6.0,
         null,
         null,
         1.0
@@ -6425,130 +6539,130 @@
        21,
        "Executive 38",
        [
-        55.0,
-        17.0,
-        0.3090909090909091,
-        357227.53
+        25.0,
+        6.0,
+        0.24,
+        703548.23
        ]
       ],
       [
        21,
        "Executive 17",
        [
-        17.0,
-        11.0,
-        0.6470588235294118,
-        231551.01
+        34.0,
+        7.0,
+        0.20588235294117646,
+        169024.07
        ]
       ],
       [
        21,
        "Executive 42",
        [
-        17.0,
-        6.0,
-        0.35294117647058826,
-        39880.56
+        5.0,
+        3.0,
+        0.6,
+        250001.24
        ]
       ],
       [
        21,
        "Executive 12",
        [
-        31.0,
-        8.0,
-        0.25806451612903225,
-        616492.24
+        35.0,
+        17.0,
+        0.4857142857142857,
+        160579.67
        ]
       ],
       [
        21,
        "Executive 37",
        [
-        24.0,
-        7.0,
-        0.2916666666666667,
-        65755.33
+        22.0,
+        11.0,
+        0.5,
+        50978.13
        ]
       ],
       [
        21,
        "Executive 1",
        [
-        10.0,
-        2.0,
-        0.2,
-        224263.79
+        12.0,
+        7.0,
+        0.5833333333333334,
+        267482.71
        ]
       ],
       [
        21,
        "Executive 13",
        [
-        3.0,
+        2.0,
         1.0,
-        0.3333333333333333,
-        28260.22
+        0.5,
+        14486.17
        ]
       ],
       [
        21,
        "Executive 36",
        [
+        2.0,
         1.0,
-        0.0,
-        0.0,
-        10795.07
+        0.5,
+        4049.01
        ]
       ],
       [
        21,
        "Executive 44",
        [
-        152.0,
-        70.0,
-        0.4605263157894737,
-        94756.0
+        101.0,
+        29.0,
+        0.2871287128712871,
+        55800.0
        ]
       ],
       [
        21,
        "Executive 39",
        [
-        38.0,
-        9.0,
-        0.23684210526315788,
-        88065.07
+        51.0,
+        26.0,
+        0.5098039215686274,
+        104106.35
        ]
       ],
       [
        21,
        "Executive 5",
        [
-        33.0,
-        17.0,
-        0.5151515151515151,
-        166568.9
+        51.0,
+        30.0,
+        0.5882352941176471,
+        278856.38
        ]
       ],
       [
        21,
        "Executive 19",
        [
-        55.0,
-        27.0,
-        0.4909090909090909,
-        55637.8
+        33.0,
+        12.0,
+        0.36363636363636365,
+        37939.4
        ]
       ],
       [
        21,
        "Executive 20",
        [
-        24.0,
-        18.0,
-        0.75,
-        159034.84
+        31.0,
+        11.0,
+        0.3548387096774194,
+        70375.07
        ]
       ],
       [
@@ -6556,69 +6670,69 @@
        "Executive 23",
        [
         2.0,
-        0.0,
-        0.0,
-        0.36
+        1.0,
+        0.5,
+        0.86
        ]
       ],
       [
        21,
        "Executive 11",
        [
-        21.0,
-        5.0,
-        0.23809523809523808,
-        98941.36
+        10.0,
+        4.0,
+        0.4,
+        14623.95
        ]
       ],
       [
        21,
        "Executive 25",
        [
+        1.0,
         0.0,
         0.0,
-        null,
-        1.24
+        0.55
        ]
       ],
       [
        21,
        "Executive 31",
        [
+        2.0,
         1.0,
-        0.0,
-        0.0,
-        1.86
+        0.5,
+        0.97
        ]
       ],
       [
        21,
        "Executive 40",
        [
-        82.0,
-        60.0,
-        0.7317073170731707,
-        816116.82
+        47.0,
+        33.0,
+        0.7021276595744681,
+        775012.79
        ]
       ],
       [
        21,
        "Executive 45",
        [
-        2.0,
-        1.0,
+        6.0,
+        3.0,
         0.5,
-        1.28
+        0.81
        ]
       ],
       [
        21,
        "Executive 9",
        [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        29405.33
+        5.0,
+        2.0,
+        0.4,
+        15114.52
        ]
       ],
       [
@@ -6626,19 +6740,19 @@
        "Executive 22",
        [
         1.0,
-        1.0,
-        1.0,
-        0.92
+        0.0,
+        0.0,
+        1.52
        ]
       ],
       [
        21,
        "Executive 4",
        [
-        29.0,
-        14.0,
-        0.4827586206896552,
-        172137.61
+        21.0,
+        5.0,
+        0.23809523809523808,
+        89743.26
        ]
       ],
       [
@@ -6648,47 +6762,47 @@
         1.0,
         1.0,
         1.0,
-        1.54
+        1.64
        ]
       ],
       [
        21,
        "Executive 35",
        [
-        2.0,
         1.0,
-        0.5,
-        0.36
+        1.0,
+        1.0,
+        1.38
        ]
       ],
       [
        21,
        "Executive 41",
        [
-        69.0,
-        27.0,
-        0.391304347826087,
-        373546.26
+        138.0,
+        50.0,
+        0.36231884057971014,
+        259860.86
        ]
       ],
       [
        21,
        "Executive 10",
        [
-        12.0,
-        8.0,
-        0.6666666666666666,
-        261330.29
+        27.0,
+        10.0,
+        0.37037037037037035,
+        90380.14
        ]
       ],
       [
        21,
        "Executive 24",
        [
-        1.0,
+        0.0,
         null,
         null,
-        1.0
+        2.0
        ]
       ],
       [
@@ -6698,14 +6812,14 @@
         1.0,
         null,
         null,
-        9769.0
+        26066.0
        ]
       ],
       [
        23,
        "Executive 46",
        [
-        4.0,
+        2.0,
         null,
         null,
         1.0
@@ -6716,99 +6830,99 @@
        "Executive 32",
        [
         2.0,
-        0.0,
-        0.0,
-        1.0
+        1.0,
+        0.5,
+        2.0
        ]
       ],
       [
        21,
        "Executive 26",
        [
+        2.0,
         1.0,
-        0.0,
-        0.0,
-        0.76
+        0.5,
+        1.03
        ]
       ],
       [
        21,
        "Executive 16",
        [
-        8.0,
-        3.0,
-        0.375,
-        7976.07
+        36.0,
+        19.0,
+        0.5277777777777778,
+        12162.91
        ]
       ],
       [
        21,
        "Executive 14",
        [
-        16.0,
-        10.0,
-        0.625,
-        23262.0
+        32.0,
+        24.0,
+        0.75,
+        44044.0
        ]
       ],
       [
        21,
        "Executive 8",
        [
-        28.0,
-        18.0,
-        0.6428571428571429,
-        258461.79
+        40.0,
+        26.0,
+        0.65,
+        148919.45
        ]
       ],
       [
        21,
        "Executive 47",
        [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        10903.0
+        15.0,
+        11.0,
+        0.7333333333333333,
+        35119.0
        ]
       ],
       [
        21,
        "Executive 48",
        [
-        42.0,
-        19.0,
-        0.4523809523809524,
-        14745.0
+        63.0,
+        21.0,
+        0.3333333333333333,
+        21159.0
        ]
       ],
       [
        21,
        "Executive 6",
        [
-        607.0,
-        300.0,
-        0.4942339373970346,
-        1741920.0
+        711.0,
+        284.0,
+        0.39943741209563993,
+        3451212.0
        ]
       ],
       [
        21,
        "Executive 2",
        [
-        2.0,
+        3.0,
         1.0,
-        0.5,
-        26774.0
+        0.3333333333333333,
+        33875.0
        ]
       ],
       [
        21,
        "Executive 15",
        [
-        4.0,
-        1.0,
-        0.25,
-        44984.14
+        11.0,
+        8.0,
+        0.7272727272727273,
+        24821.47
        ]
       ],
       [
@@ -6818,87 +6932,87 @@
         1.0,
         0.0,
         0.0,
-        2.17
+        1.57
        ]
       ],
       [
        21,
        "Executive 49",
        [
-        4.0,
-        2.0,
-        0.5,
-        34315.88
+        1.0,
+        1.0,
+        1.0,
+        98689.57
        ]
       ],
       [
        21,
        "Executive 50",
        [
-        11.0,
-        8.0,
-        0.7272727272727273,
-        16219.83
+        4.0,
+        2.0,
+        0.5,
+        14927.07
        ]
       ],
       [
        21,
        "Executive 51",
        [
-        2.0,
-        1.0,
-        0.5,
-        2949.0
+        0.0,
+        0.0,
+        null,
+        6413.0
        ]
       ],
       [
        21,
        "Executive 3",
        [
-        15.0,
-        3.0,
-        0.2,
-        122657.38
+        44.0,
+        27.0,
+        0.6136363636363636,
+        55501.02
        ]
       ],
       [
        21,
        "Executive 7",
        [
-        26.0,
+        21.0,
         6.0,
-        0.23076923076923078,
-        195503.0
+        0.2857142857142857,
+        161008.0
        ]
       ],
       [
        22,
        "Executive 17",
        [
-        22.0,
-        13.0,
-        0.5909090909090909,
-        223928.49
+        29.0,
+        5.0,
+        0.1724137931034483,
+        159353.45
        ]
       ],
       [
        22,
        "Executive 42",
        [
-        17.0,
         5.0,
-        0.29411764705882354,
-        44773.0
+        3.0,
+        0.6,
+        185514.0
        ]
       ],
       [
        22,
        "Executive 12",
        [
-        35.0,
-        7.0,
-        0.2,
-        759315.37
+        44.0,
+        25.0,
+        0.5681818181818182,
+        162904.8
        ]
       ],
       [
@@ -6906,99 +7020,99 @@
        "Executive 37",
        [
         24.0,
-        7.0,
-        0.2916666666666667,
-        93184.36
+        11.0,
+        0.4583333333333333,
+        69378.37
        ]
       ],
       [
        22,
        "Executive 1",
        [
-        11.0,
-        2.0,
-        0.18181818181818182,
-        254327.0
+        15.0,
+        9.0,
+        0.6,
+        299598.0
        ]
       ],
       [
        22,
        "Executive 13",
        [
-        3.0,
-        2.0,
-        0.6666666666666666,
-        34634.41
+        1.0,
+        0.0,
+        0.0,
+        15956.88
        ]
       ],
       [
        22,
        "Executive 36",
        [
+        3.0,
         1.0,
-        0.0,
-        0.0,
-        9609.68
+        0.3333333333333333,
+        3831.0
        ]
       ],
       [
        22,
        "Executive 44",
        [
-        142.0,
-        54.0,
-        0.38028169014084506,
-        79343.39
+        118.0,
+        33.0,
+        0.2796610169491525,
+        60992.8
        ]
       ],
       [
        22,
        "Executive 9",
        [
-        6.0,
+        5.0,
         1.0,
-        0.16666666666666666,
-        26679.31
+        0.2,
+        20545.37
        ]
       ],
       [
        22,
        "Executive 4",
        [
-        28.0,
-        13.0,
-        0.4642857142857143,
-        225831.25
+        16.0,
+        4.0,
+        0.25,
+        89656.18
        ]
       ],
       [
        22,
        "Executive 10",
        [
-        16.0,
-        10.0,
-        0.625,
-        212915.71
+        26.0,
+        12.0,
+        0.46153846153846156,
+        88871.7
        ]
       ],
       [
        22,
        "Executive 5",
        [
-        44.0,
-        22.0,
-        0.5,
-        188216.49
+        48.0,
+        34.0,
+        0.7083333333333334,
+        370988.6
        ]
       ],
       [
        22,
        "Executive 19",
        [
-        52.0,
-        26.0,
-        0.5,
-        55094.79
+        24.0,
+        10.0,
+        0.4166666666666667,
+        36412.16
        ]
       ],
       [
@@ -7008,17 +7122,17 @@
         1.0,
         0.0,
         0.0,
-        0.84
+        1.14
        ]
       ],
       [
        22,
        "Executive 15",
        [
-        4.0,
-        1.0,
-        0.25,
-        57107.57
+        8.0,
+        6.0,
+        0.75,
+        28340.22
        ]
       ],
       [
@@ -7026,39 +7140,39 @@
        "Executive 23",
        [
         2.0,
-        0.0,
-        0.0,
-        0.33
+        1.0,
+        0.5,
+        0.9
        ]
       ],
       [
        22,
        "Executive 25",
        [
+        1.0,
         0.0,
         0.0,
-        null,
-        1.53
+        0.55
        ]
       ],
       [
        22,
        "Executive 49",
        [
-        5.0,
         2.0,
-        0.4,
-        38621.11
+        1.0,
+        0.5,
+        115763.8
        ]
       ],
       [
        22,
        "Executive 40",
        [
-        88.0,
-        70.0,
-        0.7954545454545454,
-        819865.55
+        48.0,
+        35.0,
+        0.7291666666666666,
+        904292.55
        ]
       ],
       [
@@ -7068,47 +7182,47 @@
         1.0,
         0.0,
         0.0,
-        0.61
+        1.14
        ]
       ],
       [
        22,
        "Executive 8",
        [
-        28.0,
-        15.0,
-        0.5357142857142857,
-        239616.86
+        33.0,
+        22.0,
+        0.6666666666666666,
+        108485.18
        ]
       ],
       [
        22,
        "Executive 16",
        [
-        9.0,
-        3.0,
-        0.3333333333333333,
-        7686.17
+        38.0,
+        23.0,
+        0.6052631578947368,
+        10041.04
        ]
       ],
       [
        22,
        "Executive 39",
        [
-        38.0,
-        11.0,
-        0.2894736842105263,
-        113846.19
+        47.0,
+        25.0,
+        0.5319148936170213,
+        115048.58
        ]
       ],
       [
        22,
        "Executive 14",
        [
-        22.0,
-        11.0,
-        0.5,
-        21798.27
+        35.0,
+        23.0,
+        0.6571428571428571,
+        55536.35
        ]
       ],
       [
@@ -7116,873 +7230,23 @@
        "Executive 22",
        [
         1.0,
-        1.0,
-        1.0,
-        1.03
+        0.0,
+        0.0,
+        1.23
        ]
       ],
       [
        22,
        "Executive 48",
        [
-        40.0,
-        17.0,
-        0.425,
-        15355.48
+        85.0,
+        29.0,
+        0.3411764705882353,
+        19138.1
        ]
       ],
       [
        22,
-       "Executive 32",
-       [
-        1.0,
-        0.0,
-        0.0,
-        1.46
-       ]
-      ],
-      [
-       22,
-       "Executive 43",
-       [
-        0.0,
-        0.0,
-        null,
-        10030.85
-       ]
-      ],
-      [
-       22,
-       "Executive 11",
-       [
-        19.0,
-        5.0,
-        0.2631578947368421,
-        79081.47
-       ]
-      ],
-      [
-       22,
-       "Executive 3",
-       [
-        16.0,
-        3.0,
-        0.1875,
-        157625.0
-       ]
-      ],
-      [
-       22,
-       "Executive 20",
-       [
-        27.0,
-        17.0,
-        0.6296296296296297,
-        202707.18
-       ]
-      ],
-      [
-       22,
-       "Executive 35",
-       [
-        2.0,
-        1.0,
-        0.5,
-        0.0
-       ]
-      ],
-      [
-       22,
-       "Executive 41",
-       [
-        51.0,
-        26.0,
-        0.5098039215686274,
-        343899.23
-       ]
-      ],
-      [
-       22,
-       "Executive 2",
-       [
-        2.0,
-        1.0,
-        0.5,
-        25348.28
-       ]
-      ],
-      [
-       22,
-       "Executive 24",
-       [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-       ]
-      ],
-      [
-       22,
-       "Executive 47",
-       [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        11530.09
-       ]
-      ],
-      [
-       22,
-       "Executive 45",
-       [
-        2.0,
-        1.0,
-        0.5,
-        1.42
-       ]
-      ],
-      [
-       22,
-       "Executive 30",
-       [
-        2.0,
-        1.0,
-        0.5,
-        2.2
-       ]
-      ],
-      [
-       22,
-       "Executive 51",
-       [
-        2.0,
-        1.0,
-        0.5,
-        3204.0
-       ]
-      ],
-      [
-       22,
-       "Executive 50",
-       [
-        10.0,
-        7.0,
-        0.7,
-        18477.0
-       ]
-      ],
-      [
-       22,
-       "Executive 52",
-       [
-        1.0,
-        1.0,
-        1.0,
-        43514.83
-       ]
-      ],
-      [
-       22,
-       "Executive 53",
-       [
-        7.0,
-        2.0,
-        0.2857142857142857,
-        47266.87
-       ]
-      ],
-      [
-       22,
-       "Executive 54",
-       [
-        28.0,
-        16.0,
-        0.5714285714285714,
-        23621.0
-       ]
-      ],
-      [
-       22,
-       "Executive 55",
-       [
-        14.0,
-        9.0,
-        0.6428571428571429,
-        19509.0
-       ]
-      ],
-      [
-       23,
-       "Executive 17",
-       [
-        19.0,
-        10.0,
-        0.5263157894736842,
-        190537.62
-       ]
-      ],
-      [
-       23,
-       "Executive 42",
-       [
-        20.0,
-        7.0,
-        0.35,
-        40234.92
-       ]
-      ],
-      [
-       23,
-       "Executive 12",
-       [
-        36.0,
-        7.0,
-        0.19444444444444445,
-        756377.84
-       ]
-      ],
-      [
-       23,
-       "Executive 8",
-       [
-        23.0,
-        15.0,
-        0.6521739130434783,
-        237848.48
-       ]
-      ],
-      [
-       23,
-       "Executive 16",
-       [
-        9.0,
-        3.0,
-        0.3333333333333333,
-        8549.52
-       ]
-      ],
-      [
-       23,
-       "Executive 9",
-       [
-        5.0,
-        1.0,
-        0.2,
-        24013.0
-       ]
-      ],
-      [
-       23,
-       "Executive 22",
-       [
-        1.0,
-        1.0,
-        1.0,
-        1.13
-       ]
-      ],
-      [
-       23,
-       "Executive 7",
-       [
-        34.0,
-        6.0,
-        0.17647058823529413,
-        155052.0
-       ]
-      ],
-      [
-       23,
-       "Executive 10",
-       [
-        12.0,
-        8.0,
-        0.6666666666666666,
-        251458.11
-       ]
-      ],
-      [
-       23,
-       "Executive 5",
-       [
-        34.0,
-        18.0,
-        0.5294117647058824,
-        148456.95
-       ]
-      ],
-      [
-       23,
-       "Executive 19",
-       [
-        50.0,
-        26.0,
-        0.52,
-        68036.26
-       ]
-      ],
-      [
-       23,
-       "Executive 43",
-       [
-        1.0,
-        0.0,
-        0.0,
-        11303.5
-       ]
-      ],
-      [
-       23,
-       "Executive 15",
-       [
-        5.0,
-        1.0,
-        0.2,
-        49343.82
-       ]
-      ],
-      [
-       23,
-       "Executive 23",
-       [
-        2.0,
-        0.0,
-        0.0,
-        0.29
-       ]
-      ],
-      [
-       23,
-       "Executive 56",
-       [
-        66.0,
-        27.0,
-        0.4090909090909091,
-        40753.54
-       ]
-      ],
-      [
-       23,
-       "Executive 25",
-       [
-        0.0,
-        0.0,
-        null,
-        1.0
-       ]
-      ],
-      [
-       23,
-       "Executive 54",
-       [
-        32.0,
-        18.0,
-        0.5625,
-        31932.93
-       ]
-      ],
-      [
-       23,
-       "Executive 55",
-       [
-        13.0,
-        7.0,
-        0.5384615384615384,
-        23367.0
-       ]
-      ],
-      [
-       23,
-       "Executive 57",
-       [
-        4.0,
-        3.0,
-        0.75,
-        70709.59
-       ]
-      ],
-      [
-       23,
-       "Executive 58",
-       [
-        16.0,
-        3.0,
-        0.1875,
-        184798.0
-       ]
-      ],
-      [
-       23,
-       "Executive 32",
-       [
-        1.0,
-        0.0,
-        0.0,
-        0.99
-       ]
-      ],
-      [
-       23,
-       "Executive 41",
-       [
-        51.0,
-        22.0,
-        0.43137254901960786,
-        339572.28
-       ]
-      ],
-      [
-       23,
-       "Executive 37",
-       [
-        31.0,
-        8.0,
-        0.25806451612903225,
-        84576.01
-       ]
-      ],
-      [
-       23,
-       "Executive 44",
-       [
-        140.0,
-        53.0,
-        0.37857142857142856,
-        83661.3
-       ]
-      ],
-      [
-       23,
-       "Executive 39",
-       [
-        41.0,
-        10.0,
-        0.24390243902439024,
-        116347.11
-       ]
-      ],
-      [
-       23,
-       "Executive 20",
-       [
-        23.0,
-        16.0,
-        0.6956521739130435,
-        182183.83
-       ]
-      ],
-      [
-       23,
-       "Executive 24",
-       [
-        1.0,
-        1.0,
-        1.0,
-        1.07
-       ]
-      ],
-      [
-       23,
-       "Executive 53",
-       [
-        5.0,
-        1.0,
-        0.2,
-        49043.09
-       ]
-      ],
-      [
-       23,
-       "Executive 40",
-       [
-        87.0,
-        56.0,
-        0.6436781609195402,
-        878914.82
-       ]
-      ],
-      [
-       23,
-       "Executive 45",
-       [
-        2.0,
-        1.0,
-        0.5,
-        1.24
-       ]
-      ],
-      [
-       23,
-       "Executive 2",
-       [
-        2.0,
-        1.0,
-        0.5,
-        26244.38
-       ]
-      ],
-      [
-       23,
-       "Executive 13",
-       [
-        3.0,
-        2.0,
-        0.6666666666666666,
-        25690.34
-       ]
-      ],
-      [
-       23,
-       "Executive 36",
-       [
-        1.0,
-        0.0,
-        0.0,
-        9698.76
-       ]
-      ],
-      [
-       23,
-       "Executive 33",
-       [
-        1.0,
-        0.0,
-        0.0,
-        0.81
-       ]
-      ],
-      [
-       23,
-       "Executive 47",
-       [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        13480.3
-       ]
-      ],
-      [
-       23,
-       "Executive 3",
-       [
-        13.0,
-        2.0,
-        0.15384615384615385,
-        113887.61
-       ]
-      ],
-      [
-       23,
-       "Executive 26",
-       [
-        1.0,
-        0.0,
-        0.0,
-        1.0
-       ]
-      ],
-      [
-       23,
-       "Executive 50",
-       [
-        8.0,
-        4.0,
-        0.5,
-        16537.0
-       ]
-      ],
-      [
-       23,
-       "Executive 31",
-       [
-        1.0,
-        0.0,
-        0.0,
-        1.31
-       ]
-      ],
-      [
-       23,
-       "Executive 59",
-       [
-        36.0,
-        19.0,
-        0.5277777777777778,
-        240430.08
-       ]
-      ],
-      [
-       23,
-       "Executive 28",
-       [
-        1.0,
-        0.0,
-        0.0,
-        2.0
-       ]
-      ],
-      [
-       23,
-       "Executive 52",
-       [
-        1.0,
-        1.0,
-        1.0,
-        50751.14
-       ]
-      ],
-      [
-       23,
-       "Executive 34",
-       [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-       ]
-      ],
-      [
-       23,
-       "Executive 60",
-       [
-        1.0,
-        0.0,
-        0.0,
-        12833.0
-       ]
-      ],
-      [
-       24,
-       "Executive 17",
-       [
-        18.0,
-        10.0,
-        0.5555555555555556,
-        213730.63
-       ]
-      ],
-      [
-       24,
-       "Executive 42",
-       [
-        20.0,
-        8.0,
-        0.4,
-        48852.4
-       ]
-      ],
-      [
-       24,
-       "Executive 37",
-       [
-        24.0,
-        6.0,
-        0.25,
-        77300.63
-       ]
-      ],
-      [
-       24,
-       "Executive 8",
-       [
-        28.0,
-        19.0,
-        0.6785714285714286,
-        256551.25
-       ]
-      ],
-      [
-       24,
-       "Executive 16",
-       [
-        8.0,
-        3.0,
-        0.375,
-        9521.29
-       ]
-      ],
-      [
-       24,
-       "Executive 13",
-       [
-        3.0,
-        2.0,
-        0.6666666666666666,
-        26390.03
-       ]
-      ],
-      [
-       24,
-       "Executive 44",
-       [
-        173.0,
-        82.0,
-        0.47398843930635837,
-        94075.62
-       ]
-      ],
-      [
-       24,
-       "Executive 39",
-       [
-        35.0,
-        9.0,
-        0.2571428571428571,
-        124923.76
-       ]
-      ],
-      [
-       24,
-       "Executive 9",
-       [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        28377.05
-       ]
-      ],
-      [
-       24,
-       "Executive 22",
-       [
-        1.0,
-        1.0,
-        1.0,
-        1.0
-       ]
-      ],
-      [
-       24,
-       "Executive 7",
-       [
-        27.0,
-        6.0,
-        0.2222222222222222,
-        175943.92
-       ]
-      ],
-      [
-       24,
-       "Executive 10",
-       [
-        16.0,
-        9.0,
-        0.5625,
-        193462.15
-       ]
-      ],
-      [
-       24,
-       "Executive 5",
-       [
-        33.0,
-        18.0,
-        0.5454545454545454,
-        162187.45
-       ]
-      ],
-      [
-       24,
-       "Executive 19",
-       [
-        57.0,
-        31.0,
-        0.543859649122807,
-        52846.19
-       ]
-      ],
-      [
-       24,
-       "Executive 20",
-       [
-        27.0,
-        17.0,
-        0.6296296296296297,
-        159005.17
-       ]
-      ],
-      [
-       24,
-       "Executive 33",
-       [
-        1.0,
-        0.0,
-        0.0,
-        0.64
-       ]
-      ],
-      [
-       24,
-       "Executive 43",
-       [
-        0.0,
-        0.0,
-        null,
-        9009.18
-       ]
-      ],
-      [
-       24,
-       "Executive 24",
-       [
-        1.0,
-        0.0,
-        0.0,
-        0.94
-       ]
-      ],
-      [
-       24,
-       "Executive 59",
-       [
-        40.0,
-        21.0,
-        0.525,
-        207419.51
-       ]
-      ],
-      [
-       24,
-       "Executive 56",
-       [
-        82.0,
-        32.0,
-        0.3902439024390244,
-        55515.56
-       ]
-      ],
-      [
-       24,
-       "Executive 25",
-       [
-        0.0,
-        0.0,
-        null,
-        1.36
-       ]
-      ],
-      [
-       24,
-       "Executive 54",
-       [
-        30.0,
-        14.0,
-        0.4666666666666667,
-        27202.81
-       ]
-      ],
-      [
-       24,
-       "Executive 40",
-       [
-        69.0,
-        50.0,
-        0.7246376811594203,
-        758293.05
-       ]
-      ],
-      [
-       24,
        "Executive 32",
        [
         1.0,
@@ -7992,43 +7256,893 @@
        ]
       ],
       [
+       22,
+       "Executive 43",
+       [
+        1.0,
+        1.0,
+        1.0,
+        31185.31
+       ]
+      ],
+      [
+       22,
+       "Executive 11",
+       [
+        12.0,
+        4.0,
+        0.3333333333333333,
+        15544.35
+       ]
+      ],
+      [
+       22,
+       "Executive 3",
+       [
+        47.0,
+        34.0,
+        0.723404255319149,
+        55463.0
+       ]
+      ],
+      [
+       22,
+       "Executive 20",
+       [
+        34.0,
+        10.0,
+        0.29411764705882354,
+        67038.98
+       ]
+      ],
+      [
+       22,
+       "Executive 35",
+       [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      ],
+      [
+       22,
+       "Executive 41",
+       [
+        159.0,
+        47.0,
+        0.29559748427672955,
+        300407.12
+       ]
+      ],
+      [
+       22,
+       "Executive 2",
+       [
+        2.0,
+        0.0,
+        0.0,
+        31993.63
+       ]
+      ],
+      [
+       22,
+       "Executive 24",
+       [
+        0.0,
+        0.0,
+        null,
+        2.05
+       ]
+      ],
+      [
+       22,
+       "Executive 47",
+       [
+        12.0,
+        9.0,
+        0.75,
+        35747.01
+       ]
+      ],
+      [
+       22,
+       "Executive 45",
+       [
+        6.0,
+        3.0,
+        0.5,
+        0.91
+       ]
+      ],
+      [
+       22,
+       "Executive 30",
+       [
+        1.0,
+        1.0,
+        1.0,
+        1.79
+       ]
+      ],
+      [
+       22,
+       "Executive 51",
+       [
+        0.0,
+        0.0,
+        null,
+        6303.0
+       ]
+      ],
+      [
+       22,
+       "Executive 50",
+       [
+        5.0,
+        2.0,
+        0.4,
+        14715.0
+       ]
+      ],
+      [
+       22,
+       "Executive 52",
+       [
+        3.0,
+        1.0,
+        0.3333333333333333,
+        26109.12
+       ]
+      ],
+      [
+       22,
+       "Executive 53",
+       [
+        6.0,
+        2.0,
+        0.3333333333333333,
+        22575.07
+       ]
+      ],
+      [
+       22,
+       "Executive 54",
+       [
+        12.0,
+        3.0,
+        0.25,
+        42743.0
+       ]
+      ],
+      [
+       22,
+       "Executive 55",
+       [
+        11.0,
+        9.0,
+        0.8181818181818182,
+        46316.9
+       ]
+      ],
+      [
+       23,
+       "Executive 17",
+       [
+        34.0,
+        6.0,
+        0.17647058823529413,
+        172878.44
+       ]
+      ],
+      [
+       23,
+       "Executive 42",
+       [
+        6.0,
+        3.0,
+        0.5,
+        243924.99
+       ]
+      ],
+      [
+       23,
+       "Executive 12",
+       [
+        41.0,
+        20.0,
+        0.4878048780487805,
+        159680.62
+       ]
+      ],
+      [
+       23,
+       "Executive 8",
+       [
+        42.0,
+        24.0,
+        0.5714285714285714,
+        130472.39
+       ]
+      ],
+      [
+       23,
+       "Executive 16",
+       [
+        36.0,
+        23.0,
+        0.6388888888888888,
+        13385.38
+       ]
+      ],
+      [
+       23,
+       "Executive 9",
+       [
+        6.0,
+        2.0,
+        0.3333333333333333,
+        14985.0
+       ]
+      ],
+      [
+       23,
+       "Executive 22",
+       [
+        1.0,
+        0.0,
+        0.0,
+        1.5
+       ]
+      ],
+      [
+       23,
+       "Executive 7",
+       [
+        21.0,
+        6.0,
+        0.2857142857142857,
+        132833.0
+       ]
+      ],
+      [
+       23,
+       "Executive 10",
+       [
+        23.0,
+        8.0,
+        0.34782608695652173,
+        94916.31
+       ]
+      ],
+      [
+       23,
+       "Executive 5",
+       [
+        49.0,
+        33.0,
+        0.673469387755102,
+        255827.49
+       ]
+      ],
+      [
+       23,
+       "Executive 19",
+       [
+        26.0,
+        11.0,
+        0.4230769230769231,
+        37178.05
+       ]
+      ],
+      [
+       23,
+       "Executive 43",
+       [
+        1.0,
+        1.0,
+        1.0,
+        28869.64
+       ]
+      ],
+      [
+       23,
+       "Executive 15",
+       [
+        8.0,
+        5.0,
+        0.625,
+        30749.31
+       ]
+      ],
+      [
+       23,
+       "Executive 23",
+       [
+        1.0,
+        1.0,
+        1.0,
+        0.84
+       ]
+      ],
+      [
+       23,
+       "Executive 56",
+       [
+        56.0,
+        31.0,
+        0.5535714285714286,
+        93622.43
+       ]
+      ],
+      [
+       23,
+       "Executive 25",
+       [
+        1.0,
+        1.0,
+        1.0,
+        0.0
+       ]
+      ],
+      [
+       23,
+       "Executive 54",
+       [
+        11.0,
+        3.0,
+        0.2727272727272727,
+        49495.07
+       ]
+      ],
+      [
+       23,
+       "Executive 55",
+       [
+        11.0,
+        7.0,
+        0.6363636363636364,
+        48057.0
+       ]
+      ],
+      [
+       23,
+       "Executive 57",
+       [
+        7.0,
+        5.0,
+        0.7142857142857143,
+        28652.04
+       ]
+      ],
+      [
+       23,
+       "Executive 58",
+       [
+        19.0,
+        10.0,
+        0.5263157894736842,
+        43812.0
+       ]
+      ],
+      [
+       23,
+       "Executive 32",
+       [
+        2.0,
+        1.0,
+        0.5,
+        1.63
+       ]
+      ],
+      [
+       23,
+       "Executive 41",
+       [
+        149.0,
+        56.0,
+        0.37583892617449666,
+        371270.28
+       ]
+      ],
+      [
+       23,
+       "Executive 37",
+       [
+        27.0,
+        13.0,
+        0.48148148148148145,
+        62063.71
+       ]
+      ],
+      [
+       23,
+       "Executive 44",
+       [
+        88.0,
+        24.0,
+        0.2727272727272727,
+        51205.38
+       ]
+      ],
+      [
+       23,
+       "Executive 39",
+       [
+        36.0,
+        18.0,
+        0.5,
+        115203.85
+       ]
+      ],
+      [
+       23,
+       "Executive 20",
+       [
+        28.0,
+        9.0,
+        0.32142857142857145,
+        54157.74
+       ]
+      ],
+      [
+       23,
+       "Executive 24",
+       [
+        0.0,
+        0.0,
+        null,
+        2.08
+       ]
+      ],
+      [
+       23,
+       "Executive 53",
+       [
+        6.0,
+        3.0,
+        0.5,
+        22141.17
+       ]
+      ],
+      [
+       23,
+       "Executive 40",
+       [
+        45.0,
+        32.0,
+        0.7111111111111111,
+        773767.61
+       ]
+      ],
+      [
+       23,
+       "Executive 45",
+       [
+        6.0,
+        3.0,
+        0.5,
+        0.84
+       ]
+      ],
+      [
+       23,
+       "Executive 2",
+       [
+        3.0,
+        1.0,
+        0.3333333333333333,
+        34524.01
+       ]
+      ],
+      [
+       23,
+       "Executive 13",
+       [
+        2.0,
+        1.0,
+        0.5,
+        17158.7
+       ]
+      ],
+      [
+       23,
+       "Executive 36",
+       [
+        3.0,
+        1.0,
+        0.3333333333333333,
+        3108.97
+       ]
+      ],
+      [
+       23,
+       "Executive 33",
+       [
+        1.0,
+        1.0,
+        1.0,
+        1.4
+       ]
+      ],
+      [
+       23,
+       "Executive 47",
+       [
+        16.0,
+        11.0,
+        0.6875,
+        34740.26
+       ]
+      ],
+      [
+       23,
+       "Executive 3",
+       [
+        36.0,
+        25.0,
+        0.6944444444444444,
+        57427.13
+       ]
+      ],
+      [
+       23,
+       "Executive 26",
+       [
+        2.0,
+        1.0,
+        0.5,
+        1.0
+       ]
+      ],
+      [
+       23,
+       "Executive 50",
+       [
+        5.0,
+        2.0,
+        0.4,
+        13315.0
+       ]
+      ],
+      [
+       23,
+       "Executive 31",
+       [
+        2.0,
+        2.0,
+        1.0,
+        1.01
+       ]
+      ],
+      [
+       23,
+       "Executive 59",
+       [
+        45.0,
+        16.0,
+        0.35555555555555557,
+        60701.07
+       ]
+      ],
+      [
+       23,
+       "Executive 28",
+       [
+        1.0,
+        0.0,
+        0.0,
+        2.0
+       ]
+      ],
+      [
+       23,
+       "Executive 52",
+       [
+        4.0,
+        2.0,
+        0.5,
+        33688.16
+       ]
+      ],
+      [
+       23,
+       "Executive 34",
+       [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+       ]
+      ],
+      [
+       23,
+       "Executive 60",
+       [
+        1.0,
+        0.0,
+        0.0,
+        25542.0
+       ]
+      ],
+      [
+       24,
+       "Executive 17",
+       [
+        23.0,
+        4.0,
+        0.17391304347826086,
+        136180.93
+       ]
+      ],
+      [
+       24,
+       "Executive 42",
+       [
+        6.0,
+        3.0,
+        0.5,
+        256838.75
+       ]
+      ],
+      [
+       24,
+       "Executive 37",
+       [
+        23.0,
+        9.0,
+        0.391304347826087,
+        57919.97
+       ]
+      ],
+      [
+       24,
+       "Executive 8",
+       [
+        34.0,
+        21.0,
+        0.6176470588235294,
+        107920.1
+       ]
+      ],
+      [
+       24,
+       "Executive 16",
+       [
+        36.0,
+        19.0,
+        0.5277777777777778,
+        10194.44
+       ]
+      ],
+      [
+       24,
+       "Executive 13",
+       [
+        1.0,
+        0.0,
+        0.0,
+        15422.9
+       ]
+      ],
+      [
+       24,
+       "Executive 44",
+       [
+        90.0,
+        30.0,
+        0.3333333333333333,
+        53262.72
+       ]
+      ],
+      [
+       24,
+       "Executive 39",
+       [
+        36.0,
+        23.0,
+        0.6388888888888888,
+        116883.77
+       ]
+      ],
+      [
+       24,
+       "Executive 9",
+       [
+        6.0,
+        2.0,
+        0.3333333333333333,
+        19810.4
+       ]
+      ],
+      [
+       24,
+       "Executive 22",
+       [
+        1.0,
+        0.0,
+        0.0,
+        1.0
+       ]
+      ],
+      [
+       24,
+       "Executive 7",
+       [
+        19.0,
+        5.0,
+        0.2631578947368421,
+        123632.51
+       ]
+      ],
+      [
+       24,
+       "Executive 10",
+       [
+        28.0,
+        13.0,
+        0.4642857142857143,
+        75282.97
+       ]
+      ],
+      [
+       24,
+       "Executive 5",
+       [
+        36.0,
+        26.0,
+        0.7222222222222222,
+        264916.65
+       ]
+      ],
+      [
+       24,
+       "Executive 19",
+       [
+        23.0,
+        10.0,
+        0.43478260869565216,
+        28010.22
+       ]
+      ],
+      [
+       24,
+       "Executive 20",
+       [
+        26.0,
+        9.0,
+        0.34615384615384615,
+        63364.52
+       ]
+      ],
+      [
+       24,
+       "Executive 33",
+       [
+        1.0,
+        1.0,
+        1.0,
+        1.35
+       ]
+      ],
+      [
+       24,
+       "Executive 43",
+       [
+        1.0,
+        1.0,
+        1.0,
+        30593.01
+       ]
+      ],
+      [
+       24,
+       "Executive 24",
+       [
+        0.0,
+        0.0,
+        null,
+        1.66
+       ]
+      ],
+      [
+       24,
+       "Executive 59",
+       [
+        32.0,
+        11.0,
+        0.34375,
+        63594.24
+       ]
+      ],
+      [
+       24,
+       "Executive 56",
+       [
+        44.0,
+        21.0,
+        0.4772727272727273,
+        87687.6
+       ]
+      ],
+      [
+       24,
+       "Executive 25",
+       [
+        1.0,
+        1.0,
+        1.0,
+        0.57
+       ]
+      ],
+      [
+       24,
+       "Executive 54",
+       [
+        11.0,
+        3.0,
+        0.2727272727272727,
+        46468.27
+       ]
+      ],
+      [
+       24,
+       "Executive 40",
+       [
+        61.0,
+        38.0,
+        0.6229508196721312,
+        866772.49
+       ]
+      ],
+      [
+       24,
+       "Executive 32",
+       [
+        1.0,
+        0.0,
+        0.0,
+        1.21
+       ]
+      ],
+      [
        24,
        "Executive 12",
        [
-        27.0,
-        5.0,
-        0.18518518518518517,
-        725381.0
+        33.0,
+        21.0,
+        0.6363636363636364,
+        190372.0
        ]
       ],
       [
        24,
        "Executive 36",
        [
+        3.0,
         1.0,
-        0.0,
-        0.0,
-        9421.32
+        0.3333333333333333,
+        3984.5
        ]
       ],
       [
        24,
        "Executive 53",
        [
-        6.0,
-        1.0,
-        0.16666666666666666,
-        41948.86
+        7.0,
+        3.0,
+        0.42857142857142855,
+        30841.98
        ]
       ],
       [
        24,
        "Executive 57",
        [
-        3.0,
-        2.0,
-        0.6666666666666666,
-        71121.0
+        6.0,
+        5.0,
+        0.8333333333333334,
+        26343.0
        ]
       ],
       [
@@ -8038,7 +8152,7 @@
         1.0,
         0.0,
         0.0,
-        9465.97
+        25293.07
        ]
       ],
       [
@@ -8048,107 +8162,107 @@
         1.0,
         1.0,
         1.0,
-        2765.0
+        6847.0
        ]
       ],
       [
        24,
        "Executive 2",
        [
-        2.0,
+        3.0,
         1.0,
-        0.5,
-        26486.02
+        0.3333333333333333,
+        27262.55
        ]
       ],
       [
        24,
        "Executive 31",
        [
+        2.0,
         1.0,
-        0.0,
-        0.0,
-        1.25
+        0.5,
+        0.88
        ]
       ],
       [
        24,
        "Executive 58",
        [
-        17.0,
-        4.0,
-        0.23529411764705882,
-        165010.52
+        18.0,
+        12.0,
+        0.6666666666666666,
+        53237.5
        ]
       ],
       [
        24,
        "Executive 3",
        [
-        15.0,
-        3.0,
-        0.2,
-        159042.74
+        46.0,
+        29.0,
+        0.6304347826086957,
+        44608.94
        ]
       ],
       [
        24,
        "Executive 47",
        [
-        5.0,
-        1.0,
-        0.2,
-        10505.55
+        16.0,
+        11.0,
+        0.6875,
+        30819.12
        ]
       ],
       [
        24,
        "Executive 52",
        [
-        1.0,
-        1.0,
-        1.0,
-        35429.0
+        5.0,
+        2.0,
+        0.4,
+        30950.0
        ]
       ],
       [
        24,
        "Executive 61",
        [
-        9.0,
-        4.0,
-        0.4444444444444444,
-        206161.44
+        18.0,
+        10.0,
+        0.5555555555555556,
+        60701.41
        ]
       ],
       [
        24,
        "Executive 62",
        [
+        29.0,
         6.0,
-        3.0,
-        0.5,
-        37847.0
+        0.20689655172413793,
+        93155.0
        ]
       ],
       [
        24,
        "Executive 63",
        [
-        7.0,
-        4.0,
-        0.5714285714285714,
-        14264.77
+        6.0,
+        2.0,
+        0.3333333333333333,
+        15807.52
        ]
       ],
       [
        24,
        "Executive 64",
        [
-        20.0,
+        13.0,
         7.0,
-        0.35,
-        69396.67
+        0.5384615384615384,
+        39860.51
        ]
       ]
      ]
@@ -8209,131 +8323,32 @@
        18,
        "Instagram/Facebook",
        [
-        251.0,
-        40.0,
-        0.1593625498007968
+        430.0,
+        66.0,
+        0.15348837209302327
        ]
       ],
       [
        18,
        "Direct",
        [
-        109.0,
-        17.0,
-        0.1559633027522936
+        264.0,
+        129.0,
+        0.48863636363636365
        ]
       ],
       [
        18,
        "Referral",
        [
-        40.0,
-        21.0,
-        0.525
+        118.0,
+        33.0,
+        0.2796610169491525
        ]
       ],
       [
        19,
        "AI-Chatgpt/Gemini",
-       [
-        1.0,
-        0.0,
-        0.0
-       ]
-      ],
-      [
-       18,
-       "(not filled in)",
-       [
-        102.0,
-        48.0,
-        0.47058823529411764
-       ]
-      ],
-      [
-       18,
-       "Google(Maps/Search)",
-       [
-        265.0,
-        69.0,
-        0.26037735849056604
-       ]
-      ],
-      [
-       18,
-       "Website",
-       [
-        85.0,
-        38.0,
-        0.4470588235294118
-       ]
-      ],
-      [
-       18,
-       "AI-Chatgpt/Gemini",
-       [
-        1.0,
-        0.0,
-        0.0
-       ]
-      ],
-      [
-       19,
-       "(not filled in)",
-       [
-        115.0,
-        60.0,
-        0.5217391304347826
-       ]
-      ],
-      [
-       19,
-       "Instagram/Facebook",
-       [
-        190.0,
-        29.0,
-        0.15263157894736842
-       ]
-      ],
-      [
-       19,
-       "Google(Maps/Search)",
-       [
-        369.0,
-        108.0,
-        0.2926829268292683
-       ]
-      ],
-      [
-       19,
-       "Direct",
-       [
-        109.0,
-        16.0,
-        0.14678899082568808
-       ]
-      ],
-      [
-       19,
-       "Website",
-       [
-        78.0,
-        32.0,
-        0.41025641025641024
-       ]
-      ],
-      [
-       19,
-       "Referral",
-       [
-        47.0,
-        21.0,
-        0.44680851063829785
-       ]
-      ],
-      [
-       19,
-       "Call",
        [
         3.0,
         1.0,
@@ -8341,62 +8356,35 @@
        ]
       ],
       [
-       22,
-       "Call",
-       [
-        3.0,
-        1.0,
-        0.3333333333333333
-       ]
-      ],
-      [
-       20,
+       18,
        "(not filled in)",
        [
-        127.0,
-        63.0,
-        0.49606299212598426
+        351.0,
+        199.0,
+        0.5669515669515669
        ]
       ],
       [
-       20,
-       "Instagram/Facebook",
-       [
-        232.0,
-        41.0,
-        0.17672413793103448
-       ]
-      ],
-      [
-       20,
+       18,
        "Google(Maps/Search)",
        [
-        318.0,
-        98.0,
-        0.3081761006289308
+        281.0,
+        58.0,
+        0.20640569395017794
        ]
       ],
       [
-       20,
-       "Direct",
-       [
-        84.0,
-        14.0,
-        0.16666666666666666
-       ]
-      ],
-      [
-       20,
+       18,
        "Website",
        [
-        84.0,
-        30.0,
-        0.35714285714285715
+        40.0,
+        6.0,
+        0.15
        ]
       ],
       [
-       20,
-       "Call",
+       18,
+       "AI-Chatgpt/Gemini",
        [
         4.0,
         2.0,
@@ -8404,19 +8392,145 @@
        ]
       ],
       [
+       19,
+       "(not filled in)",
+       [
+        406.0,
+        255.0,
+        0.6280788177339901
+       ]
+      ],
+      [
+       19,
+       "Instagram/Facebook",
+       [
+        334.0,
+        44.0,
+        0.1317365269461078
+       ]
+      ],
+      [
+       19,
+       "Google(Maps/Search)",
+       [
+        220.0,
+        57.0,
+        0.2590909090909091
+       ]
+      ],
+      [
+       19,
+       "Direct",
+       [
+        277.0,
+        155.0,
+        0.5595667870036101
+       ]
+      ],
+      [
+       19,
+       "Website",
+       [
+        53.0,
+        10.0,
+        0.18867924528301888
+       ]
+      ],
+      [
+       19,
+       "Referral",
+       [
+        96.0,
+        29.0,
+        0.3020833333333333
+       ]
+      ],
+      [
+       19,
+       "Call",
+       [
+        14.0,
+        6.0,
+        0.42857142857142855
+       ]
+      ],
+      [
+       22,
+       "Call",
+       [
+        12.0,
+        6.0,
+        0.5
+       ]
+      ],
+      [
+       20,
+       "(not filled in)",
+       [
+        316.0,
+        198.0,
+        0.6265822784810127
+       ]
+      ],
+      [
+       20,
+       "Instagram/Facebook",
+       [
+        342.0,
+        57.0,
+        0.16666666666666666
+       ]
+      ],
+      [
+       20,
+       "Google(Maps/Search)",
+       [
+        205.0,
+        52.0,
+        0.25365853658536586
+       ]
+      ],
+      [
+       20,
+       "Direct",
+       [
+        210.0,
+        114.0,
+        0.5428571428571428
+       ]
+      ],
+      [
+       20,
+       "Website",
+       [
+        43.0,
+        7.0,
+        0.16279069767441862
+       ]
+      ],
+      [
+       20,
+       "Call",
+       [
+        10.0,
+        4.0,
+        0.4
+       ]
+      ],
+      [
        20,
        "Referral",
        [
-        38.0,
-        20.0,
-        0.5263157894736842
+        114.0,
+        36.0,
+        0.3157894736842105
        ]
       ],
       [
        20,
        "AI-Chatgpt/Gemini",
        [
-        1.0,
+        4.0,
         null,
         null
        ]
@@ -8425,16 +8539,16 @@
        21,
        "AI-Chatgpt/Gemini",
        [
+        3.0,
         1.0,
-        0.0,
-        0.0
+        0.3333333333333333
        ]
       ],
       [
        20,
        "NA",
        [
-        10.0,
+        3.0,
         null,
         null
        ]
@@ -8443,79 +8557,79 @@
        21,
        "(not filled in)",
        [
-        123.0,
-        58.0,
-        0.4715447154471545
+        375.0,
+        204.0,
+        0.544
        ]
       ],
       [
        21,
        "NA",
        [
-        11.0,
         4.0,
-        0.36363636363636365
+        1.0,
+        0.25
        ]
       ],
       [
        21,
        "Instagram/Facebook",
        [
-        190.0,
-        28.0,
-        0.14736842105263157
+        416.0,
+        70.0,
+        0.16826923076923078
        ]
       ],
       [
        21,
        "Google(Maps/Search)",
        [
-        381.0,
-        122.0,
-        0.32020997375328086
+        213.0,
+        49.0,
+        0.2300469483568075
        ]
       ],
       [
        21,
        "Direct",
        [
+        214.0,
         102.0,
-        17.0,
-        0.16666666666666666
+        0.4766355140186916
        ]
       ],
       [
        21,
        "Website",
        [
-        96.0,
-        35.0,
-        0.3645833333333333
+        40.0,
+        7.0,
+        0.175
        ]
       ],
       [
        21,
        "Referral",
        [
-        42.0,
-        23.0,
-        0.5476190476190477
+        116.0,
+        36.0,
+        0.3103448275862069
        ]
       ],
       [
        21,
        "Call",
        [
-        3.0,
-        1.0,
-        0.3333333333333333
+        11.0,
+        6.0,
+        0.5454545454545454
        ]
       ],
       [
        22,
        "(not filled in)",
        [
-        108.0,
+        457.0,
         null,
         null
        ]
@@ -8524,270 +8638,270 @@
        22,
        "NA",
        [
-        8.0,
-        3.0,
-        0.375
+        4.0,
+        1.0,
+        0.25
        ]
       ],
       [
        22,
        "Instagram/Facebook",
        [
-        210.0,
-        37.0,
-        0.1761904761904762
+        342.0,
+        58.0,
+        0.1695906432748538
        ]
       ],
       [
        22,
        "Google(Maps/Search)",
        [
-        260.0,
-        85.0,
-        0.3269230769230769
+        301.0,
+        64.0,
+        0.21262458471760798
        ]
       ],
       [
        22,
        "Direct",
        [
-        83.0,
-        13.0,
-        0.1566265060240964
+        266.0,
+        148.0,
+        0.556390977443609
        ]
       ],
       [
        22,
        "Website",
        [
-        84.0,
-        31.0,
-        0.36904761904761907
+        37.0,
+        6.0,
+        0.16216216216216217
        ]
       ],
       [
        22,
        "Referral",
        [
-        34.0,
-        15.0,
-        0.4411764705882353
+        122.0,
+        32.0,
+        0.26229508196721313
        ]
       ],
       [
        22,
        "AI-Chatgpt/Gemini",
        [
-        1.0,
-        0.0,
-        0.0
-       ]
-      ],
-      [
-       23,
-       "NA",
-       [
-        9.0,
-        3.0,
-        0.3333333333333333
-       ]
-      ],
-      [
-       23,
-       "Instagram/Facebook",
-       [
-        241.0,
-        35.0,
-        0.14522821576763487
-       ]
-      ],
-      [
-       23,
-       "Google(Maps/Search)",
-       [
-        307.0,
-        82.0,
-        0.2671009771986971
-       ]
-      ],
-      [
-       23,
-       "Direct",
-       [
-        108.0,
-        17.0,
-        0.1574074074074074
-       ]
-      ],
-      [
-       23,
-       "Website",
-       [
-        94.0,
-        40.0,
-        0.425531914893617
-       ]
-      ],
-      [
-       23,
-       "Referral",
-       [
-        34.0,
-        17.0,
+        4.0,
+        2.0,
         0.5
        ]
       ],
       [
        23,
+       "NA",
+       [
+        4.0,
+        1.0,
+        0.25
+       ]
+      ],
+      [
+       23,
+       "Instagram/Facebook",
+       [
+        366.0,
+        53.0,
+        0.1448087431693989
+       ]
+      ],
+      [
+       23,
+       "Google(Maps/Search)",
+       [
+        226.0,
+        51.0,
+        0.22566371681415928
+       ]
+      ],
+      [
+       23,
+       "Direct",
+       [
+        270.0,
+        143.0,
+        0.5296296296296297
+       ]
+      ],
+      [
+       23,
+       "Website",
+       [
+        52.0,
+        8.0,
+        0.15384615384615385
+       ]
+      ],
+      [
+       23,
+       "Referral",
+       [
+        112.0,
+        28.0,
+        0.25
+       ]
+      ],
+      [
+       23,
        "AI-Chatgpt/Gemini",
        [
-        1.0,
-        0.0,
-        0.0
+        4.0,
+        2.0,
+        0.5
        ]
       ],
       [
        23,
        "Call",
        [
-        3.0,
-        1.0,
-        0.3333333333333333
+        11.0,
+        6.0,
+        0.5454545454545454
        ]
       ],
       [
        24,
        "NA",
        [
-        11.0,
-        5.0,
-        0.45454545454545453
+        4.0,
+        1.0,
+        0.25
        ]
       ],
       [
        24,
        "Instagram/Facebook",
        [
-        215.0,
-        37.0,
-        0.17209302325581396
+        455.0,
+        66.0,
+        0.14505494505494507
        ]
       ],
       [
        24,
        "Google(Maps/Search)",
        [
-        373.0,
-        102.0,
-        0.2734584450402145
+        217.0,
+        43.0,
+        0.19815668202764977
        ]
       ],
       [
        24,
        "Direct",
        [
-        87.0,
-        12.0,
-        0.13793103448275862
+        247.0,
+        120.0,
+        0.48582995951417
        ]
       ],
       [
        24,
        "Website",
        [
-        98.0,
-        44.0,
-        0.4489795918367347
+        49.0,
+        8.0,
+        0.16326530612244897
        ]
       ],
       [
        24,
        "Referral",
        [
-        38.0,
-        20.0,
-        0.5263157894736842
+        95.0,
+        24.0,
+        0.25263157894736843
        ]
       ],
       [
        24,
        "Call",
        [
-        3.0,
-        1.0,
-        0.3333333333333333
+        13.0,
+        7.0,
+        0.5384615384615384
        ]
       ],
       [
        24,
        "AI-Chatgpt/Gemini",
        [
-        1.0,
-        0.0,
-        0.0
+        5.0,
+        2.0,
+        0.4
        ]
       ],
       [
        18,
        "Other answers",
        [
-        24.0,
-        5.0,
-        0.20833333333333334
+        30.0,
+        16.0,
+        0.5333333333333333
        ]
       ],
       [
        20,
        "Other answers",
        [
-        26.0,
-        6.0,
-        0.23076923076923078
+        32.0,
+        21.0,
+        0.65625
        ]
       ],
       [
        19,
        "Other answers",
        [
-        23.0,
-        5.0,
-        0.21739130434782608
+        25.0,
+        15.0,
+        0.6
        ]
       ],
       [
        21,
        "Other answers",
        [
-        24.0,
-        5.0,
-        0.20833333333333334
+        23.0,
+        13.0,
+        0.5652173913043478
        ]
       ],
       [
        22,
        "Other answers",
        [
-        27.0,
-        6.0,
-        0.2222222222222222
+        30.0,
+        16.0,
+        0.5333333333333333
        ]
       ],
       [
        23,
        "Other answers",
        [
-        27.0,
-        7.0,
-        0.25925925925925924
+        31.0,
+        19.0,
+        0.6129032258064516
        ]
       ],
       [
        24,
        "Other answers",
        [
-        23.0,
-        5.0,
-        0.21739130434782608
+        30.0,
+        20.0,
+        0.6666666666666666
        ]
       ]
      ]
@@ -8848,81 +8962,81 @@
        18,
        "10-20",
        [
-        149.0,
-        124.0,
-        0.8322147651006712
+        423.0,
+        305.0,
+        0.7210401891252955
        ]
       ],
       [
        18,
        "20-30",
        [
-        103.0,
+        143.0,
         51.0,
-        0.49514563106796117
+        0.35664335664335667
        ]
       ],
       [
        18,
        "40-70",
        [
-        31.0,
-        19.0,
-        0.6129032258064516
+        53.0,
+        17.0,
+        0.32075471698113206
        ]
       ],
       [
        18,
        "(not filled in)",
        [
-        96.0,
-        23.0,
-        0.23958333333333334
+        236.0,
+        173.0,
+        0.7330508474576272
        ]
       ],
       [
        18,
        "1-10",
        [
-        28.0,
-        15.0,
-        0.5357142857142857
+        65.0,
+        47.0,
+        0.7230769230769231
        ]
       ],
       [
        18,
        "100-200",
        [
-        13.0,
-        3.0,
-        0.23076923076923078
+        54.0,
+        32.0,
+        0.5925925925925926
        ]
       ],
       [
        18,
        "70-100",
        [
-        46.0,
-        13.0,
-        0.2826086956521739
+        42.0,
+        24.0,
+        0.5714285714285714
        ]
       ],
       [
        18,
        "30-40",
        [
-        91.0,
-        19.0,
-        0.2087912087912088
+        108.0,
+        66.0,
+        0.6111111111111112
        ]
       ],
       [
        18,
        "200-500",
        [
-        17.0,
-        6.0,
-        0.35294117647058826
+        20.0,
+        12.0,
+        0.6
        ]
       ],
       [
@@ -8930,107 +9044,107 @@
        "500+",
        [
         21.0,
-        10.0,
-        0.47619047619047616
+        12.0,
+        0.5714285714285714
        ]
       ],
       [
        18,
        "500+",
        [
-        17.0,
-        8.0,
-        0.47058823529411764
+        22.0,
+        12.0,
+        0.5454545454545454
        ]
       ],
       [
        21,
        "200-500",
        [
-        17.0,
-        6.0,
-        0.35294117647058826
+        19.0,
+        14.0,
+        0.7368421052631579
        ]
       ],
       [
        19,
        "(not filled in)",
        [
-        112.0,
-        21.0,
-        0.1875
+        209.0,
+        126.0,
+        0.6028708133971292
        ]
       ],
       [
        19,
        "10-20",
        [
-        181.0,
-        120.0,
-        0.6629834254143646
+        368.0,
+        223.0,
+        0.6059782608695652
        ]
       ],
       [
        19,
        "20-30",
        [
-        97.0,
-        54.0,
-        0.5567010309278351
+        125.0,
+        43.0,
+        0.344
        ]
       ],
       [
        19,
        "30-40",
        [
-        85.0,
-        21.0,
-        0.24705882352941178
+        111.0,
+        81.0,
+        0.7297297297297297
        ]
       ],
       [
        19,
        "1-10",
        [
-        31.0,
-        20.0,
-        0.6451612903225806
+        59.0,
+        37.0,
+        0.6271186440677966
        ]
       ],
       [
        19,
        "100-200",
        [
-        18.0,
-        4.0,
-        0.2222222222222222
+        54.0,
+        38.0,
+        0.7037037037037037
        ]
       ],
       [
        19,
        "40-70",
        [
-        31.0,
-        18.0,
-        0.5806451612903226
+        53.0,
+        17.0,
+        0.32075471698113206
        ]
       ],
       [
        19,
        "70-100",
        [
-        50.0,
-        11.0,
-        0.22
+        44.0,
+        32.0,
+        0.7272727272727273
        ]
       ],
       [
        19,
        "200-500",
        [
-        23.0,
-        7.0,
-        0.30434782608695654
+        15.0,
+        10.0,
+        0.6666666666666666
        ]
       ],
       [
@@ -9038,132 +9152,132 @@
        "500+",
        [
         20.0,
-        10.0,
-        0.5
+        13.0,
+        0.65
        ]
       ],
       [
        22,
        "500+",
        [
-        22.0,
-        10.0,
-        0.45454545454545453
+        20.0,
+        12.0,
+        0.6
        ]
       ],
       [
        20,
        "(not filled in)",
        [
-        90.0,
-        18.0,
-        0.2
+        187.0,
+        140.0,
+        0.7486631016042781
        ]
       ],
       [
        20,
        "10-20",
        [
-        156.0,
-        110.0,
-        0.7051282051282052
+        429.0,
+        304.0,
+        0.7086247086247086
        ]
       ],
       [
        20,
        "20-30",
        [
-        98.0,
-        56.0,
-        0.5714285714285714
+        134.0,
+        58.0,
+        0.43283582089552236
        ]
       ],
       [
        20,
        "30-40",
        [
-        83.0,
-        20.0,
-        0.24096385542168675
+        110.0,
+        80.0,
+        0.7272727272727273
        ]
       ],
       [
        20,
        "1-10",
        [
-        32.0,
-        22.0,
-        0.6875
+        51.0,
+        35.0,
+        0.6862745098039216
        ]
       ],
       [
        20,
        "100-200",
        [
-        15.0,
-        4.0,
-        0.26666666666666666
+        50.0,
+        34.0,
+        0.68
        ]
       ],
       [
        20,
        "70-100",
        [
-        61.0,
-        15.0,
-        0.2459016393442623
+        52.0,
+        35.0,
+        0.6730769230769231
        ]
       ],
       [
        20,
        "40-70",
        [
-        23.0,
-        12.0,
-        0.5217391304347826
+        55.0,
+        16.0,
+        0.2909090909090909
        ]
       ],
       [
        20,
        "200-500",
        [
-        17.0,
-        5.0,
-        0.29411764705882354
+        20.0,
+        15.0,
+        0.75
        ]
       ],
       [
        24,
        "2000+",
        [
-        3.0,
         1.0,
-        0.3333333333333333
+        1.0,
+        1.0
        ]
       ],
       [
        21,
        "(not filled in)",
        [
-        118.0,
-        25.0,
-        0.211864406779661
+        264.0,
+        204.0,
+        0.7727272727272727
        ]
       ],
       [
        21,
        "30-40",
        [
-        96.0,
-        23.0,
-        0.23958333333333334
+        99.0,
+        69.0,
+        0.696969696969697
        ]
       ],
       [
        21,
        "500+",
        [
-        21.0,
+        20.0,
         null,
         null
        ]
@@ -9181,7 +9295,7 @@
        24,
        "500+",
        [
-        21.0,
+        19.0,
         null,
         null
        ]
@@ -9190,324 +9304,324 @@
        21,
        "50-100",
        [
-        18.0,
-        8.0,
-        0.4444444444444444
+        14.0,
+        2.0,
+        0.14285714285714285
        ]
       ],
       [
        21,
        "10-20",
        [
-        162.0,
-        115.0,
-        0.7098765432098766
+        500.0,
+        305.0,
+        0.61
        ]
       ],
       [
        21,
        "100-200",
        [
-        17.0,
-        5.0,
-        0.29411764705882354
+        43.0,
+        31.0,
+        0.7209302325581395
        ]
       ],
       [
        21,
        "20-30",
        [
-        108.0,
-        60.0,
-        0.5555555555555556
+        156.0,
+        63.0,
+        0.40384615384615385
        ]
       ],
       [
        21,
        "1-10",
        [
-        25.0,
-        17.0,
-        0.68
+        61.0,
+        42.0,
+        0.6885245901639344
        ]
       ],
       [
        21,
        "0-50",
        [
-        326.0,
-        99.0,
-        0.30368098159509205
+        324.0,
+        228.0,
+        0.7037037037037037
        ]
       ],
       [
        21,
        "40-70",
        [
-        25.0,
-        18.0,
-        0.72
+        52.0,
+        16.0,
+        0.3076923076923077
        ]
       ],
       [
        21,
-       "70-100",
-       [
-        51.0,
-        15.0,
-        0.29411764705882354
-       ]
-      ],
-      [
-       22,
-       "(not filled in)",
-       [
-        92.0,
-        20.0,
-        0.21739130434782608
-       ]
-      ],
-      [
-       22,
-       "10-20",
-       [
-        187.0,
-        145.0,
-        0.7754010695187166
-       ]
-      ],
-      [
-       22,
-       "20-30",
-       [
-        123.0,
-        65.0,
-        0.5284552845528455
-       ]
-      ],
-      [
-       22,
-       "30-40",
-       [
-        85.0,
-        19.0,
-        0.2235294117647059
-       ]
-      ],
-      [
-       22,
-       "1-10",
-       [
-        35.0,
-        24.0,
-        0.6857142857142857
-       ]
-      ],
-      [
-       22,
        "70-100",
        [
         43.0,
-        12.0,
-        0.27906976744186046
+        32.0,
+        0.7441860465116279
+       ]
+      ],
+      [
+       22,
+       "(not filled in)",
+       [
+        247.0,
+        153.0,
+        0.6194331983805668
+       ]
+      ],
+      [
+       22,
+       "10-20",
+       [
+        438.0,
+        272.0,
+        0.6210045662100456
+       ]
+      ],
+      [
+       22,
+       "20-30",
+       [
+        134.0,
+        46.0,
+        0.34328358208955223
+       ]
+      ],
+      [
+       22,
+       "30-40",
+       [
+        116.0,
+        74.0,
+        0.6379310344827587
+       ]
+      ],
+      [
+       22,
+       "1-10",
+       [
+        66.0,
+        47.0,
+        0.7121212121212122
+       ]
+      ],
+      [
+       22,
+       "70-100",
+       [
+        39.0,
+        23.0,
+        0.5897435897435898
        ]
       ],
       [
        22,
        "100-200",
        [
-        18.0,
-        5.0,
-        0.2777777777777778
+        41.0,
+        30.0,
+        0.7317073170731707
        ]
       ],
       [
        22,
        "40-70",
        [
-        24.0,
+        59.0,
         16.0,
-        0.6666666666666666
+        0.2711864406779661
        ]
       ],
       [
        22,
        "200-500",
        [
-        20.0,
-        6.0,
-        0.3
+        17.0,
+        13.0,
+        0.7647058823529411
        ]
       ],
       [
        23,
        "(not filled in)",
        [
-        100.0,
-        18.0,
-        0.18
+        179.0,
+        131.0,
+        0.7318435754189944
        ]
       ],
       [
        23,
        "10-20",
        [
-        172.0,
-        137.0,
-        0.7965116279069767
+        478.0,
+        306.0,
+        0.6401673640167364
        ]
       ],
       [
        23,
        "20-30",
        [
-        94.0,
-        44.0,
-        0.46808510638297873
+        139.0,
+        55.0,
+        0.39568345323741005
        ]
       ],
       [
        23,
        "30-40",
        [
-        113.0,
-        26.0,
-        0.23008849557522124
+        136.0,
+        84.0,
+        0.6176470588235294
        ]
       ],
       [
        23,
        "1-10",
        [
-        33.0,
-        21.0,
-        0.6363636363636364
+        62.0,
+        41.0,
+        0.6612903225806451
        ]
       ],
       [
        23,
        "100-200",
        [
-        17.0,
-        4.0,
-        0.23529411764705882
+        58.0,
+        36.0,
+        0.6206896551724138
        ]
       ],
       [
        23,
        "40-70",
        [
-        27.0,
-        14.0,
-        0.5185185185185185
+        53.0,
+        17.0,
+        0.32075471698113206
        ]
       ],
       [
        23,
        "200-500",
        [
-        21.0,
-        6.0,
-        0.2857142857142857
+        16.0,
+        11.0,
+        0.6875
        ]
       ],
       [
        23,
        "70-100",
        [
-        64.0,
-        18.0,
-        0.28125
+        51.0,
+        34.0,
+        0.6666666666666666
        ]
       ],
       [
        23,
        "500+",
        [
-        16.0,
-        7.0,
-        0.4375
+        20.0,
+        11.0,
+        0.55
        ]
       ],
       [
        24,
        "(not filled in)",
        [
-        92.0,
-        17.0,
-        0.18478260869565216
+        233.0,
+        148.0,
+        0.6351931330472103
        ]
       ],
       [
        24,
        "10-20",
        [
-        161.0,
-        119.0,
-        0.7391304347826086
+        434.0,
+        321.0,
+        0.7396313364055299
        ]
       ],
       [
        24,
        "20-30",
        [
-        104.0,
-        62.0,
-        0.5961538461538461
+        138.0,
+        57.0,
+        0.41304347826086957
        ]
       ],
       [
        24,
        "30-40",
        [
-        115.0,
-        23.0,
-        0.2
+        124.0,
+        72.0,
+        0.5806451612903226
        ]
       ],
       [
        24,
        "1-10",
        [
-        26.0,
-        14.0,
-        0.5384615384615384
+        63.0,
+        37.0,
+        0.5873015873015873
        ]
       ],
       [
        24,
        "100-200",
        [
-        18.0,
-        4.0,
-        0.2222222222222222
+        45.0,
+        31.0,
+        0.6888888888888889
        ]
       ],
       [
        24,
        "40-70",
        [
-        26.0,
-        15.0,
-        0.5769230769230769
+        74.0,
+        24.0,
+        0.32432432432432434
        ]
       ],
       [
        24,
        "70-100",
        [
-        61.0,
-        13.0,
-        0.21311475409836064
+        51.0,
+        30.0,
+        0.5882352941176471
        ]
       ],
       [
        24,
        "200-500",
        [
-        21.0,
-        7.0,
-        0.3333333333333333
+        20.0,
+        12.0,
+        0.6
        ]
       ]
      ]
@@ -9565,666 +9679,666 @@
        18,
        "Hubballi",
        [
-        152.0,
-        58.0,
-        0.3815789473684211
+        167.0,
+        97.0,
+        0.5808383233532934
        ]
       ],
       [
        19,
        "Hubballi",
        [
-        169.0,
-        79.0,
-        0.46745562130177515
+        125.0,
+        54.0,
+        0.432
        ]
       ],
       [
        20,
        "Hubballi",
        [
-        150.0,
-        67.0,
-        0.44666666666666666
+        160.0,
+        73.0,
+        0.45625
        ]
       ],
       [
        21,
-       "Hubballi",
-       [
-        170.0,
-        79.0,
-        0.4647058823529412
-       ]
-      ],
-      [
-       22,
-       "Hubballi",
-       [
-        152.0,
-        55.0,
-        0.3618421052631579
-       ]
-      ],
-      [
-       23,
-       "Hubballi",
-       [
-        178.0,
-        69.0,
-        0.38764044943820225
-       ]
-      ],
-      [
-       24,
        "Hubballi",
        [
         158.0,
-        72.0,
-        0.45569620253164556
+        92.0,
+        0.5822784810126582
+       ]
+      ],
+      [
+       22,
+       "Hubballi",
+       [
+        181.0,
+        89.0,
+        0.49171270718232046
+       ]
+      ],
+      [
+       23,
+       "Hubballi",
+       [
+        135.0,
+        79.0,
+        0.5851851851851851
+       ]
+      ],
+      [
+       24,
+       "Hubballi",
+       [
+        132.0,
+        60.0,
+        0.45454545454545453
        ]
       ],
       [
        18,
        "HSR Layout",
        [
-        289.0,
-        213.0,
-        0.7370242214532872
+        313.0,
+        59.0,
+        0.18849840255591055
        ]
       ],
       [
        19,
        "HSR Layout",
        [
-        266.0,
-        194.0,
-        0.7293233082706767
+        233.0,
+        47.0,
+        0.2017167381974249
        ]
       ],
       [
        20,
        "HSR Layout",
        [
-        258.0,
-        176.0,
-        0.6821705426356589
+        281.0,
+        54.0,
+        0.19217081850533807
        ]
       ],
       [
        21,
        "HSR Layout",
        [
-        333.0,
-        220.0,
-        0.6606606606606606
+        274.0,
+        56.0,
+        0.20437956204379562
        ]
       ],
       [
        22,
        "HSR Layout",
        [
-        322.0,
-        241.0,
-        0.7484472049689441
+        293.0,
+        49.0,
+        0.16723549488054607
        ]
       ],
       [
        23,
        "HSR Layout",
        [
-        250.0,
-        193.0,
-        0.772
+        308.0,
+        62.0,
+        0.2012987012987013
        ]
       ],
       [
        24,
        "HSR Layout",
-       [
-        254.0,
-        167.0,
-        0.65748031496063
-       ]
-      ],
-      [
-       18,
-       "Visakhapatnam",
-       [
-        357.0,
-        282.0,
-        0.7899159663865546
-       ]
-      ],
-      [
-       19,
-       "Visakhapatnam",
-       [
-        383.0,
-        301.0,
-        0.7859007832898173
-       ]
-      ],
-      [
-       20,
-       "Visakhapatnam",
        [
         288.0,
-        222.0,
-        0.7708333333333334
+        58.0,
+        0.2013888888888889
+       ]
+      ],
+      [
+       18,
+       "Visakhapatnam",
+       [
+        227.0,
+        119.0,
+        0.5242290748898678
+       ]
+      ],
+      [
+       19,
+       "Visakhapatnam",
+       [
+        252.0,
+        140.0,
+        0.5555555555555556
+       ]
+      ],
+      [
+       20,
+       "Visakhapatnam",
+       [
+        197.0,
+        90.0,
+        0.45685279187817257
        ]
       ],
       [
        21,
        "Visakhapatnam",
        [
-        275.0,
-        206.0,
-        0.7490909090909091
+        238.0,
+        128.0,
+        0.5378151260504201
        ]
       ],
       [
        22,
        "Visakhapatnam",
        [
-        390.0,
-        235.0,
-        0.6025641025641025
+        229.0,
+        121.0,
+        0.5283842794759825
        ]
       ],
       [
        23,
        "Visakhapatnam",
        [
-        265.0,
-        192.0,
-        0.7245283018867924
+        222.0,
+        121.0,
+        0.545045045045045
        ]
       ],
       [
        24,
        "Visakhapatnam",
        [
-        284.0,
-        204.0,
-        0.7183098591549296
+        194.0,
+        83.0,
+        0.42783505154639173
        ]
       ],
       [
        18,
+       "Sahakar Nagar",
+       [
+        730.0,
+        188.0,
+        0.25753424657534246
+       ]
+      ],
+      [
+       19,
+       "Sahakar Nagar",
+       [
+        770.0,
+        180.0,
+        0.23376623376623376
+       ]
+      ],
+      [
+       20,
+       "Sahakar Nagar",
+       [
+        553.0,
+        117.0,
+        0.2115732368896926
+       ]
+      ],
+      [
+       21,
+       "Sahakar Nagar",
+       [
+        560.0,
+        132.0,
+        0.2357142857142857
+       ]
+      ],
+      [
+       22,
+       "Sahakar Nagar",
+       [
+        598.0,
+        150.0,
+        0.2508361204013378
+       ]
+      ],
+      [
+       23,
+       "Sahakar Nagar",
+       [
+        661.0,
+        145.0,
+        0.21936459909228442
+       ]
+      ],
+      [
+       24,
        "Sahakar Nagar",
        [
         603.0,
-        253.0,
-        0.41956882255389716
-       ]
-      ],
-      [
-       19,
-       "Sahakar Nagar",
-       [
-        486.0,
-        164.0,
-        0.3374485596707819
-       ]
-      ],
-      [
-       20,
-       "Sahakar Nagar",
-       [
-        609.0,
-        201.0,
-        0.33004926108374383
-       ]
-      ],
-      [
-       21,
-       "Sahakar Nagar",
-       [
-        437.0,
-        172.0,
-        0.39359267734553777
-       ]
-      ],
-      [
-       22,
-       "Sahakar Nagar",
-       [
-        514.0,
-        162.0,
-        0.3151750972762646
-       ]
-      ],
-      [
-       23,
-       "Sahakar Nagar",
-       [
-        567.0,
-        205.0,
-        0.36155202821869487
-       ]
-      ],
-      [
-       24,
-       "Sahakar Nagar",
-       [
-        529.0,
-        188.0,
-        0.3553875236294896
+        163.0,
+        0.2703150912106136
        ]
       ],
       [
        18,
        "Mysore",
        [
-        246.0,
-        175.0,
-        0.7113821138211383
+        258.0,
+        107.0,
+        0.41472868217054265
        ]
       ],
       [
        19,
        "Mysore",
        [
-        187.0,
-        138.0,
-        0.7379679144385026
+        237.0,
+        107.0,
+        0.45147679324894513
        ]
       ],
       [
        20,
        "Mysore",
        [
-        241.0,
-        169.0,
-        0.7012448132780082
-       ]
-      ],
-      [
-       21,
-       "Mysore",
-       [
-        241.0,
-        177.0,
-        0.7344398340248963
-       ]
-      ],
-      [
-       22,
-       "Mysore",
-       [
-        235.0,
-        187.0,
-        0.7957446808510639
-       ]
-      ],
-      [
-       23,
-       "Mysore",
-       [
-        252.0,
-        166.0,
-        0.6587301587301587
-       ]
-      ],
-      [
-       24,
-       "Mysore",
-       [
-        195.0,
-        148.0,
-        0.7589743589743589
-       ]
-      ],
-      [
-       18,
-       "Bommasandra",
-       [
-        268.0,
-        211.0,
-        0.7873134328358209
-       ]
-      ],
-      [
-       19,
-       "Bommasandra",
-       [
-        262.0,
-        202.0,
-        0.7709923664122137
-       ]
-      ],
-      [
-       20,
-       "Bommasandra",
-       [
-        272.0,
-        189.0,
-        0.6948529411764706
-       ]
-      ],
-      [
-       21,
-       "Bommasandra",
-       [
-        198.0,
-        159.0,
-        0.803030303030303
-       ]
-      ],
-      [
-       22,
-       "Bommasandra",
-       [
-        263.0,
-        220.0,
-        0.8365019011406845
-       ]
-      ],
-      [
-       23,
-       "Bommasandra",
-       [
-        231.0,
-        151.0,
-        0.6536796536796536
-       ]
-      ],
-      [
-       24,
-       "Bommasandra",
-       [
-        200.0,
-        132.0,
-        0.66
-       ]
-      ],
-      [
-       18,
-       "Hoodi(whitefield)",
-       [
-        598.0,
-        325.0,
-        0.5434782608695652
-       ]
-      ],
-      [
-       19,
-       "Hoodi(whitefield)",
-       [
-        649.0,
-        380.0,
-        0.5855161787365177
-       ]
-      ],
-      [
-       20,
-       "Hoodi(whitefield)",
-       [
-        543.0,
-        297.0,
-        0.5469613259668509
-       ]
-      ],
-      [
-       21,
-       "Hoodi(whitefield)",
-       [
-        716.0,
-        482.0,
-        0.6731843575418994
-       ]
-      ],
-      [
-       22,
-       "Hoodi(whitefield)",
-       [
-        630.0,
-        398.0,
-        0.6317460317460317
-       ]
-      ],
-      [
-       23,
-       "Hoodi(whitefield)",
-       [
-        702.0,
-        467.0,
-        0.6652421652421653
-       ]
-      ],
-      [
-       24,
-       "Hoodi(whitefield)",
-       [
-        519.0,
-        272.0,
-        0.5240847784200385
-       ]
-      ],
-      [
-       18,
-       "Jayanagar",
-       [
-        326.0,
-        245.0,
-        0.7515337423312883
-       ]
-      ],
-      [
-       19,
-       "Jayanagar",
-       [
-        339.0,
-        243.0,
-        0.7168141592920354
-       ]
-      ],
-      [
-       20,
-       "Jayanagar",
-       [
-        447.0,
-        330.0,
-        0.738255033557047
-       ]
-      ],
-      [
-       21,
-       "Jayanagar",
-       [
-        453.0,
-        290.0,
-        0.6401766004415012
-       ]
-      ],
-      [
-       22,
-       "Jayanagar",
-       [
-        392.0,
-        311.0,
-        0.7933673469387755
-       ]
-      ],
-      [
-       23,
-       "Jayanagar",
-       [
-        466.0,
-        308.0,
-        0.6609442060085837
-       ]
-      ],
-      [
-       24,
-       "Jayanagar",
-       [
-        337.0,
-        250.0,
-        0.7418397626112759
-       ]
-      ],
-      [
-       18,
-       "Chamrajpet",
-       [
-        635.0,
-        446.0,
-        0.7023622047244095
-       ]
-      ],
-      [
-       19,
-       "Chamrajpet",
-       [
-        660.0,
-        428.0,
-        0.6484848484848484
-       ]
-      ],
-      [
-       20,
-       "Chamrajpet",
-       [
-        766.0,
-        586.0,
-        0.7650130548302873
-       ]
-      ],
-      [
-       21,
-       "Chamrajpet",
-       [
-        743.0,
-        517.0,
-        0.6958277254374159
-       ]
-      ],
-      [
-       22,
-       "Chamrajpet",
-       [
-        855.0,
-        638.0,
-        0.7461988304093568
-       ]
-      ],
-      [
-       23,
-       "Chamrajpet",
-       [
-        655.0,
-        509.0,
-        0.7770992366412214
-       ]
-      ],
-      [
-       24,
-       "Chamrajpet",
-       [
-        857.0,
-        640.0,
-        0.7467911318553092
-       ]
-      ],
-      [
-       18,
-       "Hyderabad - Kondhapur",
-       [
-        1135.0,
         254.0,
-        0.22378854625550662
+        91.0,
+        0.35826771653543305
+       ]
+      ],
+      [
+       21,
+       "Mysore",
+       [
+        185.0,
+        65.0,
+        0.35135135135135137
+       ]
+      ],
+      [
+       22,
+       "Mysore",
+       [
+        219.0,
+        79.0,
+        0.3607305936073059
+       ]
+      ],
+      [
+       23,
+       "Mysore",
+       [
+        204.0,
+        91.0,
+        0.44607843137254904
+       ]
+      ],
+      [
+       24,
+       "Mysore",
+       [
+        213.0,
+        96.0,
+        0.4507042253521127
+       ]
+      ],
+      [
+       18,
+       "Bommasandra",
+       [
+        215.0,
+        91.0,
+        0.4232558139534884
+       ]
+      ],
+      [
+       19,
+       "Bommasandra",
+       [
+        288.0,
+        140.0,
+        0.4861111111111111
+       ]
+      ],
+      [
+       20,
+       "Bommasandra",
+       [
+        225.0,
+        85.0,
+        0.37777777777777777
+       ]
+      ],
+      [
+       21,
+       "Bommasandra",
+       [
+        264.0,
+        102.0,
+        0.38636363636363635
+       ]
+      ],
+      [
+       22,
+       "Bommasandra",
+       [
+        261.0,
+        104.0,
+        0.39846743295019155
+       ]
+      ],
+      [
+       23,
+       "Bommasandra",
+       [
+        234.0,
+        104.0,
+        0.4444444444444444
+       ]
+      ],
+      [
+       24,
+       "Bommasandra",
+       [
+        292.0,
+        126.0,
+        0.4315068493150685
+       ]
+      ],
+      [
+       18,
+       "Hoodi(whitefield)",
+       [
+        589.0,
+        138.0,
+        0.23429541595925296
+       ]
+      ],
+      [
+       19,
+       "Hoodi(whitefield)",
+       [
+        647.0,
+        124.0,
+        0.19165378670788252
+       ]
+      ],
+      [
+       20,
+       "Hoodi(whitefield)",
+       [
+        681.0,
+        160.0,
+        0.23494860499265785
+       ]
+      ],
+      [
+       21,
+       "Hoodi(whitefield)",
+       [
+        647.0,
+        131.0,
+        0.20247295208655333
+       ]
+      ],
+      [
+       22,
+       "Hoodi(whitefield)",
+       [
+        516.0,
+        108.0,
+        0.20930232558139536
+       ]
+      ],
+      [
+       23,
+       "Hoodi(whitefield)",
+       [
+        571.0,
+        129.0,
+        0.22591943957968477
+       ]
+      ],
+      [
+       24,
+       "Hoodi(whitefield)",
+       [
+        522.0,
+        105.0,
+        0.20114942528735633
+       ]
+      ],
+      [
+       18,
+       "Jayanagar",
+       [
+        629.0,
+        151.0,
+        0.24006359300476948
+       ]
+      ],
+      [
+       19,
+       "Jayanagar",
+       [
+        503.0,
+        111.0,
+        0.220675944333996
+       ]
+      ],
+      [
+       20,
+       "Jayanagar",
+       [
+        465.0,
+        102.0,
+        0.21935483870967742
+       ]
+      ],
+      [
+       21,
+       "Jayanagar",
+       [
+        541.0,
+        134.0,
+        0.2476894639556377
+       ]
+      ],
+      [
+       22,
+       "Jayanagar",
+       [
+        622.0,
+        148.0,
+        0.2379421221864952
+       ]
+      ],
+      [
+       23,
+       "Jayanagar",
+       [
+        563.0,
+        136.0,
+        0.24156305506216696
+       ]
+      ],
+      [
+       24,
+       "Jayanagar",
+       [
+        626.0,
+        167.0,
+        0.26677316293929715
+       ]
+      ],
+      [
+       18,
+       "Chamrajpet",
+       [
+        277.0,
+        122.0,
+        0.4404332129963899
+       ]
+      ],
+      [
+       19,
+       "Chamrajpet",
+       [
+        292.0,
+        148.0,
+        0.5068493150684932
+       ]
+      ],
+      [
+       20,
+       "Chamrajpet",
+       [
+        403.0,
+        205.0,
+        0.5086848635235732
+       ]
+      ],
+      [
+       21,
+       "Chamrajpet",
+       [
+        276.0,
+        130.0,
+        0.47101449275362317
+       ]
+      ],
+      [
+       22,
+       "Chamrajpet",
+       [
+        319.0,
+        131.0,
+        0.4106583072100313
+       ]
+      ],
+      [
+       23,
+       "Chamrajpet",
+       [
+        400.0,
+        212.0,
+        0.53
+       ]
+      ],
+      [
+       24,
+       "Chamrajpet",
+       [
+        303.0,
+        161.0,
+        0.5313531353135313
+       ]
+      ],
+      [
+       18,
+       "Hyderabad - Kondhapur",
+       [
+        527.0,
+        182.0,
+        0.34535104364326374
        ]
       ],
       [
        19,
        "Hyderabad - Kondhapur",
        [
-        1177.0,
-        283.0,
-        0.24044180118946473
+        417.0,
+        126.0,
+        0.302158273381295
        ]
       ],
       [
        20,
        "Hyderabad - Kondhapur",
        [
-        1303.0,
-        293.0,
-        0.22486569455103608
+        371.0,
+        132.0,
+        0.3557951482479784
        ]
       ],
       [
        21,
        "Hyderabad - Kondhapur",
        [
-        1117.0,
-        320.0,
-        0.2864816472694718
+        493.0,
+        137.0,
+        0.2778904665314402
        ]
       ],
       [
        22,
        "Hyderabad - Kondhapur",
        [
-        1219.0,
-        295.0,
-        0.24200164068908941
+        478.0,
+        170.0,
+        0.35564853556485354
        ]
       ],
       [
        23,
        "Hyderabad - Kondhapur",
        [
-        1092.0,
-        249.0,
-        0.22802197802197802
-       ]
-      ],
-      [
-       24,
-       "Hyderabad - Kondhapur",
-       [
-        1078.0,
-        275.0,
-        0.25510204081632654
-       ]
-      ],
-      [
-       23,
-       "Chitradurga",
-       [
+        471.0,
         131.0,
-        55.0,
-        0.4198473282442748
+        0.2781316348195329
+       ]
+      ],
+      [
+       24,
+       "Hyderabad - Kondhapur",
+       [
+        458.0,
+        159.0,
+        0.3471615720524017
+       ]
+      ],
+      [
+       23,
+       "Chitradurga",
+       [
+        40.0,
+        9.0,
+        0.225
        ]
       ],
       [
        24,
        "Chitradurga",
        [
-        124.0,
-        48.0,
-        0.3870967741935484
+        53.0,
+        13.0,
+        0.24528301886792453
        ]
       ],
       [
        23,
        "Banjara Hills Hyderabad",
        [
-        243.0,
-        92.0,
-        0.3786008230452675
+        335.0,
+        135.0,
+        0.40298507462686567
        ]
       ],
       [
        24,
        "Banjara Hills Hyderabad",
        [
-        278.0,
-        78.0,
-        0.2805755395683453
+        269.0,
+        99.0,
+        0.3680297397769517
        ]
       ]
      ]
@@ -10298,11 +10412,11 @@
       null,
       null,
       null,
-      14987.0,
-      14984.0,
-      15811.0,
-      18459.0,
-      21804.0
+      13379.0,
+      13302.0,
+      13535.0,
+      12892.0,
+      14935.0
      ],
      "src": {
       "detail": "measure [Total attended chats]",
@@ -10354,11 +10468,11 @@
       null,
       null,
       null,
-      40.249,
-      30.6651,
-      28.7399,
-      36.0496,
-      30.9488
+      28.0888,
+      30.3659,
+      25.9009,
+      35.6732,
+      28.1309
      ],
      "src": {
       "detail": "measure [Response time (min)]",
@@ -10410,11 +10524,11 @@
       null,
       null,
       null,
-      0.5142,
-      0.4846,
-      0.5109,
-      0.4047,
-      0.4134
+      0.5063,
+      0.5469,
+      0.6124,
+      0.5537,
+      0.491
      ],
      "src": {
       "detail": "measure [Conversion Rate (%)]",
@@ -10463,14 +10577,14 @@
       null,
       null,
       null,
-      106652.864,
-      106757.5125,
-      108006.9811,
-      96787.8999,
-      117609.5673,
-      88906.1904,
-      90868.3888,
-      112063.0428
+      53523.5916,
+      59320.7149,
+      50280.3928,
+      44925.7948,
+      42740.8032,
+      54136.2804,
+      52457.749,
+      51688.2532
      ],
      "src": {
       "detail": "measure [Net Conversion]",
@@ -10519,10 +10633,10 @@
       null,
       null,
       null,
-      15013.4994,
-      15997.7928,
-      17294.7136,
-      14751.7307,
+      15495.5355,
+      19574.0336,
+      20175.5072,
+      22827.3149,
       null,
       null,
       null,
@@ -10575,13 +10689,13 @@
       null,
       null,
       null,
-      31005.6444,
-      25388.9064,
-      25429.2638,
-      31871.4553,
-      35323.4425,
-      29940.2421,
-      26751.7634,
+      22237.8919,
+      19216.5803,
+      18677.6356,
+      22260.951,
+      21861.8857,
+      19079.0366,
+      17845.7963,
       null
      ],
      "src": {
@@ -10677,7 +10791,7 @@
       null,
       null,
       null,
-      645.0
+      3602.0
      ],
      "src": {
       "detail": "measure [Total Voice Call]",
@@ -10733,7 +10847,7 @@
       null,
       null,
       null,
-      0.45284272051009566
+      0.3677711463264046
      ],
      "num": [
       null,
@@ -10760,7 +10874,7 @@
       null,
       null,
       null,
-      3409.0
+      1787.0
      ],
      "den": [
       null,
@@ -10787,7 +10901,7 @@
       null,
       null,
       null,
-      7528.0
+      4859.0
      ],
      "src": {
       "detail": "ratio: Incoming calls answered + Outgoing calls answered ÷ Calls",
@@ -10843,7 +10957,7 @@
       null,
       null,
       null,
-      96.0
+      10.0
      ],
      "src": {
       "detail": "measure [Unique Missed Calls]",
@@ -10899,7 +11013,7 @@
       null,
       null,
       null,
-      3.9149
+      1.2646
      ],
      "src": {
       "detail": "AVERAGE(Callyzer[Duration (mins)])",
@@ -10955,7 +11069,7 @@
       null,
       null,
       null,
-      207.0
+      410.0
      ],
      "src": {
       "detail": "measure [Unique Unknown Numbers]",
@@ -11011,7 +11125,7 @@
       null,
       null,
       null,
-      23.0
+      29.0
      ],
      "src": {
       "detail": "measure [Converted Present in POS Count]",
@@ -11067,7 +11181,7 @@
       null,
       null,
       null,
-      1515204.5989
+      717466.1495
      ],
      "src": {
       "detail": "measure [Order Value from POS (Unknown)]",
@@ -11123,7 +11237,7 @@
       null,
       null,
       null,
-      0.4603501544799176
+      0.5574585635359116
      ],
      "num": [
       null,
@@ -11150,7 +11264,7 @@
       null,
       null,
       null,
-      1341.0
+      3027.0
      ],
      "den": [
       null,
@@ -11177,7 +11291,7 @@
       null,
       null,
       null,
-      2913.0
+      5430.0
      ],
      "src": {
       "detail": "ratio: Missed calls called back ÷ Missed calls",
@@ -11251,29 +11365,29 @@
      "values": [
       null,
       null,
-      260915.0,
-      241169.0,
-      256598.0,
-      259724.0,
-      248324.0,
-      192643.0,
-      246530.0,
-      244899.0,
-      223748.0,
-      240893.0,
-      225399.0,
-      225514.0,
-      236167.0,
-      250346.0,
-      241021.0,
-      281995.0,
-      238758.0,
-      269466.0,
-      298382.0,
-      258814.0,
-      309490.0,
-      310458.0,
-      278428.0
+      157661.0,
+      132159.0,
+      139387.0,
+      137924.0,
+      159207.0,
+      172664.0,
+      170595.0,
+      174480.0,
+      225358.0,
+      200863.0,
+      226928.0,
+      212514.0,
+      200056.0,
+      233527.0,
+      249946.0,
+      271637.0,
+      246694.0,
+      230028.0,
+      253857.0,
+      227641.0,
+      265158.0,
+      279539.0,
+      272376.0
      ],
      "src": {
       "detail": "measure [Total Amount Spent for Social Media]",
@@ -11305,31 +11419,31 @@
      "settle": null,
      "settled_to": null,
      "values": [
-      16115.0,
+      11810.0,
       null,
-      12659.0,
-      18578.0,
-      16050.0,
-      16923.0,
-      20403.0,
-      20464.0,
-      20070.0,
-      19389.0,
-      19059.0,
-      21857.0,
-      19782.0,
-      16582.0,
-      17489.0,
-      17306.0,
-      19976.0,
-      21665.0,
-      21405.0,
-      21893.0,
-      28276.0,
-      25203.0,
-      28473.0,
-      26665.0,
-      25102.0
+      12194.0,
+      11574.0,
+      10839.0,
+      13215.0,
+      14642.0,
+      13569.0,
+      13602.0,
+      10682.0,
+      11844.0,
+      11980.0,
+      10886.0,
+      10884.0,
+      10496.0,
+      10051.0,
+      8984.0,
+      10164.0,
+      12828.0,
+      13567.0,
+      12988.0,
+      12422.0,
+      12299.0,
+      11440.0,
+      13463.0
      ],
      "src": {
       "detail": "SUM(Master[Messages])",
@@ -11363,83 +11477,83 @@
      "values": [
       null,
       null,
-      68.84699867549669,
-      69.33857059509918,
-      59.30494213324992,
-      72.36905045351475,
-      62.644445147012334,
-      74.08360108548169,
-      72.55216988416988,
-      70.38322060766183,
-      73.12971908763507,
-      65.543161830691,
-      70.28689934640524,
-      75.8881162214266,
-      60.58067352941177,
-      58.80936791314837,
-      65.04739168299587,
-      67.00398966165413,
-      59.77917506444809,
-      61.22396598030439,
-      74.15953701211305,
-      64.56729111229377,
-      59.775267935578334,
-      60.45769478617458,
-      68.36535236938032
+      44.11931444759207,
+      52.95407199100112,
+      54.20154838709677,
+      57.43334226031066,
+      45.632312267657994,
+      43.047293012331174,
+      53.8503536977492,
+      48.6731778425656,
+      56.462662154540325,
+      48.38381528046421,
+      47.18406832298136,
+      43.58754584681769,
+      56.714880668257756,
+      50.17877141458639,
+      49.107319587628865,
+      49.053199037883346,
+      54.02549190535492,
+      54.95886067708333,
+      49.63669724770642,
+      45.169620628334314,
+      48.59160900604064,
+      55.86613129381772,
+      48.6125278551532
      ],
      "num": [
       null,
       null,
-      259897.42,
-      237692.62,
-      189597.9,
-      255318.01,
-      198144.38,
-      272998.07,
-      281865.18,
-      266400.49,
-      304585.28,
-      219110.79,
-      268847.39,
-      275549.75,
-      205974.29,
-      243764.83,
-      298762.67,
-      285168.98,
-      255077.74,
-      205161.51,
-      275502.68,
-      242643.88,
-      204132.54,
-      206402.57,
-      225058.74
+      77870.59,
+      94152.34,
+      109216.12,
+      107228.05,
+      61375.46,
+      73309.54,
+      83737.3,
+      83474.5,
+      100108.3,
+      100057.73,
+      91159.62,
+      80811.31,
+      95054.14,
+      102515.23,
+      95268.2,
+      81575.47,
+      86764.94,
+      84416.81,
+      81156.0,
+      76201.15,
+      88485.32,
+      87653.96,
+      69807.59
      ],
      "den": [
-      3821.0,
+      1663.0,
       null,
-      3775.0,
-      3428.0,
-      3197.0,
-      3528.0,
-      3163.0,
-      3685.0,
-      3885.0,
-      3785.0,
-      4165.0,
-      3343.0,
-      3825.0,
-      3631.0,
-      3400.0,
-      4145.0,
-      4593.0,
-      4256.0,
-      4267.0,
-      3351.0,
-      3715.0,
-      3758.0,
-      3415.0,
-      3414.0,
-      3292.0
+      1765.0,
+      1778.0,
+      2015.0,
+      1867.0,
+      1345.0,
+      1703.0,
+      1555.0,
+      1715.0,
+      1773.0,
+      2068.0,
+      1932.0,
+      1854.0,
+      1676.0,
+      2043.0,
+      1940.0,
+      1663.0,
+      1606.0,
+      1536.0,
+      1635.0,
+      1687.0,
+      1821.0,
+      1569.0,
+      1436.0
      ],
      "src": {
       "detail": "ratio: Ad spend ÷ Leads (messages)",
@@ -11471,31 +11585,31 @@
      "settle": null,
      "settled_to": null,
      "values": [
-      0.2306,
-      0.2365,
-      0.2273,
-      0.2333,
-      0.2644,
-      0.1879,
-      0.273,
-      0.2049,
-      0.1899,
-      0.2579,
-      0.2395,
-      0.2365,
-      0.2067,
-      0.2592,
-      0.2149,
-      0.2541,
-      0.2076,
-      0.2398,
-      0.2468,
-      0.221,
-      0.2311,
-      0.1925,
-      0.2463,
-      0.2508,
-      0.2007
+      0.5761,
+      0.5539,
+      0.5795,
+      0.5053,
+      0.5756,
+      0.6447,
+      0.4681,
+      0.5331,
+      0.6483,
+      0.6703,
+      0.4531,
+      0.5912,
+      0.5924,
+      0.6399,
+      0.5559,
+      0.4796,
+      0.5177,
+      0.6105,
+      0.614,
+      0.4962,
+      0.5947,
+      0.5979,
+      0.5982,
+      0.455,
+      0.5495
      ],
      "src": {
       "detail": "measure [CTR %]",
@@ -11583,31 +11697,31 @@
      "settle": null,
      "settled_to": null,
      "values": [
-      0.5153,
-      0.6963,
-      0.704,
-      0.5029,
-      0.5514,
-      0.5111,
-      0.5525,
-      0.5117,
-      0.6105,
-      0.5519,
-      0.5641,
-      0.6037,
-      0.5816,
-      0.6839,
-      0.6678,
-      0.5185,
-      0.5453,
-      0.4925,
-      0.5713,
-      0.517,
-      0.6615,
-      0.6819,
-      0.7347,
-      0.5418,
-      0.4995
+      0.4842,
+      0.441,
+      0.5533,
+      0.4739,
+      0.5783,
+      0.4778,
+      0.5275,
+      0.5819,
+      0.4384,
+      0.5659,
+      0.4286,
+      0.6084,
+      0.4196,
+      0.5645,
+      0.4908,
+      0.4517,
+      0.4963,
+      0.5183,
+      0.5004,
+      0.4398,
+      0.5228,
+      0.4766,
+      0.6149,
+      0.4938,
+      0.5046
      ],
      "src": {
       "detail": "measure [Profile Visit Rate]",
@@ -11639,31 +11753,31 @@
      "settle": null,
      "settled_to": null,
      "values": [
-      24229014.0,
-      19970859.0,
-      21988197.0,
-      19279960.0,
-      21129407.0,
-      21019965.0,
-      19326214.0,
-      21192357.0,
-      23193545.0,
-      23331745.0,
-      22143058.0,
-      20741152.0,
-      25944503.0,
-      22176633.0,
-      28021586.0,
-      28994421.0,
-      25546415.0,
-      30685588.0,
-      28300295.0,
-      29688370.0,
-      25199198.0,
-      25643978.0,
-      21563998.0,
-      23798664.0,
-      25712376.0
+      8916273.0,
+      10796713.0,
+      10426502.0,
+      8219608.0,
+      8335997.0,
+      8422911.0,
+      9944916.0,
+      7933475.0,
+      8781345.0,
+      11123617.0,
+      9638207.0,
+      8073120.0,
+      10532197.0,
+      9285783.0,
+      8308002.0,
+      9312244.0,
+      10854113.0,
+      8873536.0,
+      8484631.0,
+      6918614.0,
+      6412187.0,
+      6127332.0,
+      6094372.0,
+      7206529.0,
+      6512616.0
      ],
      "src": {
       "detail": "measure [Paid reach]",
@@ -11695,31 +11809,31 @@
      "settle": null,
      "settled_to": null,
      "values": [
-      3454751.0,
-      3606014.0,
-      3929097.0,
-      4662268.0,
-      4416254.0,
-      4489316.0,
-      4299378.0,
-      4703346.0,
-      3981489.0,
-      4400541.0,
-      3909591.0,
-      3926745.0,
-      4038127.0,
-      3447937.0,
-      4439789.0,
-      3703739.0,
-      3756434.0,
-      3781088.0,
-      4226622.0,
-      3777030.0,
-      4089601.0,
-      3743210.0,
-      3944842.0,
-      4586537.0,
-      4444396.0
+      5119940.0,
+      4984877.0,
+      4480997.0,
+      4176167.0,
+      4589120.0,
+      4760232.0,
+      4286654.0,
+      3961577.0,
+      3984018.0,
+      3497904.0,
+      3420731.0,
+      4198980.0,
+      3534029.0,
+      4047982.0,
+      4117048.0,
+      4738396.0,
+      4658033.0,
+      5119157.0,
+      4582628.0,
+      5512976.0,
+      5792118.0,
+      5742168.0,
+      4695805.0,
+      5286644.0,
+      5800484.0
      ],
      "src": {
       "detail": "measure [Organic reach]",
@@ -11754,11 +11868,9 @@
       null,
       null,
       null,
-      20921.0,
+      32291.0,
       null,
-      19137.0,
-      null,
-      null,
+      40544.0,
       null,
       null,
       null,
@@ -11768,13 +11880,15 @@
       null,
       null,
       null,
-      15738.0,
       null,
-      14565.0,
-      17133.0,
-      12382.0,
-      15389.0,
-      14816.0,
+      null,
+      38230.0,
+      null,
+      56351.0,
+      57579.0,
+      58192.0,
+      71429.0,
+      81673.0,
       null
      ],
      "src": {
@@ -11851,20 +11965,20 @@
       null,
       null,
       null,
-      32.0,
-      33.0,
-      38.0,
-      37.0,
+      53.0,
+      46.0,
+      50.0,
+      56.0,
+      61.0,
+      60.0,
+      55.0,
+      47.0,
+      58.0,
+      61.0,
+      47.0,
       41.0,
-      36.0,
-      44.0,
-      46.0,
-      46.0,
-      37.0,
-      42.0,
-      46.0,
-      42.0,
-      39.0
+      50.0,
+      46.0
      ],
      "src": {
       "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\"",
@@ -11909,20 +12023,20 @@
       null,
       null,
       null,
-      0.4735,
-      0.557,
-      0.5961,
-      0.6046,
-      0.4597,
-      0.493,
-      0.666,
-      0.5379,
-      0.5456,
-      0.5343,
-      0.6066,
-      0.6166,
-      0.5963,
-      0.5405
+      0.3573,
+      0.2853,
+      0.3596,
+      0.3472,
+      0.2556,
+      0.3426,
+      0.2431,
+      0.3261,
+      0.338,
+      0.3242,
+      0.3067,
+      0.3383,
+      0.2591,
+      0.3055
      ],
      "src": {
       "detail": "measure [Net Attrition %]",
@@ -11995,20 +12109,20 @@
       null,
       null,
       null,
-      0.4033,
-      0.5436,
-      0.5465,
-      0.5119,
-      0.5516,
-      0.4544,
-      0.5233,
-      0.413,
-      0.5055,
-      0.5004,
-      0.5416,
-      0.5222,
-      0.5307,
-      0.418
+      0.3326,
+      0.411,
+      0.3905,
+      0.4218,
+      0.3989,
+      0.3945,
+      0.4434,
+      0.4268,
+      0.3895,
+      0.353,
+      0.4443,
+      0.3599,
+      0.319,
+      0.3541
      ],
      "src": {
       "detail": "measure [Net Retention %]",
@@ -12051,20 +12165,20 @@
       null,
       null,
       null,
-      30.0,
-      34.0,
-      34.0,
-      33.0,
-      27.0,
-      24.0,
-      27.0,
-      28.0,
-      21.0,
-      26.0,
-      23.0,
-      26.0,
-      25.0,
-      23.0
+      42.0,
+      54.0,
+      40.0,
+      43.0,
+      57.0,
+      54.0,
+      47.0,
+      52.0,
+      52.0,
+      47.0,
+      54.0,
+      52.0,
+      51.0,
+      45.0
      ],
      "src": {
       "detail": "measure [New Joiners Count]",
@@ -12107,20 +12221,20 @@
       null,
       null,
       null,
-      13.0,
-      12.0,
-      12.0,
-      13.0,
-      13.0,
-      15.0,
-      13.0,
-      15.0,
-      13.0,
-      17.0,
-      16.0,
-      19.0,
-      17.0,
-      17.0
+      5.0,
+      5.0,
+      5.0,
+      4.0,
+      5.0,
+      4.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      5.0,
+      6.0,
+      5.0,
+      6.0
      ],
      "src": {
       "detail": "measure [Early Resigned Employee Count]",
@@ -12203,162 +12317,162 @@
       [
        11,
        "HR",
-       3.0
+       6.0
       ],
       [
        12,
        "HR",
-       4.0
+       6.0
       ],
       [
        13,
        "HR",
-       4.0
+       7.0
       ],
       [
        14,
        "HR",
-       4.0
+       6.0
       ],
       [
        15,
        "HR",
-       3.0
+       6.0
       ],
       [
        16,
        "HR",
-       3.0
+       7.0
       ],
       [
        17,
        "HR",
-       3.0
+       6.0
       ],
       [
        18,
        "HR",
-       3.0
+       7.0
       ],
       [
        19,
        "HR",
-       3.0
+       6.0
       ],
       [
        13,
        "IT",
-       4.0
+       7.0
       ],
       [
        11,
        "Management and Digital Mkt",
-       8.0
+       5.0
       ],
       [
        12,
        "Management and Digital Mkt",
-       8.0
+       4.0
       ],
       [
        13,
        "Management and Digital Mkt",
-       9.0
+       3.0
       ],
       [
        14,
        "Management and Digital Mkt",
-       6.0
+       3.0
       ],
       [
        15,
        "Management and Digital Mkt",
-       8.0
+       4.0
       ],
       [
        16,
        "Management and Digital Mkt",
-       9.0
+       4.0
       ],
       [
        17,
        "Management and Digital Mkt",
-       9.0
+       4.0
       ],
       [
        18,
        "Management and Digital Mkt",
-       8.0
+       3.0
       ],
       [
        19,
        "Management and Digital Mkt",
-       7.0
+       5.0
       ],
       [
        20,
        "Management and Digital Mkt",
-       8.0
+       5.0
       ],
       [
        21,
        "Management and Digital Mkt",
-       8.0
+       4.0
       ],
       [
        22,
        "Management and Digital Mkt",
-       8.0
+       5.0
       ],
       [
        23,
        "Management and Digital Mkt",
-       8.0
+       3.0
       ],
       [
        24,
        "Management and Digital Mkt",
-       6.0
+       4.0
       ],
       [
        11,
        "Wholesale/Operation Mgt Head",
-       6.0
+       8.0
       ],
       [
        12,
        "Wholesale/Operation Mgt Head",
-       7.0
+       6.0
       ],
       [
        13,
        "Wholesale/Operation Mgt Head",
-       6.0
+       8.0
       ],
       [
        14,
        "Wholesale/Operation Mgt Head",
-       6.0
+       7.0
       ],
       [
        15,
        "Wholesale/Operation Mgt Head",
-       7.0
+       8.0
       ],
       [
        16,
        "Wholesale/Operation Mgt Head",
-       5.0
+       6.0
       ],
       [
        17,
        "Wholesale/Operation Mgt Head",
-       5.0
+       7.0
       ],
       [
        18,
        "Wholesale/Operation Mgt Head",
-       5.0
+       8.0
       ],
       [
        19,
@@ -12368,12 +12482,12 @@
       [
        20,
        "Wholesale/Operation Mgt Head",
-       6.0
+       7.0
       ],
       [
        21,
        "Wholesale/Operation Mgt Head",
-       6.0
+       8.0
       ],
       [
        22,
@@ -12388,42 +12502,42 @@
       [
        24,
        "Wholesale/Operation Mgt Head",
-       6.0
+       7.0
       ],
       [
        20,
        "HR",
-       3.0
+       5.0
       ],
       [
        21,
        "HR",
-       3.0
+       6.0
       ],
       [
        22,
        "HR",
-       4.0
+       5.0
       ],
       [
        23,
        "HR",
-       4.0
+       7.0
       ],
       [
        24,
        "HR",
-       4.0
+       7.0
       ],
       [
        14,
        "IT",
-       3.0
+       5.0
       ],
       [
        11,
        "Digital Marketing",
-       7.0
+       8.0
       ],
       [
        11,
@@ -12433,37 +12547,37 @@
       [
        12,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        13,
        "Wholesale",
-       3.0
+       6.0
       ],
       [
        14,
        "Wholesale",
-       3.0
+       6.0
       ],
       [
        15,
        "Wholesale",
-       4.0
+       6.0
       ],
       [
        16,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        17,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        18,
        "Wholesale",
-       3.0
+       5.0
       ],
       [
        19,
@@ -12473,32 +12587,32 @@
       [
        20,
        "Wholesale",
-       5.0
+       6.0
       ],
       [
        11,
        "Retail",
-       7.0
+       6.0
       ],
       [
        24,
        "Digital Marketing",
-       7.0
+       8.0
       ],
       [
        12,
        "Retail",
-       7.0
+       6.0
       ],
       [
        13,
        "Retail",
-       9.0
+       5.0
       ],
       [
        14,
        "Retail",
-       9.0
+       5.0
       ],
       [
        15,
@@ -12508,102 +12622,102 @@
       [
        16,
        "Retail",
-       9.0
+       6.0
       ],
       [
        17,
        "Retail",
-       8.0
+       6.0
       ],
       [
        18,
        "Retail",
-       9.0
+       7.0
       ],
       [
        19,
        "Retail",
-       7.0
+       6.0
       ],
       [
        20,
        "Retail",
-       8.0
+       6.0
       ],
       [
        21,
        "Retail",
-       9.0
+       7.0
       ],
       [
        22,
        "Retail",
-       7.0
+       5.0
       ],
       [
        23,
        "Retail",
-       8.0
+       5.0
       ],
       [
        24,
        "Retail",
-       9.0
+       6.0
       ],
       [
        11,
        "Accounts",
-       7.0
+       10.0
       ],
       [
        12,
        "Accounts",
-       7.0
+       8.0
       ],
       [
        13,
        "Accounts",
-       8.0
+       7.0
       ],
       [
        14,
        "Accounts",
-       7.0
+       9.0
       ],
       [
        15,
-       "Accounts",
-       7.0
-      ],
-      [
-       16,
-       "Accounts",
-       7.0
-      ],
-      [
-       17,
        "Accounts",
        8.0
       ],
       [
+       16,
+       "Accounts",
+       7.0
+      ],
+      [
+       17,
+       "Accounts",
+       10.0
+      ],
+      [
        15,
        "IT",
-       4.0
+       7.0
       ],
       [
        16,
        "IT",
-       3.0
+       7.0
       ],
       [
        17,
        "IT",
-       4.0
+       6.0
       ],
       [
        12,
        "Digital Marketing",
-       6.0
+       8.0
       ],
       [
        13,
@@ -12613,77 +12727,77 @@
       [
        14,
        "Digital Marketing",
-       7.0
+       6.0
       ],
       [
        21,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        22,
        "Wholesale",
-       4.0
+       6.0
       ],
       [
        23,
        "Wholesale",
-       4.0
+       6.0
       ],
       [
        24,
        "Wholesale",
-       4.0
+       5.0
       ],
       [
        18,
-       "Accounts",
-       7.0
-      ],
-      [
-       19,
-       "Accounts",
-       7.0
-      ],
-      [
-       20,
-       "Accounts",
-       8.0
-      ],
-      [
-       21,
-       "Accounts",
-       7.0
-      ],
-      [
-       22,
        "Accounts",
        9.0
       ],
       [
-       23,
+       19,
        "Accounts",
        8.0
       ],
       [
+       20,
+       "Accounts",
+       8.0
+      ],
+      [
+       21,
+       "Accounts",
+       8.0
+      ],
+      [
+       22,
+       "Accounts",
+       10.0
+      ],
+      [
+       23,
+       "Accounts",
+       9.0
+      ],
+      [
        18,
        "IT",
-       3.0
+       5.0
       ],
       [
        19,
        "IT",
-       3.0
+       6.0
       ],
       [
        20,
        "IT",
-       4.0
+       7.0
       ],
       [
        21,
        "IT",
-       4.0
+       5.0
       ],
       [
        15,
@@ -12693,7 +12807,7 @@
       [
        16,
        "Digital Marketing",
-       7.0
+       8.0
       ],
       [
        17,
@@ -12703,7 +12817,7 @@
       [
        18,
        "Digital Marketing",
-       6.0
+       7.0
       ],
       [
        24,
@@ -12713,42 +12827,42 @@
       [
        22,
        "IT",
-       3.0
+       5.0
       ],
       [
        19,
        "Digital Marketing",
-       5.0
+       8.0
       ],
       [
        23,
        "IT",
-       4.0
+       7.0
       ],
       [
        24,
        "IT",
-       4.0
+       6.0
       ],
       [
        20,
        "Digital Marketing",
-       6.0
+       7.0
       ],
       [
        21,
        "Digital Marketing",
-       5.0
+       6.0
       ],
       [
        22,
        "Digital Marketing",
-       6.0
+       7.0
       ],
       [
        23,
        "Digital Marketing",
-       6.0
+       8.0
       ]
      ]
     },
@@ -12768,57 +12882,57 @@
       [
        11,
        "Corporate",
-       6.0
+       5.0
       ],
       [
        11,
        "HSR Layout",
-       7.0
+       4.0
       ],
       [
        12,
        "HSR Layout",
-       7.0
+       4.0
       ],
       [
        13,
        "HSR Layout",
-       7.0
+       4.0
       ],
       [
        14,
        "HSR Layout",
-       6.0
+       4.0
       ],
       [
        15,
        "HSR Layout",
-       7.0
+       5.0
       ],
       [
        16,
        "HSR Layout",
-       5.0
+       4.0
       ],
       [
        17,
        "HSR Layout",
-       6.0
+       4.0
       ],
       [
        18,
        "HSR Layout",
-       6.0
+       5.0
       ],
       [
        19,
        "HSR Layout",
-       7.0
+       5.0
       ],
       [
        20,
        "HSR Layout",
-       7.0
+       4.0
       ],
       [
        21,
@@ -12828,17 +12942,17 @@
       [
        22,
        "HSR Layout",
-       7.0
+       4.0
       ],
       [
        23,
        "HSR Layout",
-       6.0
+       5.0
       ],
       [
        24,
        "HSR Layout",
-       6.0
+       4.0
       ],
       [
        21,
@@ -12848,7 +12962,7 @@
       [
        22,
        "Jayanagar",
-       5.0
+       4.0
       ],
       [
        23,
@@ -12863,92 +12977,92 @@
       [
        20,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        23,
        "Sahakar Nagar",
-       5.0
+       6.0
       ],
       [
        24,
        "Sahakar Nagar",
-       4.0
+       6.0
       ],
       [
        14,
        "Mysore",
-       2.0
+       5.0
       ],
       [
        15,
        "Mysore",
-       3.0
+       5.0
       ],
       [
        16,
        "Mysore",
-       2.0
+       6.0
       ],
       [
        17,
        "Mysore",
-       3.0
+       6.0
       ],
       [
        18,
        "Mysore",
-       3.0
+       4.0
       ],
       [
        19,
        "Mysore",
-       2.0
+       4.0
       ],
       [
        20,
        "Mysore",
-       3.0
+       4.0
       ],
       [
        21,
        "Mysore",
-       3.0
+       5.0
       ],
       [
        22,
        "Mysore",
-       2.0
+       5.0
       ],
       [
        23,
        "Mysore",
-       3.0
+       5.0
       ],
       [
        24,
        "Mysore",
-       2.0
+       4.0
       ],
       [
        12,
        "Corporate",
-       7.0
+       6.0
       ],
       [
        21,
        "Kondapur (hyderabad)",
-       4.0
+       6.0
       ],
       [
        13,
        "Corporate",
-       7.0
+       5.0
       ],
       [
        22,
        "Kondapur (hyderabad)",
-       3.0
+       7.0
       ],
       [
        14,
@@ -12958,22 +13072,22 @@
       [
        23,
        "Kondapur (hyderabad)",
-       4.0
+       8.0
       ],
       [
        15,
        "Corporate",
-       7.0
+       6.0
       ],
       [
        16,
        "Corporate",
-       7.0
+       5.0
       ],
       [
        17,
        "Corporate",
-       7.0
+       5.0
       ],
       [
        18,
@@ -12983,127 +13097,127 @@
       [
        19,
        "Corporate",
-       8.0
+       5.0
       ],
       [
        20,
        "Corporate",
-       8.0
+       6.0
       ],
       [
        14,
        "Chamarajpet",
-       3.0
+       5.0
       ],
       [
        15,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        21,
        "Corporate",
-       7.0
+       5.0
       ],
       [
        16,
        "Chamarajpet",
-       3.0
+       4.0
       ],
       [
        17,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        22,
        "Corporate",
-       8.0
+       6.0
       ],
       [
        23,
        "Corporate",
-       8.0
+       4.0
       ],
       [
        20,
        "Chamarajpet",
-       3.0
+       5.0
       ],
       [
        24,
        "Corporate",
-       8.0
+       5.0
       ],
       [
        11,
        "Vizag",
-       7.0
+       4.0
       ],
       [
        12,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        13,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        14,
        "Vizag",
-       7.0
+       4.0
       ],
       [
        15,
        "Vizag",
-       7.0
+       5.0
       ],
       [
        16,
        "Vizag",
-       8.0
+       5.0
       ],
       [
        17,
        "Vizag",
-       8.0
+       4.0
       ],
       [
        18,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        19,
        "Vizag",
-       6.0
+       5.0
       ],
       [
        20,
        "Vizag",
-       6.0
+       3.0
       ],
       [
        21,
        "Vizag",
-       8.0
+       5.0
       ],
       [
        22,
        "Vizag",
-       8.0
+       5.0
       ],
       [
        23,
        "Vizag",
-       8.0
+       4.0
       ],
       [
        24,
        "Vizag",
-       6.0
+       4.0
       ],
       [
        11,
@@ -13128,17 +13242,17 @@
       [
        15,
        "Jayanagar",
-       4.0
+       3.0
       ],
       [
        16,
        "Jayanagar",
-       4.0
+       3.0
       ],
       [
        17,
        "Jayanagar",
-       4.0
+       3.0
       ],
       [
        18,
@@ -13153,17 +13267,17 @@
       [
        20,
        "Jayanagar",
-       5.0
+       3.0
       ],
       [
        19,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        22,
        "Sahakar Nagar",
-       5.0
+       7.0
       ],
       [
        24,
@@ -13173,102 +13287,102 @@
       [
        11,
        "Mysore",
-       3.0
+       6.0
       ],
       [
        12,
        "Mysore",
-       2.0
+       4.0
       ],
       [
        13,
        "Mysore",
-       2.0
+       6.0
       ],
       [
        11,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        12,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        13,
        "Chamarajpet",
-       2.0
+       4.0
       ],
       [
        18,
        "Chamarajpet",
-       3.0
+       4.0
       ],
       [
        19,
        "Chamarajpet",
-       2.0
+       6.0
       ],
       [
        21,
        "Chamarajpet",
-       2.0
+       5.0
       ],
       [
        22,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        23,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        24,
        "Chamarajpet",
-       3.0
+       6.0
       ],
       [
        13,
        "Kondapur (hyderabad)",
-       4.0
+       8.0
       ],
       [
        14,
        "Kondapur (hyderabad)",
-       5.0
+       7.0
       ],
       [
        15,
        "Kondapur (hyderabad)",
-       4.0
+       7.0
       ],
       [
        16,
        "Kondapur (hyderabad)",
-       4.0
+       8.0
       ],
       [
        17,
        "Kondapur (hyderabad)",
-       5.0
+       7.0
       ],
       [
        18,
        "Kondapur (hyderabad)",
-       3.0
+       8.0
       ],
       [
        21,
        "Sahakar Nagar",
-       5.0
+       6.0
       ],
       [
        23,
        "Bommasandra",
-       6.0
+       5.0
       ],
       [
        16,
@@ -13278,12 +13392,12 @@
       [
        17,
        "Hoodi Whitefield",
-       3.0
+       5.0
       ],
       [
        18,
        "Hoodi Whitefield",
-       4.0
+       6.0
       ],
       [
        19,
@@ -13293,42 +13407,42 @@
       [
        20,
        "Hoodi Whitefield",
-       4.0
+       5.0
       ],
       [
        21,
        "Hoodi Whitefield",
-       4.0
+       5.0
       ],
       [
        22,
        "Hoodi Whitefield",
-       3.0
+       6.0
       ],
       [
        23,
        "Hoodi Whitefield",
-       3.0
+       5.0
       ],
       [
        24,
        "Hoodi Whitefield",
-       3.0
+       6.0
       ],
       [
        12,
        "Hubbali",
-       5.0
+       4.0
       ],
       [
        13,
        "Hubbali",
-       7.0
+       6.0
       ],
       [
        14,
        "Hubbali",
-       6.0
+       5.0
       ],
       [
        15,
@@ -13343,12 +13457,12 @@
       [
        17,
        "Hubbali",
-       7.0
+       6.0
       ],
       [
        18,
        "Hubbali",
-       7.0
+       6.0
       ],
       [
        19,
@@ -13358,17 +13472,17 @@
       [
        20,
        "Hubbali",
-       7.0
+       5.0
       ],
       [
        21,
        "Hubbali",
-       7.0
+       4.0
       ],
       [
        22,
        "Hubbali",
-       7.0
+       5.0
       ],
       [
        23,
@@ -13378,42 +13492,42 @@
       [
        24,
        "Hubbali",
-       5.0
+       6.0
       ],
       [
        11,
        "Kamaksipalya",
-       7.0
+       6.0
       ],
       [
        12,
        "Kamaksipalya",
-       7.0
+       5.0
       ],
       [
        13,
        "Kamaksipalya",
-       7.0
+       5.0
       ],
       [
        14,
        "Kamaksipalya",
-       7.0
+       5.0
       ],
       [
        15,
        "Kamaksipalya",
-       7.0
+       4.0
       ],
       [
        16,
        "Kamaksipalya",
-       7.0
+       4.0
       ],
       [
        17,
        "Kamaksipalya",
-       6.0
+       5.0
       ],
       [
        18,
@@ -13423,7 +13537,7 @@
       [
        19,
        "Kamaksipalya",
-       7.0
+       6.0
       ],
       [
        20,
@@ -13433,27 +13547,27 @@
       [
        21,
        "Kamaksipalya",
-       7.0
+       5.0
       ],
       [
        22,
        "Kamaksipalya",
-       5.0
+       6.0
       ],
       [
        23,
        "Kamaksipalya",
-       7.0
-      ],
-      [
-       24,
-       "Kamaksipalya",
        5.0
       ],
       [
        24,
+       "Kamaksipalya",
+       6.0
+      ],
+      [
+       24,
        "Kondapur (hyderabad)",
-       4.0
+       6.0
       ]
      ]
     },
@@ -13473,142 +13587,142 @@
       [
        11,
        "Female",
-       29.0
+       14.0
       ],
       [
        11,
        "Male",
-       15.0
+       32.0
       ],
       [
        12,
        "Female",
-       24.0
+       19.0
       ],
       [
        13,
        "Female",
-       22.0
-      ],
-      [
-       12,
-       "Male",
-       20.0
-      ],
-      [
-       14,
-       "Female",
-       22.0
-      ],
-      [
-       14,
-       "Male",
-       20.0
-      ],
-      [
-       15,
-       "Male",
-       16.0
-      ],
-      [
-       15,
-       "Female",
-       31.0
-      ],
-      [
-       16,
-       "Female",
-       25.0
-      ],
-      [
-       17,
-       "Female",
-       31.0
-      ],
-      [
-       16,
-       "Male",
-       22.0
-      ],
-      [
-       17,
-       "Male",
-       20.0
-      ],
-      [
-       18,
-       "Female",
-       28.0
-      ],
-      [
-       19,
-       "Female",
-       26.0
-      ],
-      [
-       20,
-       "Female",
-       26.0
-      ],
-      [
-       21,
-       "Female",
-       22.0
-      ],
-      [
-       20,
-       "Male",
-       18.0
-      ],
-      [
-       22,
-       "Female",
-       23.0
-      ],
-      [
-       23,
-       "Female",
-       27.0
-      ],
-      [
-       24,
-       "Female",
-       30.0
-      ],
-      [
-       13,
-       "Male",
-       18.0
-      ],
-      [
-       18,
-       "Male",
-       16.0
-      ],
-      [
-       19,
-       "Male",
        17.0
       ],
       [
+       12,
+       "Male",
+       31.0
+      ],
+      [
+       14,
+       "Female",
+       17.0
+      ],
+      [
+       14,
+       "Male",
+       32.0
+      ],
+      [
+       15,
+       "Male",
+       25.0
+      ],
+      [
+       15,
+       "Female",
+       16.0
+      ],
+      [
+       16,
+       "Female",
+       17.0
+      ],
+      [
+       17,
+       "Female",
+       16.0
+      ],
+      [
+       16,
+       "Male",
+       27.0
+      ],
+      [
+       17,
+       "Male",
+       24.0
+      ],
+      [
+       18,
+       "Female",
+       18.0
+      ],
+      [
+       19,
+       "Female",
+       16.0
+      ],
+      [
+       20,
+       "Female",
+       16.0
+      ],
+      [
+       21,
+       "Female",
+       14.0
+      ],
+      [
+       20,
+       "Male",
+       34.0
+      ],
+      [
+       22,
+       "Female",
+       17.0
+      ],
+      [
+       23,
+       "Female",
+       14.0
+      ],
+      [
+       24,
+       "Female",
+       19.0
+      ],
+      [
+       13,
+       "Male",
+       26.0
+      ],
+      [
+       18,
+       "Male",
+       32.0
+      ],
+      [
+       19,
+       "Male",
+       28.0
+      ],
+      [
        21,
        "Male",
-       16.0
+       32.0
       ],
       [
        22,
        "Male",
-       15.0
+       33.0
       ],
       [
        23,
        "Male",
-       18.0
+       30.0
       ],
       [
        24,
        "Male",
-       20.0
+       31.0
       ]
      ]
     }
@@ -13619,37 +13733,29 @@
  "fb": {
   "source": "rules",
   "period": "November 2026",
-  "overall_summary": "November 2026: across 8 departments, 14 KPIs are better than usual, 14 steady and 12 worse (mixed: some better, some worse than usual). Store: More walk-ins but lower conversion vs October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: a selling question, not footfall. Social: Ad spend fell 10.3% to ₹2,78,428 and Leads (messages) fell 5.9% to 25,102. Support: Chats answered rose 18.1% to 21,804 and Chats that became orders % rose 2.1% to 41.3%. Logistics: Average delivery time is worse than usual (16.8 days vs a usual 15.2 days). 38 items are listed under Data housekeeping.",
+  "overall_summary": "November 2026: across 8 departments, 13 KPIs are better than usual, 19 steady and 8 worse (mixed: some better, some worse than usual). Store: More walk-ins but lower conversion vs October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: a selling question, not footfall. Social: Ad spend fell 2.6% to ₹2,72,376 while Leads (messages) rose 17.7% to 13,463. Support: Chats answered rose 15.8% to 14,935 while Chats that became orders % fell 11.3% to 49.1%. Logistics: Average delivery time is worse than usual (16.8 days vs a usual 15.2 days). 40 items are listed under Data housekeeping.",
   "top_priorities": [
-   "Social Media Ads · Profile visit rate · 50.0% vs usual 65.3% (−23.5%) · lowest since April 2026 · down 7.8% from October's 54.2%",
    "Store Sales (POS) · Conversion rate · 60.5% vs usual 73.3% (−17.5%) · lowest on record · down 20.0% from October's 75.6%",
    "Store Sales (POS) · Sales from WhatsApp campaigns · ₹32,90,586 vs usual ₹39,81,532 (−17.4%) · lowest since June 2026 · down 0.9% from October's ₹33,19,801",
    "Store Sales (POS) · WhatsApp messages delivered % · 61.1% vs usual 73.8% (−17.3%) · lowest since June 2026 · down 11.6% from October's 69.0%",
-   "Social Media Ads · Ad click rate · 20.1% vs usual 23.0% (−12.7%) · down 20.0% from October's 25.1%",
+   "Customer Support · Chats that became orders % · 49.1% vs usual 57.1% (−14.0%) · lowest on record · down 11.3% from October's 55.4%",
    "Store Sales (POS) · Customers who ordered · 664 vs usual 753 (−11.8%) · lowest on record · down 9.0% from October's 730",
-   "Customer Support · Chats that became orders % · 41.3% vs usual 46.7% (−11.4%) · up 2.1% from October's 40.5%",
-   "Social Media Ads · Cost per lead · ₹68 vs usual ₹62 (+10.8%) · highest since July 2026 · up 13.1% from October's ₹60",
    "Store Sales (POS) · Average order value · ₹18,451 vs usual ₹20,664 (−10.7%) · lowest on record · down 4.0% from October's ₹19,210",
    "Logistics · Average delivery time · 16.8 days vs usual 15.2 days (+10.4%) · highest since July 2026 · up 10.3% from October's 15.2 days",
-   "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312",
-   "Social Media Ads · Leads (messages) · 25,102 vs usual 26,780 (−6.3%) · lowest since June 2026 · down 5.9% from October's 26,665"
+   "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312"
   ],
   "priority_groups": [
    {
     "title": "Worse than usual",
     "items": [
-     "Social Media Ads · Profile visit rate · 50.0% vs usual 65.3% (−23.5%) · lowest since April 2026 · down 7.8% from October's 54.2%",
      "Store Sales (POS) · Conversion rate · 60.5% vs usual 73.3% (−17.5%) · lowest on record · down 20.0% from October's 75.6%",
      "Store Sales (POS) · Sales from WhatsApp campaigns · ₹32,90,586 vs usual ₹39,81,532 (−17.4%) · lowest since June 2026 · down 0.9% from October's ₹33,19,801",
      "Store Sales (POS) · WhatsApp messages delivered % · 61.1% vs usual 73.8% (−17.3%) · lowest since June 2026 · down 11.6% from October's 69.0%",
-     "Social Media Ads · Ad click rate · 20.1% vs usual 23.0% (−12.7%) · down 20.0% from October's 25.1%",
+     "Customer Support · Chats that became orders % · 49.1% vs usual 57.1% (−14.0%) · lowest on record · down 11.3% from October's 55.4%",
      "Store Sales (POS) · Customers who ordered · 664 vs usual 753 (−11.8%) · lowest on record · down 9.0% from October's 730",
-     "Customer Support · Chats that became orders % · 41.3% vs usual 46.7% (−11.4%) · up 2.1% from October's 40.5%",
-     "Social Media Ads · Cost per lead · ₹68 vs usual ₹62 (+10.8%) · highest since July 2026 · up 13.1% from October's ₹60",
      "Store Sales (POS) · Average order value · ₹18,451 vs usual ₹20,664 (−10.7%) · lowest on record · down 4.0% from October's ₹19,210",
      "Logistics · Average delivery time · 16.8 days vs usual 15.2 days (+10.4%) · highest since July 2026 · up 10.3% from October's 15.2 days",
-     "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312",
-     "Social Media Ads · Leads (messages) · 25,102 vs usual 26,780 (−6.3%) · lowest since June 2026 · down 5.9% from October's 26,665"
+     "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312"
     ]
    }
   ],
@@ -13658,38 +13764,31 @@
    "Store Sales (POS) · Walk-ins · 4,266 vs usual 3,458 (+23.4%) · best month on record · up 42.5% from October's 2,993",
    "Store Sales (POS) · Budget won · ₹1,64,47,172 vs usual ₹1,41,51,633 (+16.2%) · down 1.7% from October's ₹1,67,33,277",
    "Production Workflow · Jobs cancelled · 134 vs usual 159 (−15.7%) · best month on record · down 23.0% from October's 174",
-   "Customer Support · Website sales (net) · ₹1,12,063 vs usual ₹99,128 (+13.0%) · up 23.3% from October's ₹90,868",
    "Store Sales (POS) · Budget captured % · 68.1% vs usual 60.5% (+12.6%) · best month on record · up 11.1% from October's 61.3%",
-   "HR · Staff leaving % · 54.0% vs usual 60.7% (−10.9%) · best month since July 2026 · down 9.4% from October's 59.6%",
+   "Social Media Ads · Leads (messages) · 13,463 vs usual 12,054 (+11.7%) · best month since June 2026 · up 17.7% from October's 11,440",
+   "Social Media Ads · People reached without ads · 58,00,484 vs usual 52,41,539 (+10.7%) · best month on record · up 9.7% from October's 52,86,644",
    "Store Sales (POS) · Store sales (₹) · ₹97,91,165 vs usual ₹88,51,391 (+10.6%) · best month since July 2026 · up 18.6% from October's ₹82,57,229",
-   "Social Media Ads · People reached by ads · 2,57,12,376 vs usual 2,36,68,880 (+8.6%) · best month since June 2026 · up 8.0% from October's 2,37,98,664",
-   "Social Media Ads · People reached without ads · 44,44,396 vs usual 40,91,530 (+8.6%) · down 3.1% from October's 45,86,537",
+   "Customer Support · Average reply time · 28.1 min vs usual 30.6 min (−8.2%) · down 21.1% from October's 35.7 min",
    "Store Sales (POS) · Customer budget · ₹1,37,54,971 vs usual ₹1,27,63,010 (+7.8%) · up 9.9% from October's ₹1,25,19,407",
    "Store Sales (POS) · Google listing → walk-in % · 63.6% vs usual 59.4% (+7.0%) · up 12.4% from October's 56.6%",
    "Store Sales (POS) · Google listing walk-ins · 978 vs usual 915 (+6.9%) · best month since March 2026 · up 8.1% from October's 905",
    "Logistics · Shipping cost per shipment (domestic) · ₹231 vs usual ₹245 (−5.4%) · best month since March 2026 · down 9.2% from October's ₹255"
   ],
   "cross_department_insights": [
-   "Spend vs results (change vs October): Ad spend fell 10.3% to ₹2,78,428 and Leads (messages) fell 5.9% to 25,102; Cost per lead rose 13.1% to ₹68.",
-   "Reach vs leads (change vs October): People reached by ads rose 8.0% to 2,57,12,376 while Leads (messages) fell 5.9% to 25,102.",
-   "Support load vs outcome (change vs October): Chats answered rose 18.1% to 21,804; Chats that became orders % rose 2.1% to 41.3% and Average reply time fell 14.1% to 30.9 min.",
-   "Ads vs store footfall (change vs October): Leads (messages) fell 5.9% to 25,102 while Walk-ins rose 42.5% to 4,266; Store sales (₹) rose 18.6% to ₹97,91,165.",
+   "Spend vs results (change vs October): Ad spend fell 2.6% to ₹2,72,376 while Leads (messages) rose 17.7% to 13,463; Cost per lead fell 13.0% to ₹49.",
+   "Reach vs leads (change vs October): People reached by ads fell 9.6% to 65,12,616 while Leads (messages) rose 17.7% to 13,463.",
+   "Support load vs outcome (change vs October): Chats answered rose 15.8% to 14,935; Chats that became orders % fell 11.3% to 49.1% and Average reply time fell 21.1% to 28.1 min.",
+   "Ads vs store footfall (change vs October): Leads (messages) rose 17.7% to 13,463 and Walk-ins rose 42.5% to 4,266; Store sales (₹) rose 18.6% to ₹97,91,165.",
    "Store: More walk-ins but lower conversion vs October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: a selling question, not footfall.",
    "Store: Budget captured 68.1%, up from 61.3% in October, usual level 60.5% (budget won ÷ the budget walk-ins gave).",
-   "Store: Branch conversion ranges from 37.5% (Hubballi) to 79.8% (Chamrajpet) among branches with 20+ walk-ins.",
-   "Store: Biggest branch move in store sales vs October: Chamrajpet ₹14,37,511 (down 21.6% from ₹18,34,075).",
-   "Store: Walk-ins from Referral convert best (52.6%), Direct worst (13.8%).",
-   "Store: Staff: 19 executives attended 10+ customers; the top executive converts 72.5%, the median 46.7%, the lowest 18.5%.",
-   "Store: Missing data: 50.8% of walk-ins have no lead source and 37.5% of walk-ins have no budget band, which hides where customers come from and what they want to spend.",
-   "Furthest from its usual level, the wrong way: Social Media Ads · Profile visit rate 50.0% vs a usual 65.3% (−23.5%)."
+   "Store: Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
+   "Store: Biggest branch move in store sales vs October: Chamrajpet ₹18,24,504 (down 23.5% from ₹23,86,384).",
+   "Store: Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
+   "Store: Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
+   "Store: Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend.",
+   "Furthest from its usual level, the wrong way: Store Sales (POS) · Conversion rate 60.5% vs a usual 73.3% (−17.5%)."
   ],
   "action_plan": [
-   {
-    "priority": "High",
-    "department": "Social Media Ads",
-    "action": "Investigate Profile visit rate: 50.0% vs a usual 65.3% (−23.5%).",
-    "owner": "Marketing head"
-   },
    {
     "priority": "Medium",
     "department": "Logistics",
@@ -13735,26 +13834,8 @@
    {
     "priority": "Medium",
     "department": "Customer Support",
-    "action": "Investigate Chats that became orders %: 41.3% vs a usual 46.7% (−11.4%).",
+    "action": "Investigate Chats that became orders %: 49.1% vs a usual 57.1% (−14.0%).",
     "owner": "Support lead"
-   },
-   {
-    "priority": "Medium",
-    "department": "Social Media Ads",
-    "action": "Investigate Ad click rate: 20.1% vs a usual 23.0% (−12.7%).",
-    "owner": "Marketing head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Social Media Ads",
-    "action": "Investigate Cost per lead: ₹68 vs a usual ₹62 (+10.8%).",
-    "owner": "Marketing head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Social Media Ads",
-    "action": "Investigate Leads (messages): 25,102 vs a usual 26,780 (−6.3%).",
-    "owner": "Marketing head"
    }
   ],
   "sections": {
@@ -13858,14 +13939,16 @@
      {
       "title": "Fix in the source data (Alert report)",
       "owner": "Store manager",
-      "count": 6,
+      "count": 8,
       "items": [
-       "Orders missing in POS: 199 (up 2.6% from October's 194)",
-       "Orders still to be added: 10 (unchanged from October's 10)",
-       "Cancellations without reason: 22 (down 4.3% from October's 23)",
-       "Orders with wrong order ID: 6 (unchanged from October's 6)",
-       "Walk-ins with lead source missing (%): 50.8% (down 7.1% from October's 54.7%)",
-       "Walk-ins with budget band blank (%): 37.5% (up 0.2% from October's 37.5%)"
+       "Orders missing in POS: 138 (down 0.7% from October's 139)",
+       "Missing orders with reason given: 46 (up 17.9% from October's 39)",
+       "Missing orders awaiting reason: 1 (unchanged from October's 1)",
+       "Orders still to be added: 107 (down 15.1% from October's 126)",
+       "Cancelled orders: 23 (down 4.2% from October's 24)",
+       "Orders with wrong order ID: 3 (unchanged from October's 3)",
+       "Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%)",
+       "Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%)"
       ]
      },
      {
@@ -13904,13 +13987,13 @@
    "Customer Support": {
     "summary": "Better 1 · Steady 1 · Worse 1: Mixed: some better, some worse than usual.",
     "went_well": [
-     "Website sales (net) ₹1,12,063, above its usual level of ₹99,128 (+13.0%); up 23.3% from October's ₹90,868."
+     "Average reply time 28.1 min, below its usual level of 30.6 min (−8.2%); down 21.1% from October's 35.7 min."
     ],
     "needs_attention": [
-     "Chats that became orders % 41.3%, below its usual level of 46.7% (−11.4%); up 2.1% from October's 40.5%."
+     "Chats that became orders % 49.1%, below its usual level of 57.1% (−14.0%); lowest on record; down 11.3% from October's 55.4%."
     ],
     "recommendations": [
-     "Chats that became orders % 41.3% vs a usual 46.7% (−11.4%), with Chats answered +18.1% vs October: is the chat volume affecting follow-up? Review with Support lead."
+     "Chats that became orders % 49.1% vs a usual 57.1% (−14.0%), with Chats answered +15.8% vs October: is the chat volume affecting follow-up? Review with Support lead."
     ],
     "housekeeping": [
      {
@@ -13955,23 +14038,13 @@
     ]
    },
    "Social Media Ads": {
-    "summary": "Better 2 · Steady 1 · Worse 4: Mostly worse than usual.",
+    "summary": "Better 2 · Steady 4 · Worse 0: Better than usual, nothing below its usual level.",
     "went_well": [
-     "People reached by ads 2,57,12,376, above its usual level of 2,36,68,880 (+8.6%); best month since June 2026; up 8.0% from October's 2,37,98,664.",
-     "People reached without ads 44,44,396, above its usual level of 40,91,530 (+8.6%); down 3.1% from October's 45,86,537."
+     "Leads (messages) 13,463, above its usual level of 12,054 (+11.7%); best month since June 2026; up 17.7% from October's 11,440.",
+     "People reached without ads 58,00,484, above its usual level of 52,41,539 (+10.7%); best month on record; up 9.7% from October's 52,86,644."
     ],
-    "needs_attention": [
-     "Profile visit rate 50.0%, below its usual level of 65.3% (−23.5%); lowest since April 2026; down 7.8% from October's 54.2%.",
-     "Ad click rate 20.1%, below its usual level of 23.0% (−12.7%); down 20.0% from October's 25.1%.",
-     "Cost per lead ₹68, above its usual level of ₹62 (+10.8%); highest since July 2026; up 13.1% from October's ₹60.",
-     "Leads (messages) 25,102, below its usual level of 26,780 (−6.3%); lowest since June 2026; down 5.9% from October's 26,665."
-    ],
-    "recommendations": [
-     "Profile visit rate 50.0% vs a usual 65.3% (−23.5%), with People reached by ads +8.0% vs October: review which posts and ads bring profile visits with Marketing head.",
-     "Ad click rate 20.1% vs a usual 23.0% (−12.7%), with People reached by ads +8.0% vs October: review the ad creatives and audiences with Marketing head.",
-     "Cost per lead ₹68 vs a usual ₹62 (+10.8%), with Ad spend −10.3% vs October and Leads (messages) −5.9% vs October: review where the spend went with Marketing head.",
-     "Leads (messages) 25,102 vs a usual 26,780 (−6.3%), with Ad spend −10.3% vs October: review the campaigns and audiences with Marketing head."
-    ],
+    "needs_attention": [],
+    "recommendations": [],
     "housekeeping": [
      {
       "title": "Confirm against Power BI",
@@ -13992,10 +14065,8 @@
     ]
    },
    "HR": {
-    "summary": "Better 1 · Steady 2 · Worse 0: Better than usual, nothing below its usual level.",
-    "went_well": [
-     "Staff leaving % 54.0%, below its usual level of 60.7% (−10.9%); best month since July 2026; down 9.4% from October's 59.6%."
-    ],
+    "summary": "Better 0 · Steady 4 · Worse 0: Holding steady: everything at its usual level.",
+    "went_well": [],
     "needs_attention": [],
     "recommendations": [],
     "housekeeping": [
@@ -14022,14 +14093,16 @@
    {
     "title": "Fix in the source data (Alert report)",
     "owner": "Store manager",
-    "count": 6,
+    "count": 8,
     "items": [
-     "Store Sales (POS) · Orders missing in POS: 199 (up 2.6% from October's 194)",
-     "Store Sales (POS) · Orders still to be added: 10 (unchanged from October's 10)",
-     "Store Sales (POS) · Cancellations without reason: 22 (down 4.3% from October's 23)",
-     "Store Sales (POS) · Orders with wrong order ID: 6 (unchanged from October's 6)",
-     "Store Sales (POS) · Walk-ins with lead source missing (%): 50.8% (down 7.1% from October's 54.7%)",
-     "Store Sales (POS) · Walk-ins with budget band blank (%): 37.5% (up 0.2% from October's 37.5%)"
+     "Store Sales (POS) · Orders missing in POS: 138 (down 0.7% from October's 139)",
+     "Store Sales (POS) · Missing orders with reason given: 46 (up 17.9% from October's 39)",
+     "Store Sales (POS) · Missing orders awaiting reason: 1 (unchanged from October's 1)",
+     "Store Sales (POS) · Orders still to be added: 107 (down 15.1% from October's 126)",
+     "Store Sales (POS) · Cancelled orders: 23 (down 4.2% from October's 24)",
+     "Store Sales (POS) · Orders with wrong order ID: 3 (unchanged from October's 3)",
+     "Store Sales (POS) · Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%)",
+     "Store Sales (POS) · Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%)"
     ]
    },
    {

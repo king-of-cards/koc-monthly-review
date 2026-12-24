@@ -476,3 +476,18 @@ def test_a_check_against_another_kpi_compares_the_last_3_months():
     assert {c["result"] for c in cross_checks(result) if c["month"] == "2026-11"} == {"no value"}
     md = to_verify_markdown(result)
     assert md.count("gap note") == 1                                  # one note, not one per month
+
+
+def test_a_check_against_several_kpis_compares_with_their_sum():
+    from koc_review.config import KPI
+    from koc_review.powerbi.fetch import _kpi_record, cross_checks
+
+    def k(key, values, checks=None):
+        r = _kpi_record(KPI(name=key, key=key, page="Alert report", measure="M", date_column="D[Date]"))
+        return r | {"values": values, "checks": checks or []}
+    result = {"months": ["2026-09", "2026-10", "2026-11"], "end": "2026-11", "departments": [{
+        "name": "Store", "report": "POS", "breakdowns": [], "segments": [], "error": None, "kpis": [
+            k("missing", [10, 50, 46], [{"kpi": ["reason", "pending", "to_add"], "label": "sum"}]),
+            k("reason", [5, 30, 38]), k("pending", [5, 10, 8]), k("to_add", [None, 11, 0])]}]}
+    got = {c["month"]: c["result"] for c in cross_checks(result)}
+    assert got == {"2026-09": "no value", "2026-10": "MISMATCH (ours − theirs = -1, -2.0%)", "2026-11": "match"}
