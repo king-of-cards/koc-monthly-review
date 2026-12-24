@@ -3,10 +3,13 @@
 Tables
   runs          id, month, started_at, finished_at, status, feedback_source, feedback_model, errors
                 status: running | ok | partial | failed | superseded
-  kpi_values    run_id, dept, kpi, kpi_key, month, value, num, den, usual, vs_usual, status, basis
-                (the report month's value of every KPI; num/den for ratio KPIs; status is the trend
-                word: better | steady | worse | up | down, or why there is none)
-                basis 'usual' = compared with the KPI's usual level (from schema 2 on);
+  kpi_values    run_id, dept, kpi, kpi_key, month, value, num, den, base, change_pct, status, basis
+                (the report month's value of every KPI; num/den for ratio KPIs; base = the value of
+                the month it is compared with and change_pct the change; status is the trend word:
+                better | steady | worse | up | down | same, or why there is none)
+                basis 'prev' / 'ly' / 'custom' = compared with last month / the same month last year /
+                a chosen month (schema 3 on; the usual / vs_usual columns stay empty);
+                basis 'usual' = a schema 2 row, compared with an average of earlier months;
                 basis 'target' = a row from before schema 2, when KPIs had targets: those rows keep
                 their target, target_source, status (good/watch/bad) and points columns.
   dept_summary  run_id, dept ('overall' for the whole company), better, steady, worse, up, down,
@@ -14,8 +17,8 @@ Tables
   scores        legacy (before schema 2): run_id, dept, score, points, count. Kept, never written.
   feedback      run_id, json (the written feedback, whichever source produced it)
 
-Schema 2 (PRAGMA user_version = 2): the old columns and tables stay as they were, so no past data is
-lost; the first connect that upgrades a database also copies it to koc_review.pre-v2.db.
+Schema 3 (PRAGMA user_version = 3): the old columns and tables stay as they were, so no past data is
+lost; the first connect that upgrades a database also copies it to koc_review.pre-v<N>.db.
 
 Re-running a month replaces that month's data: when a run finishes ok or partial, earlier runs
 of the same month are marked superseded and their kpi_values / dept_summary / scores / feedback rows
@@ -38,7 +41,7 @@ from ..paths import OUTPUT_DIR
 HISTORY_DIR = OUTPUT_DIR / "history"          # git-ignored (backend/output/*)
 DB_FILE = HISTORY_DIR / "koc_review.db"
 FINAL_STATUSES = ("ok", "partial", "failed")
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -75,7 +78,9 @@ CREATE INDEX IF NOT EXISTS kpi_values_run ON kpi_values(run_id);
 # (table, column, type) added by schema 2; rows written before keep NULL here
 NEW_COLUMNS = (("runs", "feedback_model", "TEXT"), ("kpi_values", "kpi_key", "TEXT"),
                ("kpi_values", "usual", "REAL"), ("kpi_values", "vs_usual", "REAL"),
-               ("kpi_values", "basis", "TEXT"))
+               ("kpi_values", "basis", "TEXT"),
+               # schema 3: compared with another month (last month by default), no average
+               ("kpi_values", "base", "REAL"), ("kpi_values", "change_pct", "REAL"))
 
 
 def _now() -> str:
@@ -89,7 +94,7 @@ def migrate(con: sqlite3.Connection, db: Path | None = None) -> bool:
         return False
     had_data = con.execute("SELECT COUNT(*) FROM runs").fetchone()[0] > 0
     if had_data and db is not None and db.exists():
-        backup = db.with_name(db.stem + ".pre-v2" + db.suffix)
+        backup = db.with_name(db.stem + f".pre-v{SCHEMA_VERSION}" + db.suffix)
         if not backup.exists():
             con.commit()
             shutil.copy2(db, backup)
@@ -152,10 +157,10 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
         for d, rd in zip(data["depts"], res["depts"]):
             for k, r in zip(d["kpis"], rd["kpis"]):
                 con.execute(
-                    "INSERT INTO kpi_values (run_id, dept, kpi, kpi_key, month, value, num, den, usual, vs_usual, "
-                    "status, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'usual')",
+                    "INSERT INTO kpi_values (run_id, dept, kpi, kpi_key, month, value, num, den, base, change_pct, "
+                    "status, basis) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (run_id, d["name"], k["name"], k.get("key"), month, r["value"], _at(k.get("num"), i),
-                     _at(k.get("den"), i), r.get("usual"), r.get("vs_usual"), r["state"]))
+                     _at(k.get("den"), i), r.get("base"), r.get("delta_pct"), r["state"], res.get("compare") or "prev"))
             summary_row(d["name"], rd["summary"])
         summary_row("overall", res["summary"])
         if fb is not None:
@@ -185,6 +190,29 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
     return snap
 
 
+def stored_feedback(month_keys: list[str], skip: str | None = None, snapshot_dir: Path | None = None,
+                    db: Path = DB_FILE) -> dict[str, dict]:
+    """The written feedback saved for earlier runs, by month key, for the dashboard's Month dropdown.
+    Only feedback in the current shape (format 3: compared with another month, no averages) is used;
+    a month that was never run, or was run with an older format, has none. `skip` (the run month) is
+    left out: its feedback is the one just written."""
+    snap_dir = snapshot_dir or db.parent
+    out = {}
+    for key in month_keys:
+        if key == skip:
+            continue
+        snap = snap_dir / f"{key}.json"
+        if not snap.exists():
+            continue
+        try:
+            fb = (json.loads(snap.read_text(encoding="utf-8")).get("data") or {}).get("fb")
+        except (OSError, ValueError):
+            continue
+        if isinstance(fb, dict) and fb.get("format") == 3:
+            out[key] = fb
+    return out
+
+
 def update_run(run_id: int, status: str, errors: list[str] | None = None, db: Path = DB_FILE) -> None:
     """Change a run's status and errors afterwards (e.g. the email failed after the data was saved)."""
     if status not in FINAL_STATUSES:
@@ -209,7 +237,7 @@ def list_runs(db: Path = DB_FILE) -> list[dict]:
 
 def overall_text(r: dict) -> str:
     if r.get("better") is not None:
-        return f"Better {r['better']} · Steady {r['steady']} · Worse {r['worse']}"
+        return f"{r['better']} better · {r['steady']} same · {r['worse']} worse"
     if r.get("legacy_score") is not None:
         return f"old score {r['legacy_score']}/100"
     return "—"
@@ -218,7 +246,7 @@ def overall_text(r: dict) -> str:
 def format_runs(runs: list[dict]) -> str:
     if not runs:
         return f"No runs yet ({DB_FILE} is empty or missing)."
-    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall (vs usual level)':32}  {'Feedback':16}  "
+    lines = [f"{'Run':>4}  {'Month':7}  {'Status':10}  {'Overall (vs last month)':32}  {'Feedback':16}  "
              f"{'AI model':22}  Started (UTC)", "-" * 122]
     for r in runs:
         lines.append(f"{r['id']:>4}  {r['month']:7}  {r['status']:10}  {overall_text(r):32}  "

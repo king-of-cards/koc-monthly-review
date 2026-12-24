@@ -63,15 +63,16 @@ def test_rules_feedback(fetched, tmp_path):
     fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
     assert fb["source"].startswith("rules")
     assert fb["period"] == "November 2026"
-    assert fb["overall_summary"].startswith("November 2026: across 2 departments, 1 number was better than usual, "
-                                            "2 about the same and 0 worse")
-    assert fb["in_30_seconds"] and len(fb["in_30_seconds"]) <= 5 and isinstance(fb["act_on"], list)
+    assert fb["format"] == 3 and fb["compared_with"] == "October 2026"
+    assert fb["in_30_seconds"][0].startswith("November 2026 compared with October 2026: 2 better, 1 about the same and 0 worse")
+    assert 1 <= len(fb["in_30_seconds"]) <= 5 and isinstance(fb["needs_work"], list)
     assert "target" not in json.dumps(fb).lower()
     assert set(fb["sections"]) == {"Shop", "Missing"}
     # a source error is housekeeping, not an action
     errors = next(g for g in fb["housekeeping"] if g["title"] == "Problem reading the data – fix in Power BI")
     assert any("Broken" in h for h in errors["items"])
-    assert not any("Broken" in a["action"] for a in fb["action_plan"])
+    assert not any("Broken" in x["text"] for x in fb["needs_work"])
+    assert any("Broken" in t for t in fb["data_to_fix"])
 
 
 def test_sample_keeps_structure_but_not_numbers(fetched, tmp_path):

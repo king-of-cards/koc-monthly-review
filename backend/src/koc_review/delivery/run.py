@@ -241,7 +241,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.info("Pilot run (REPORT_PILOT=true): emails and dashboard are labelled as a pilot")
         res = analyze_period(data, i, i, "prev")
         rr.summary = summary_text(res["summary"])
-        log.info("Overall, compared with the last 3 months: %s (%s)", rr.summary, res["summary"]["verdict"])
+        log.info("Overall, compared with %s: %s (%s)", data["months_full"][res["compare_range"][0]] if res.get("compare_range") and res["compare_range"][0] >= 0 else "nothing", rr.summary, res["summary"]["verdict"])
         for rd in res["depts"]:
             log.info("  %s: %s", rd["name"], summary_text(rd["summary"]))
 
@@ -265,7 +265,12 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("Feedback by %s", fb["source"])
 
         # 5. dashboard
-        rr.dashboard = render_dashboard(data, out_dir / "reports" / f"{month}-dashboard.html", template)
+        # the written feedback of earlier months that were run, for the Month dropdown (not saved in the snapshot)
+        stored = history.stored_feedback(data["month_keys"], skip=month, db=db)
+        if stored:
+            log.info("Written feedback of earlier runs in the page: %s", ", ".join(sorted(stored)))
+        rr.dashboard = render_dashboard({**data, "feedback_by_month": stored},
+                                        out_dir / "reports" / f"{month}-dashboard.html", template)
         log.info("Dashboard: %s", rr.dashboard)
 
         # 6. history

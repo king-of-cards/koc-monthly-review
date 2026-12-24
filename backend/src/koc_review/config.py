@@ -37,7 +37,7 @@ MAX_HEADLINE = 5
 # in_month: date in the month; up_to_month_end: everything up to the month end;
 # snapshot: no date filter, today's value, shown for the last fetched month only
 DATE_FILTERS = {"in_month", "up_to_month_end", "snapshot"}
-DEFAULT_STEADY_PCT = 5.0        # within ±5% of the usual level = Steady
+DEFAULT_STEADY_PCT = 5.0        # within ±5% of the comparison month = About the same
 # Fields that belonged to the old target-based scoring: refused with a clear message.
 REMOVED_FIELDS = ("target", "target_source", "target_basis", "warn_pct", "ask_target")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -93,7 +93,7 @@ class KPI:
     tip: str = ""                           # one line: what this means (dashboard tooltip)
     format: str = "number"
     direction: str = "higher"               # higher | lower | neutral
-    steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the usual level = Steady
+    steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the comparison month = About the same
     measure: str | None = None              # Power BI measure name
     dax: str | None = None                  # scalar DAX expression (aggregate)
     # --- Power BI source and placement ---
@@ -119,7 +119,7 @@ class KPI:
     settle_months: int = 0                  # a month is judged only once it is this many months old
     priority: bool = False                  # key KPI: listed first (max 3 per department)
     headline: bool = False                  # one of the department's 3-5 headline numbers on the dashboard
-    action: str = ""                        # why it matters / what to do, shown when it is worse than usual
+    action: str = ""                        # why it matters / what to do, shown when it got worse
     notice: str = ""                        # hidden helper: a note shown when its month value is above 0
     checks: list[dict] = field(default_factory=list)   # verify.md cross-checks (see `check` in kpis.yaml)
     note: str = ""
@@ -289,7 +289,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
     old = [f for f in REMOVED_FIELDS if f in k]
     if old:
         raise ValueError(f"{where}: {', '.join(old)} no longer exist(s): KPIs are compared with their own "
-                         "history (usual level), not targets. Remove the field(s).")
+                         "history (the comparison month), not targets. Remove the field(s).")
     get = lambda key, fallback=None: k.get(key, defaults.get(key, fallback))  # noqa: E731
     ratio = None
     if k.get("ratio"):

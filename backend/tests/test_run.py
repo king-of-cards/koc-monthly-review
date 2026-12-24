@@ -45,15 +45,16 @@ def test_dry_run_with_a_failing_report_is_partial(setup):
     assert con.execute("SELECT month, status FROM runs").fetchall() == [("2026-11", "partial")]
     assert con.execute("SELECT COUNT(*) FROM kpi_values").fetchone()[0] > 0
     m = read_eml(out / "email" / "2026-11.eml")
-    assert m["Subject"] == "KOC Monthly Review – November 2026 – 1 better · 2 about the same · 0 worse than usual"
-    assert rr.summary == "1 better · 2 about the same · 0 worse than usual"
+    assert m["Subject"] == "KOC Monthly Review – November 2026 – 2 better · 1 about the same · 0 worse than October"
+    assert rr.summary == "2 better · 1 about the same · 0 worse"
     assert "Missing: report failed" in m.get_body(("html",)).get_content()
     assert [a.get_filename() for a in m.iter_attachments()] == ["2026-11-dashboard.html"]
     admin = read_eml(out / "email" / "2026-11-failure.eml")
     assert admin["To"] == "it@example.com" and "finished with problems" in admin["Subject"]
     log = rr.log_file.read_text(encoding="utf-8")
-    assert "Overall, compared with the last 3 months: 1 better · 2 about the same · 0 worse than usual" in log and "Finished: partial (exit 1)" in log
-    assert "  Shop: 1 better · 2 about the same · 0 worse than usual" in log
+    assert "Overall, compared with October 2026: 2 better · 1 about the same · 0 worse" in log and "Finished: partial (exit 1)" in log
+    assert "  Shop: 2 better · 1 about the same · 0 worse" in log
+    assert "feedback_by_month" not in data                         # the stored feedback is not saved again
     assert not (out / "run.lock").exists()                         # released
     assert "tok" not in log                                        # no tokens in the log
 
@@ -167,13 +168,13 @@ def test_ai_gaps_are_logged_and_the_raw_answer_saved(setup):
     names = ["Shop", "Missing"]
 
     def gemini(system, prompt, schema, env):
-        return json.dumps({"overall_summary": "November 2026 review.", "top_priorities": [],
-                           "sections": {"Shop": {"went_well": [], "needs_attention": [], "recommendations": []}}})
+        return json.dumps({"in_30_seconds": ["November 2026 review."], "went_well": [], "needs_work": [],
+                           "sections": {"Shop": {"went_well": []}}})
     env = ENV | {"FEEDBACK_PROVIDER": "gemini"}
     rr = R.run_monthly("2026-11", dry_run=True, **(setup | {"env": env}), feedback_callers={"gemini": gemini})
     assert rr.feedback_source == "gemini (gemini-3.5-flash-lite)"
     log = rr.log_file.read_text(encoding="utf-8")
-    assert "AI feedback gap filled: sections['Shop'].summary missing: rule-based summary used" in log
+    assert "AI feedback gap filled: sections['Shop'].needs_work missing: rule-based needs_work used" in log
     assert "AI feedback gap filled: sections['Missing'] missing: rule-based section used" in log
     raw = setup["out_dir"] / "logs" / "2026-11-ai-response.json"
     assert f"Raw AI answer saved: {raw}" in log
@@ -197,3 +198,19 @@ def test_report_pilot_setting(value, expected):
     from koc_review.settings import report_pilot
     assert report_pilot({"REPORT_PILOT": value}) is expected
     assert report_pilot({}) is False
+
+
+def test_the_page_carries_the_stored_feedback_of_earlier_runs(setup):
+    out = setup["out_dir"]
+    hist = out / "history"
+    hist.mkdir(parents=True, exist_ok=True)
+    (hist / "2026-10.json").write_text(json.dumps({"data": {"fb": {"format": 3, "in_30_seconds": ["October in short."]}}}),
+                                       encoding="utf-8")
+    (hist / "2026-09.json").write_text(json.dumps({"data": {"fb": {"overall_summary": "an old average-era text"}}}),
+                                       encoding="utf-8")
+    rr = R.run_monthly("2026-11", dry_run=True, **setup)
+    page = rr.dashboard.read_text(encoding="utf-8")
+    assert "October in short." in page and "an old average-era text" not in page
+    assert "Written feedback of earlier runs in the page: 2026-10" in rr.log_file.read_text(encoding="utf-8")
+    snap = json.loads((hist / "2026-11.json").read_text(encoding="utf-8"))
+    assert "feedback_by_month" not in snap["data"]

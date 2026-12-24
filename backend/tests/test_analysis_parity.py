@@ -65,7 +65,7 @@ def k(name, values, **kw):
             "values": values, **kw}
 
 
-def test_js_and_python_agree_on_trends_usual_levels_and_six_months(tmp_path):
+def test_js_and_python_agree_on_trends_comparisons_and_six_months(tmp_path):
     keys = ["2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09"]
     data = {"month_keys": keys, "depts": [{"name": "D", "kpis": [
         k("better", [100, 100, 100, 100, 100, 100, 120]),
@@ -74,8 +74,10 @@ def test_js_and_python_agree_on_trends_usual_levels_and_six_months(tmp_path):
         k("lower better", [100, 100, 100, 100, 100, 100, 80], dir="lower"),
         k("neutral up", [100, 100, 100, 100, 100, 100, 130], dir="neutral"),
         k("small", [4, 4, 4, 4, 4, 4, 5], steady=25),
-        k("one month", [None, None, None, None, None, 4, 5]),
-        k("gap", [1, 2, 3, None, 3, 4, 5]),          # usual from 2 of 3 months
+        k("neutral same", [100, 100, 100, 100, 100, 100, 103], dir="neutral"),
+        k("one month", [None, None, None, None, None, None, 5]),
+        k("gap", [1, 2, 3, None, 3, None, 5]),       # last month has no data: nothing to compare with
+        k("zero before", [1, 2, 3, 4, 5, 0, 5]),
         k("average", [10, 20, 30, 40, 50, 60, 70], combine="average"),
         k("ratio", None, combine="ratio", num=[1, 2, 3, 4, 5, 6, 9], den=[10, 10, 10, 10, 0, 10, 10]),
         k("tie high", [5, 9, 1, 9, 2, 3, 9]),
@@ -96,11 +98,12 @@ def test_js_and_python_agree_on_trends_usual_levels_and_six_months(tmp_path):
     check(data, cases, js)
     states = {x["name"]: x["state"] for x in js[0]["res"]["depts"][0]["kpis"]}
     assert states == {"better": "better", "steady": "steady", "worse": "worse", "lower better": "better",
-                      "neutral up": "up", "small": "steady", "one month": "no_usual", "gap": "better",
+                      "neutral up": "up", "neutral same": "same", "small": "steady", "one month": "no_base", "gap": "no_base",
+                      "zero before": "better",
                       "average": "better", "ratio": "better", "tie high": "better", "unsettled": "not_settled",
                       "housekeeping": "action", "confirm": "to_confirm", "not judged": "not_judged",
                       "hidden": "better", "verified": "better"}
-    assert js[0]["res"]["trust"] == {"verified": 1, "kpis": 16}
+    assert js[0]["res"]["trust"] == {"verified": 1, "kpis": 18}
     assert js[0]["text"] == summary_text(analyze_period(data, 6, 6)["summary"])
     tie = next(x for x in js[0]["res"]["depts"][0]["kpis"] if x["name"] == "tie high")["six"]
     assert tie["high"] == {"value": 9, "month": 6} and tie["at_high"] is False      # 9 ties earlier months

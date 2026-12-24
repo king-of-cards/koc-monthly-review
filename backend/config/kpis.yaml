@@ -1,9 +1,10 @@
 # KPI configuration for the KOC Monthly Review.
 # Built from backend/output/discovery/discovery.json (python -m koc_review discover).
 #
-# Every KPI is compared with the store's OWN history (no targets): this month, last month, its usual
-# level (average of the 3 months before), and its best / lowest month in the last 6 months. The trend
-# word is Better / Steady / Worse vs the usual level (Up / Down for neutral KPIs).
+# Every KPI is compared with its OWN history (no targets, no averages): this month against the comparison
+# month (last month by default; the dashboard can pick another), its highest / lowest month in the last
+# 6 months and whether it has been rising / falling. The trend word is Better / About the same / Worse
+# against the comparison month (More / Less / Same, in grey, for neutral KPIs).
 #
 # Every KPI belongs to a report page and has exactly one source:
 #   measure: "<Power BI measure name>"
@@ -24,10 +25,10 @@
 #                 only when the run is within 3 days of the month's end, else left out as another month's)
 #   date_guessed: true when no relationship shows which date the report uses: check it
 #   format:       number | percent | currency | days | hours | minutes   (percent = fraction, 0.25 = 25%)
-#   direction:    higher | lower | neutral  (neutral: shown as Up / Down in grey, never Better / Worse)
+#   direction:    higher | lower | neutral  (neutral: shown as More / Less / Same in grey, never Better / Worse)
 #   combine:      how months add up to a period: sum (counts, amounts) | average (days, times,
 #                 rates we can't rebuild) | ratio (sum of numerator / sum of denominator) | last (snapshots)
-#   steady_pct:   within ±this % of the usual level counts as Steady (default settings.default_steady_pct;
+#   steady_pct:   within ±this % of the comparison month counts as About the same (default settings.default_steady_pct;
 #                 25 for small-volume KPIs, where a few orders swing the % a lot)
 #   settle_months: N  a month is judged only once it is N months old (statuses as of today, e.g.
 #                 delivered: the latest month is understated); until then "not settled yet"
@@ -270,7 +271,7 @@ departments:
     - {column: "wf_workflow_instances[last_modified_date]", op: before_month_end}
     confirm: true
     note: "Counts jobs (one per line item), so it can be higher than orders received. Power BI's card counts today's status (Nov 2026: 794 on 24 Dec); this counts jobs finished by the month's end (570), so December work is not in November."
-  - name: Jobs still in progress
+  - name: Jobs in progress at month end
     key: production_jobs_in_progress
     tip: Jobs from the month's orders that were still being worked on at the month's end.
     page: Main Dashboard

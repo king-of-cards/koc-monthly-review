@@ -1,10 +1,11 @@
 """Monthly emails over SMTP (settings in .env).
 
-  management email  to MAIL_TO, in plain words for non-data readers: the month, "<Month> in 30 seconds",
-                    "3 things to act on", each department's headline numbers (value, compared with
-                    the last 3 months, what to do when worse) then its other numbers, what went
-                    well, the action plan, data housekeeping, any report that failed; the dashboard
-                    HTML attached.
+  management email  to MAIL_TO, in plain words for non-data readers: the month and the month it is
+                    compared with (last month), "<Month> in 30 seconds", what went well, what needs
+                    work (each with an action), data to fix, each department's headline numbers
+                    (value, compared with last month, 6-month high / low, rising / falling, what to
+                    do when worse) then its other numbers, data housekeeping, any report that
+                    failed; the dashboard HTML attached.
   failure email     to ADMIN_EMAIL: the run failed, a report failed, or the Power BI login expired
                     (with the exact fix).
 
@@ -61,24 +62,32 @@ def load_mail_settings(env: dict | None = None) -> MailSettings:
 
 
 # ---------- management email ----------
-def subject(month_label: str, summary: dict | None, pilot: bool = False) -> str:
-    """'KOC Monthly Review – November 2026 – 14 better · 10 about the same · 14 worse than usual'."""
-    tail = summary_text(summary) if summary and summary.get("judged") else "too new to compare yet"
+def subject(month_label: str, summary: dict | None, pilot: bool = False, compared: str | None = None) -> str:
+    """'KOC Monthly Review – November 2026 – 14 better · 10 about the same · 14 worse than October'."""
+    tail = summary_text(summary) if summary and summary.get("judged") else "nothing to compare with yet"
+    if compared and summary and summary.get("judged"):
+        tail += f" than {compared}"
     return f"KOC Monthly Review{' (pilot)' if pilot else ''} – {month_label} – {tail}"
 
 
 PILOT_LABEL = "Pilot – numbers being checked"
-COLOUR = {"better": "#1a7f4b", "steady": "#535a67", "worse": "#c0392b", "up": "#8a909c", "down": "#8a909c"}
-LEGEND = ("Each number is compared with the average of the last 3 months. "
-          "Green = better than usual, grey = about the same, red = worse than usual. "
-          "Grey “went up / went down” = numbers that are neither good nor bad, such as money spent.")
+COLOUR = {"better": "#1a7f4b", "steady": "#535a67", "worse": "#c0392b", "up": "#8a909c", "down": "#8a909c",
+          "same": "#8a909c"}
+NEUTRAL_WORD = {"up": "More", "down": "Less", "same": "Same"}
+
+
+def legend(cmp_full: str | None) -> str:
+    if not cmp_full:
+        return "There is no earlier month with data to compare with yet."
+    return (f"Each number is compared with {cmp_full}. Green = better, grey = about the same (within 5%), "
+            "red = worse. Numbers that are not judged, such as shipments or money spent, only say more, less or same, in grey.")
 
 
 def run_words(m: dict | None) -> str:
-    """'getting better for 3 months' / 'getting worse for 2 months' ('' without a run)."""
+    """'rising for 3 months' / 'falling for 2 months' ('' without a run)."""
     if not m:
         return ""
-    return f"getting {'better' if m['dir'] == 'improving' else 'worse'} for {m['months']} months"
+    return f"{'rising' if m['moves'] == 'up' else 'falling'} for {m['months']} months"
 
 
 def kpi_rows(dept: dict, rd: dict) -> list[tuple[dict, dict]]:
@@ -105,35 +114,63 @@ def _verdict_colour(sm: dict) -> str:
     return "#b26a00"
 
 
-def compare_words(k: dict, r: dict) -> str:
-    """'Lower than the last 3 months (average 1,465)', or why there is no comparison."""
-    if r.get("usual") is None or r["state"] not in COLOUR:
+def compare_words(k: dict, r: dict, label: str | None) -> str:
+    """'Lower than October (1,778)' / 'More than October (68)', or why there is no comparison."""
+    if r.get("base") is None or r["value"] is None or not label or r["state"] not in COLOUR:
         return STATE_LABELS.get(r["state"], r["state"])
-    avg = f"(average {_val(k, r['usual'])})"
-    if r["state"] == "steady":
-        return f"About the same as the last 3 months {avg}"
-    return f"{'Higher' if (r.get('vs_usual') or 0) > 0 else 'Lower'} than the last 3 months {avg}"
+    base = f"{label} ({_val(k, r['base'])})"
+    if r["state"] in ("steady", "same"):
+        return f"{'Same as' if k['dir'] == 'neutral' else 'About the same as'} {base}"
+    up = r["value"] > r["base"]
+    if k["dir"] == "neutral":
+        return f"{'More' if up else 'Less'} than {base}"
+    return f"{'Higher' if up else 'Lower'} than {base}"
 
 
-def _what(k: dict, r: dict) -> str:
-    """'Worse than usual' plus the run of months, for the coloured word."""
-    w = STATE_LABELS.get(r["state"], r["state"])
+def extras(r: dict) -> list[str]:
+    """'Highest in 6 months', 'rising for 3 months', 'Same month last year: 1,402'."""
+    out = []
+    six = r.get("six")
+    if six and (six["at_high"] or six["at_low"]):
+        out.append(f"{'Highest' if six['at_high'] else 'Lowest'} in {six['months']} months")
     run = run_words(r.get("momentum"))
-    return f"{w}, {run}" if run else w
+    if run:
+        out.append(run[:1].upper() + run[1:])
+    return out
+
+
+def _word(r: dict) -> str:
+    """The coloured word: 'Better' / 'About the same' / 'Worse' ('' for numbers that are not judged)."""
+    if r["state"] in NEUTRAL_WORD:
+        return ""
+    return STATE_LABELS.get(r["state"], r["state"])
+
+
+def _cmp_label(data: dict, res: dict) -> tuple[str | None, str | None]:
+    """('October', 'October 2026') for the comparison month, (None, None) without one."""
+    rng, mf, b = res.get("compare_range"), data["months_full"], res["to"]
+    if not rng or not (0 <= rng[0] <= rng[1] < len(mf)):
+        return None, None
+    if rng[0] == rng[1]:
+        full = mf[rng[0]]
+        return (full.split()[0] if full.split()[-1] == mf[b].split()[-1] else full), full
+    ms = data.get("months") or mf
+    return f"{ms[rng[0]]}–{ms[rng[1]]}", f"{ms[rng[0]]}–{ms[rng[1]]}"
 
 
 def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str:
     b = res["to"]
     month = data["months_full"][b]
+    label, full = _cmp_label(data, res)
     sm = res["summary"]
     td = 'style="padding:6px 10px;border-bottom:1px solid #e6e8ec;vertical-align:top"'
     tdm = 'style="padding:6px 10px;border-bottom:1px solid #e6e8ec;vertical-align:top;color:#535a67"'
-    th = 'style="padding:6px 10px;border-bottom:2px solid #1d2c52;text-align:left;font-size:12px;color:#535a67"'
 
-    quick = "".join(f"<li>{_e(s)}</li>" for s in fb.get("in_30_seconds") or []) \
-        or f"<li>{_e(fb.get('overall_summary') or '')}</li>"
-    act = "".join(f"<li>{_e(a)}</li>" for a in fb.get("act_on") or []) \
-        or "<li>Nothing urgent: no headline number is worse than usual.</li>"
+    quick = "".join(f"<li>{_e(s)}</li>" for s in fb.get("in_30_seconds") or []) or "<li>No summary.</li>"
+    well = "".join(f"<li>{_e(s)}</li>" for s in fb.get("went_well") or []) or "<li>Nothing was better this month.</li>"
+    work = "".join(f"<li>{_e(x['text'])}<br><i>{_e(x['action'])}</i></li>" for x in fb.get("needs_work") or []) \
+        or "<li>Nothing was worse this month.</li>"
+    fix = "".join(f"<li>{_e(s)}</li>" for s in fb.get("data_to_fix") or []) or "<li>Nothing to fix.</li>"
 
     depts = []
     for d, rd in zip(data["depts"], res["depts"]):
@@ -141,17 +178,22 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         head, rest = [], []
         for k, r in kpi_rows(d, rd):
             colour = COLOUR.get(r["state"], "#8a909c")
+            word = _word(r)
+            more = " · ".join(extras(r))
+            ly = f"Same month last year: {_val(k, r['ly'])}" if r.get("ly") is not None else ""
             if k.get("headline"):
                 todo = (f"<br><span style=\"font-size:12px\"><b>What to do:</b> {_e(k['action'])}</span>"
                         if r["state"] == "worse" and k.get("action") else "")
                 tip = f"<br><span style=\"font-size:12px;color:#8a909c\">{_e(k['tip'])}</span>" if k.get("tip") else ""
+                context = " · ".join(x for x in (more, ly) if x)
                 head.append(f"<tr><td {td}><b>{_e(k['name'])}</b>{tip}</td>"
                             f"<td {td} style=\"white-space:nowrap\"><b style=\"font-size:15px\">{_e(_val(k, r['value']))}</b></td>"
-                            f"<td {td}><span style=\"color:{colour}\">{_e(_what(k, r))}</span><br>"
-                            f"<span style=\"font-size:12px;color:#535a67\">{_e(compare_words(k, r))}</span>{todo}</td></tr>")
+                            f"<td {td}>{f'<span style=\"color:{colour}\">{_e(word)}</span><br>' if word else ''}"
+                            f"<span style=\"font-size:12px;color:{colour if not word else '#535a67'}\">{_e(compare_words(k, r, label))}</span>"
+                            f"{f'<br><span style=\"font-size:12px;color:#8a909c\">{_e(context)}</span>' if context else ''}{todo}</td></tr>")
             else:
                 rest.append(f"<tr><td {tdm}>{_e(k['name'])}</td><td {tdm}>{_e(_val(k, r['value']))}</td>"
-                            f"<td {tdm}><span style=\"color:{colour}\">{_e(_what(k, r))}</span></td></tr>")
+                            f"<td {tdm}><span style=\"color:{colour}\">{_e(compare_words(k, r, label))}</span></td></tr>")
         more = (f"<p style=\"font-size:12px;color:#535a67;margin:8px 0 2px\">Other numbers</p>"
                 "<table style=\"border-collapse:collapse;font-size:12px;width:100%\">" + "".join(rest) + "</table>"
                 if rest else "")
@@ -164,9 +206,6 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 
     pilot = (f'<p style="margin:0 0 6px"><span style="font-size:11px;border:1px solid #b26a00;color:#b26a00;'
              f'padding:1px 6px;border-radius:3px">{_e(PILOT_LABEL)}</span></p>' if data.get("pilot") else "")
-    wins = fb.get("wins") or []
-    wins_html = ("<ul>" + "".join(f"<li>{_e(w)}</li>" for w in wins) + "</ul>") if wins else \
-        "<p>None this month: no number is better than usual.</p>"
     hk = fb.get("housekeeping") or []
     housekeeping = "".join(
         f"<h4 style=\"margin:10px 0 2px;font-size:13px\">{_e(g['title'])} ({g['count']})"
@@ -174,16 +213,8 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         "<ul style=\"font-size:13px;color:#535a67;margin-top:2px\">"
         + "".join(f"<li>{_e(h)}</li>" for h in g["items"]) + "</ul>"
         for g in hk if g.get("count")) if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
-    plan = "".join(
-        f"<tr><td {td}>{n}</td><td {td}><b>{_e(a['priority'])}</b></td><td {td}>{_e(a['department'])}</td>"
-        f"<td {td}>{_e(a['action'])}</td><td {td}>{_e(a['owner'])}</td></tr>"
-        for n, a in enumerate(fb.get("action_plan") or [], 1)) \
-        or f"<tr><td {td} colspan=\"5\">No actions.</td></tr>"
 
     notes = []
-    few = [d["name"] for d, rd in zip(data["depts"], res["depts"]) if rd["summary"]["few"]]
-    if few:
-        notes.append("Judged on fewer than 3 numbers: " + ", ".join(few) + ".")
     if res.get("trust"):
         notes.append(trust_text(res["trust"]) + ".")
     if fb.get("fallback_reason"):
@@ -195,25 +226,24 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     if problems:
         prob = ("<h3 style=\"color:#c0392b;margin:22px 0 6px\">Reports that could not be read this month</h3><ul>"
                 + "".join(f"<li>{_e(p)}</li>" for p in problems) + "</ul>")
+    h2 = 'style="margin:18px 0 6px;font-size:19px"'
 
     return f"""<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f1419;max-width:860px">
 {pilot}<p style="font-size:12px;color:#535a67;margin:0">KOC MONTHLY REVIEW</p>
 <h1 style="margin:4px 0 2px;font-size:28px">{_e(month)}</h1>
+<p style="margin:0 0 4px;color:#535a67">{_e(f'Compared with {full}' if full else 'Nothing to compare with yet')}</p>
 <p style="margin:0 0 10px;color:{_verdict_colour(sm)}">{_e(sm['verdict'])} <span style="color:#8a909c">({_e(summary_text(sm))})</span></p>
-<p style="font-size:12px;color:#535a67;margin:0 0 14px">{_e(LEGEND)}</p>
-<h2 style="margin:18px 0 6px;font-size:19px">{_e(month.split()[0])} in 30 seconds</h2><ul style="margin-top:0">{quick}</ul>
-<h2 style="margin:18px 0 6px;font-size:19px">3 things to act on</h2><ol style="margin-top:0">{act}</ol>
+<p style="font-size:12px;color:#535a67;margin:0 0 14px">{_e(legend(full))}</p>
+<h2 {h2}>{_e(month.split()[0])} in 30 seconds</h2><ul style="margin-top:0">{quick}</ul>
+<h2 {h2}>✅ What went well</h2><ul style="margin-top:0">{well}</ul>
+<h2 {h2}>⚠️ What needs work</h2><ul style="margin-top:0">{work}</ul>
+<h2 {h2}>🧹 Data to fix</h2><ul style="margin-top:0">{fix}</ul>
 {prob}
 {''.join(depts)}
-<h3 style="margin:22px 0 6px">What went well</h3>{wins_html}
-<h3 style="margin:22px 0 6px">Action plan</h3>
-<table style="border-collapse:collapse;font-size:13px;width:100%">
-<tr><th {th}>#</th><th {th}>Priority</th><th {th}>Department</th><th {th}>Action</th><th {th}>Who</th></tr>
-{plan}</table>
 <h3 style="margin:22px 0 6px">Data housekeeping</h3>
 {housekeeping}
 {('<h3 style="margin:22px 0 6px">Notes</h3><p style="font-size:13px;color:#535a67">' + '<br>'.join(_e(n) for n in notes) + '</p>') if notes else ''}
-<p style="font-size:12px;color:#8a909c;margin-top:24px">The full dashboard is attached ({_e(data['month_keys'][b])}-dashboard.html: open it in a browser).
+<p style="font-size:12px;color:#8a909c;margin-top:24px">The full dashboard is attached ({_e(data['month_keys'][b])}-dashboard.html: open it in a browser; pick any month and comparison at the top).
 Feedback by {_e(fb.get('source') or 'rules')}. Generated automatically from Power BI.</p>
 </body></html>"""
 
@@ -221,26 +251,32 @@ Feedback by {_e(fb.get('source') or 'rules')}. Generated automatically from Powe
 def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str:
     sm = res["summary"]
     month = data["months_full"][res["to"]]
+    label, full = _cmp_label(data, res)
     lines = ([PILOT_LABEL] if data.get("pilot") else []) + [
-        f"KOC Monthly Review – {month}", f"{sm['verdict']} ({summary_text(sm)})", "", LEGEND, "",
-        f"{month.split()[0]} in 30 seconds:"]
-    lines += [f"  - {s}" for s in fb.get("in_30_seconds") or [fb.get("overall_summary") or ""]]
-    lines += ["", "3 things to act on:"]
-    lines += [f"  {n}. {a}" for n, a in enumerate(fb.get("act_on") or [], 1)] or ["  Nothing urgent."]
+        f"KOC Monthly Review – {month}", f"Compared with {full}" if full else "Nothing to compare with yet",
+        f"{sm['verdict']} ({summary_text(sm)})", "", legend(full), "", f"{month.split()[0]} in 30 seconds:"]
+    lines += [f"  - {s}" for s in fb.get("in_30_seconds") or []]
+    lines += ["", "What went well:"] + ([f"  - {s}" for s in fb.get("went_well") or []] or ["  Nothing was better."])
+    lines += ["", "What needs work:"]
+    lines += [f"  - {x['text']}\n    Action: {x['action']}" for x in fb.get("needs_work") or []] or ["  Nothing was worse."]
+    lines += ["", "Data to fix:"] + ([f"  - {s}" for s in fb.get("data_to_fix") or []] or ["  Nothing to fix."])
     if problems:
         lines += ["", "Reports that could not be read:"] + [f"  - {p}" for p in problems]
     for d, rd in zip(data["depts"], res["depts"]):
         s = rd["summary"]
         lines += ["", f"{d['name']}: {s['verdict']} ({summary_text(s)})"]
         for k, r in kpi_rows(d, rd):
-            line = f"  {'*' if k.get('headline') else '-'} {k['name']}: {_val(k, r['value'])} – {_what(k, r)}"
+            word = _word(r)
+            text = f"  {'*' if k.get('headline') else '-'} {k['name']}: {_val(k, r['value'])} – "
+            text += f"{word}. " if word else ""
+            text += compare_words(k, r, label)
             if k.get("headline"):
-                line += f". {compare_words(k, r)}"
+                text += "".join(f". {x}" for x in extras(r))
+                if r.get("ly") is not None:
+                    text += f". Same month last year: {_val(k, r['ly'])}"
                 if r["state"] == "worse" and k.get("action"):
-                    line += f". What to do: {k['action']}"
-            lines.append(line)
-    if fb.get("wins"):
-        lines += ["", "What went well:"] + [f"  - {w}" for w in fb["wins"]]
+                    text += f". What to do: {k['action']}"
+            lines.append(text)
     if fb.get("housekeeping"):
         lines += ["", "Data housekeeping:"]
         for g in (g for g in fb["housekeeping"] if g.get("count")):
@@ -255,7 +291,8 @@ def build_management_email(data: dict, res: dict, fb: dict, settings: MailSettin
                            dashboard: Path | None, problems: list[str] | None = None) -> EmailMessage:
     problems = problems or []
     msg = EmailMessage()
-    msg["Subject"] = subject(data["months_full"][res["to"]], res["summary"], bool(data.get("pilot")))
+    msg["Subject"] = subject(data["months_full"][res["to"]], res["summary"], bool(data.get("pilot")),
+                             _cmp_label(data, res)[0])
     msg["From"] = settings.sender or "koc-review@localhost"
     msg["To"] = ", ".join(settings.to) or "management@localhost"
     msg["Date"] = formatdate(localtime=True)

@@ -6,7 +6,7 @@ aggregate tables). Each rule fires only when its numbers exist. Staff are never 
 
   footfall vs conversion  walk-ins and conversion rate vs the compare period: fewer walk-ins but higher
                           conversion -> a footfall problem, not selling (and the other three cases)
-  budget captured         budget captured % vs the compare period and the average of the 3 months before
+  budget captured         budget captured % vs the compare period
   branch gaps             best / weakest branch conversion (branches with enough walk-ins), and the
                           biggest mover in store sales vs the compare period
   lead sources            the lead source that converts best / worst (enough walk-ins)
@@ -122,8 +122,6 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
         if r["base"] is not None and base_label:
             parts.append(f"{'up' if r['value'] > r['base'] else 'down' if r['value'] < r['base'] else 'unchanged'} "
                          f"from {_v(k, r['base'])} in {base_label}")
-        if r["usual"] is not None:
-            parts.append(f"average of the last 3 months {_v(k, r['usual'])}")
         lines.append(", ".join(parts) + " (budget won ÷ the budget walk-ins gave).")
 
     # ---- branches
@@ -178,9 +176,8 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
     # ---- follow-up backlog
     carts, wait, todo = get("store_carts"), get("store_carts_awaiting"), get("store_carts_to_contact")
     if _usable(carts) and _usable(wait) and carts[1]["value"]:
-        share = wait[1]["value"] / carts[1]["value"] * 100
         text = (f"Follow-up backlog: {_v(wait[0], wait[1]['value'])} of {_v(carts[0], carts[1]['value'])} abandoned "
-                f"online carts ({share:.0f}%) still await a reply")
+                f"online carts still await a reply")
         if _usable(todo):
             text += f"; {_v(todo[0], todo[1]['value'])} have not been contacted at all"
         lines.append(text + ".")

@@ -1,5 +1,6 @@
-"""Rule-based feedback in plain words, each number compared with the last 3 months: Better -> wins, Worse -> priorities (biggest gap first),
-housekeeping kept apart, Store and cross-department insight rules, never any target talk."""
+"""Rule-based feedback in plain words, each number compared with the comparison month (last month):
+"in 30 seconds", What went well (Better), What needs work (Worse, each with an action), Data to fix,
+the same three lists per department, store notes, never any target or average talk."""
 import json
 import re
 
@@ -7,7 +8,7 @@ import pytest
 
 from koc_review.analysis.period import analyze_period
 from koc_review.feedback.ai import BANNED, build_input, check_numbers
-from koc_review.feedback.rules import build_feedback, record_text
+from koc_review.feedback.rules import FORMAT, build_feedback
 
 MONTHS = ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]
 FULL = ["May 2026", "June 2026", "July 2026", "August 2026", "September 2026", "October 2026", "November 2026"]
@@ -40,115 +41,131 @@ def feedback(*kpis):
 
 
 def texts(fb):
-    out = [fb["overall_summary"], *fb["top_priorities"], *fb["wins"], *fb["cross_department_insights"]]
-    out += [a["action"] for a in fb["action_plan"]]
+    out = [*fb["in_30_seconds"], fb["overall_summary"], *fb["went_well"], *fb["data_to_fix"]]
+    out += [t for x in fb["needs_work"] for t in (x["text"], x["action"])]
     for s in fb["sections"].values():
-        out += [s["summary"], *s["went_well"], *s["needs_attention"], *s["recommendations"]]
+        out += [*s["went_well"], *s["data_to_fix"], *s.get("notes", [])]
+        out += [t for x in s["needs_work"] for t in (x["text"], x["action"])]
     return out
 
 
-# ---------- one line per KPI, vs its usual level ----------
-def test_kpi_line_says_value_usual_level_gap_and_change():
-    fb = feedback(kpi("Walk-ins", [1500, 1500, 1500, 1465, 1452, 1478, 1132]))
-    assert fb["sections"]["D"]["needs_attention"] == [
-        "Walk-ins: 1,132, lower than the last 3 months (average 1,465); lowest on record; "
-        "down 23.4% from October's 1,478."]
+# ---------- the shape ----------
+def test_feedback_has_the_three_lists_for_the_company_and_each_department():
+    fb = feedback(kpi("Walk-ins", [1500, 1500, 1500, 1465, 1452, 1778, 1132]))
+    assert fb["format"] == FORMAT == 3 and fb["source"] == "rules"
+    assert (fb["period"], fb["compared_with"]) == ("November 2026", "October 2026")
+    assert set(fb) >= {"in_30_seconds", "overall_summary", "went_well", "needs_work", "data_to_fix", "sections", "housekeeping"}
+    assert set(fb["sections"]["D"]) >= {"went_well", "needs_work", "data_to_fix", "housekeeping"}
+    assert fb["overall_summary"] == " ".join(fb["in_30_seconds"])
+    for old in ("top_priorities", "wins", "act_on", "action_plan", "priority_groups", "cross_department_insights"):
+        assert old not in fb
+
+
+# ---------- one line per number, against the comparison month ----------
+def test_kpi_line_says_value_comparison_month_and_six_month_context():
+    fb = feedback(kpi("Walk-ins", [1500, 1500, 1500, 1465, 1452, 1778, 1132]))
+    assert fb["sections"]["D"]["needs_work"] == [{
+        "text": "Walk-ins: 1,132, lower than October (1,778); lowest in 6 months.",
+        "action": "Ask the Owner what changed since October."}]
+    assert fb["needs_work"][0]["text"] == "D · Walk-ins: 1,132, lower than October (1,778); lowest in 6 months."
+
+
+def test_a_run_of_months_is_said_as_rising_or_falling():
+    fb = feedback(kpi("Calls", [100, 100, 100, 100, 90, 80, 70]))
+    assert fb["sections"]["D"]["needs_work"][0]["text"] == "Calls: 70, lower than October (80); lowest in 6 months; falling for 3 months."
+    fb = feedback(kpi("Waiting time", [100, 100, 100, 100, 90, 80, 70], "lower"))
+    assert fb["sections"]["D"]["went_well"] == ["Waiting time: 70, lower than October (80); lowest in 6 months; falling for 3 months."]
 
 
 @pytest.mark.parametrize("values,direction,where", [
     ([100, 100, 100, 100, 120], "higher", "went_well"),
-    ([100, 100, 100, 100, 80], "higher", "needs_attention"),
-    ([100, 100, 100, 100, 80], "lower", "went_well"),          # lower is better: below usual is good
-    ([100, 100, 100, 100, 120], "lower", "needs_attention"),
+    ([100, 100, 100, 100, 80], "higher", "needs_work"),
+    ([100, 100, 100, 100, 80], "lower", "went_well"),          # lower is better: fewer is good
+    ([100, 100, 100, 100, 120], "lower", "needs_work"),
 ])
-def test_better_is_a_win_and_worse_a_priority(values, direction, where):
+def test_better_goes_to_went_well_and_worse_to_needs_work(values, direction, where):
     fb = feedback(kpi("K", values, direction))
     sec = fb["sections"]["D"]
-    other = "needs_attention" if where == "went_well" else "went_well"
+    other = "needs_work" if where == "went_well" else "went_well"
     assert len(sec[where]) == 1 and sec[other] == []
-    assert (len(fb["wins"]), len(fb["top_priorities"])) == ((1, 0) if where == "went_well" else (0, 1))
+    assert len(fb[where]) == 1 and fb[other] == []
 
 
-def test_steady_kpis_are_in_neither_list():
-    fb = feedback(kpi("K", [100, 100, 100, 100, 103]))
-    assert fb["wins"] == fb["top_priorities"] == [] and fb["sections"]["D"]["went_well"] == []
-    assert fb["sections"]["D"]["summary"] == ("About the same as usual: 0 better, 1 about the same and 0 worse than "
-                                              "the last 3 months. Only 1 number could be compared.")
+def test_about_the_same_is_within_5_percent_of_last_month():
+    fb = feedback(kpi("K", [1, 1, 1, 100, 105]))
+    assert fb["went_well"] == fb["needs_work"] == []
+    assert fb["in_30_seconds"][0] == ("November 2026 compared with October 2026: 0 better, 1 about the same and 0 worse "
+                                      "(about the same).")
 
 
 def test_neutral_kpis_are_never_judged():
     fb = feedback(kpi("Ad spend", [100, 100, 100, 100, 250], "neutral", fmt="currency"))
-    assert fb["wins"] == fb["top_priorities"] == [] and fb["action_plan"] == []
-    assert not any("Ad spend" in t for t in fb["sections"]["D"]["went_well"] + fb["sections"]["D"]["needs_attention"])
+    assert fb["went_well"] == fb["needs_work"] == []
+    assert not any("Ad spend" in t for t in texts(fb) if "Ad spend" in t and ("better" in t or "worse" in t))
 
 
-def test_priorities_are_worse_kpis_biggest_gap_first():
+def test_needs_work_is_biggest_drop_first_with_an_action_each():
     fb = feedback(kpi("A", [100, 100, 100, 100, 90]), kpi("B", [100, 100, 100, 100, 50]),
-                  kpi("C", [100, 100, 100, 100, 130], "lower"), kpi("W", [100, 100, 100, 100, 150]))
-    assert [p.split(" · ")[1].split(":")[0] for p in fb["top_priorities"]] == ["B", "C", "A"]
-    assert fb["priority_groups"] == [{"title": "Worse than usual", "items": fb["top_priorities"]}]
-    assert [a["priority"] for a in fb["action_plan"]] == ["High", "High", "Medium"]       # ≤ −20% is High
-    assert fb["action_plan"][0]["action"] == ("B: 50 against a 3-month average of 100 (−50.0%). "
-                                              "Ask the team what changed this month.")
-    assert fb["wins"][0].startswith("D · W: 150, higher than the last 3 months (average 100)")
-    assert [a.split(" – ")[1].split(":")[0] for a in fb["act_on"]] == ["B", "C", "A"]     # 3 things to act on
+                  kpi("C", [100, 100, 100, 100, 130], "lower", action="Check the courier."),
+                  kpi("W", [100, 100, 100, 100, 150]))
+    assert [x["text"].split(" · ")[1].split(":")[0] for x in fb["needs_work"]] == ["B", "C", "A"]
+    assert fb["needs_work"][1]["action"] == "Check the courier."
+    assert all(x["action"] for x in fb["needs_work"])
+    assert fb["went_well"] == ["D · W: 150, higher than October (100); highest in 5 months."]
 
 
-def test_act_on_puts_worse_headline_numbers_first():
-    fb = feedback(kpi("A", [100] * 6 + [50]), kpi("B", [100] * 6 + [80], headline=True, action="Call the branches."),
-                  kpi("C", [100] * 6 + [60]), kpi("D", [100] * 6 + [70]))
-    assert len(fb["act_on"]) == 3
-    assert fb["act_on"][0] == "D – B: 80 against a 3-month average of 100 (−20.0%). Call the branches. (Owner)"
-    assert [a.split(" – ")[1].split(":")[0] for a in fb["act_on"][1:]] == ["A", "C"]
+def test_no_item_limit_and_each_number_in_one_list_only():
+    ks = [kpi(f"K{i}", [100] * 6 + [50 + i]) for i in range(8)] + [kpi(f"G{i}", [100] * 6 + [150 + i]) for i in range(7)]
+    fb = feedback(*ks)
+    assert len(fb["needs_work"]) == 8 and len(fb["went_well"]) == 7
+    named = [t.split(" · ")[1].split(":")[0] for t in fb["went_well"] + [x["text"] for x in fb["needs_work"]] + fb["data_to_fix"]]
+    assert len(named) == len(set(named))
 
 
-def test_no_priorities_when_nothing_is_worse():
-    fb = feedback(kpi("A", [100, 100, 100, 100, 120]))
-    assert fb["top_priorities"] == [] and fb["priority_groups"] == []
+def test_headline_numbers_are_listed_first_in_their_department():
+    fb = feedback(kpi("A", [100] * 6 + [120]), kpi("B", [100] * 6 + [110], headline=True))
+    assert fb["sections"]["D"]["went_well"][0].startswith("B: ")
 
 
-# ---------- records ----------
-def test_best_month_since_and_on_record():
-    d = data_of(dept("D", kpi("K", [50, 10, 20, 30, 40, 45, 60]), kpi("L", [10, 9, 8, 7, 6, 5, 4], "lower"),
-                     kpi("N", [10, 90, 20, 30, 40, 50, 60]), kpi("S", [10, 20, 30, 40])))
-    ks = d["depts"][0]["kpis"]
-    assert record_text(ks[0], 6, FULL) == "best month on record"
-    assert record_text(ks[1], 6, FULL) == "best month on record"          # lower is better: a low is the best
-    assert record_text(ks[2], 6, FULL) == "best month since June 2026"
-    assert record_text(ks[3], 3, FULL) == "best month on record"
-    assert record_text(kpi("U", [100, 90, 80, 70]), 3, FULL) == "lowest on record"
-    assert record_text(kpi("R", [10, 50, 40, 45]), 3, FULL) is None       # beaten only 2 months back
-    assert record_text(kpi("T", [10, 20]), 1, FULL) is None               # too little history
-
-
-# ---------- housekeeping ----------
-def test_housekeeping_lists_every_data_problem_and_nothing_else_mentions_them():
+# ---------- data to fix and housekeeping ----------
+def test_data_to_fix_lists_records_and_numbers_to_confirm_and_nothing_else_mentions_them():
     fb = feedback(
         kpi("Good", [100, 100, 100, 100, 120]),
         kpi("Confirm me", [1, 2, 3, 4, 5], confirm=True, note="check the page"),
         kpi("No source", None, unavailable=True),
         kpi("Broken", None, error="Column 'X' cannot be found."),
         kpi("Empty", [1, 2, 3, 4, None]),
-        kpi("Young", [None, None, None, 4, 5]),
+        kpi("Young", [None, None, None, None, 5]),
         kpi("Open", [1, 2, 3, 4, 5], settled_to=3),
         kpi("Orders missing in POS", [5, 6, 7, 8, 9], housekeeping=True, block="Data housekeeping"),
         kpi("Nothing to fix", [5, 6, 7, 8, 0], housekeeping=True))
-    groups = {g["title"]: g for g in fb["housekeeping"]}
-    assert list(groups) == ["Fix in the store records (Alert report)", "Being checked against Power BI",
-                            "Too new to compare", "Too early to judge", "No data this month",
-                            "Problem reading the data – fix in Power BI", "No data source yet"]
-    assert groups["Fix in the store records (Alert report)"]["items"] == [
-        "D · Orders missing in POS: 9 (up 12.5% from October's 8)"]
-    assert groups["Being checked against Power BI"]["items"] == ["D · Confirm me"]
-    assert groups["Too new to compare"]["items"] == ["D · Young: 1 of the 3 months before have data"]
-    assert groups["Too early to judge"]["items"] == ["D · Open: this month's figures are still coming in"]
-    body = " ".join(texts(fb))
+    groups = {g["key"]: g for g in fb["housekeeping"]}
+    assert list(groups) == ["action", "confirm", "errors", "no_base", "settle", "no_data", "no_source"]
+    assert groups["no_base"]["items"] == ["D · Young: no data for October"]
+    assert groups["settle"]["items"] == ["D · Open: this month's figures are still coming in"]
+    fix = fb["data_to_fix"]
+    assert any(t.startswith("D · Orders missing in POS: 9") for t in fix)
+    assert any(t.startswith("D · Confirm me") for t in fix) and any(t.startswith("D · Broken") for t in fix)
+    assert not any("Young" in t or "Open" in t or "Empty" in t or "No source" in t for t in fix)   # FYI stays in the details
+    assert fb["sections"]["D"]["data_to_fix"] and all(" · " not in t for t in fb["sections"]["D"]["data_to_fix"])
+    body = " ".join(fb["went_well"] + [x["text"] for x in fb["needs_work"]] + fb["in_30_seconds"])
     for name in ("Confirm me", "No source", "Broken", "Empty", "Young", "Open", "Orders missing"):
         assert name not in body, name
-    assert fb["sections"]["D"]["housekeeping"][0]["items"] == ["Orders missing in POS: 9 (up 12.5% from October's 8)"]
 
 
-# ---------- insights ----------
+def test_notes_go_to_data_to_fix_as_good_to_know():
+    d = data_of(store_dept())
+    d["notices"] = [{"dept": "Store Sales (POS)", "key": "store_missing_banjara", "value": 4,
+                     "text": "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"}]
+    n = len(d["month_keys"])
+    fb = build_feedback(d, analyze_period(d, n - 1, n - 1, "prev"))
+    g = next(g for g in fb["housekeeping"] if g["title"] == "Good to know")
+    assert g["items"] == ["Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing "
+                          "orders are not counted (Nov: 4)"]
+    assert any("Banjara Hills" in t for t in fb["sections"]["Store Sales (POS)"]["data_to_fix"])
+
+
+# ---------- in 30 seconds and store notes ----------
 def store_dept(**extra):
     w = kpi("Walk-ins", [1500, 1400, 1500, 1465, 1452, 1778, 1132], key="store_walkins")
     c = kpi("Customers who ordered", [500, 500, 500, 509, 520, 690, 497], key="store_customers_ordered")
@@ -159,18 +176,15 @@ def store_dept(**extra):
     return dept("Store Sales (POS)", w, c, conv, sales, owner="Store manager", **extra)
 
 
-def test_store_footfall_vs_conversion_insight():
+def test_in_30_seconds_tells_the_store_story_against_last_month():
     _, _, fb = run(store_dept())
-    ins = fb["cross_department_insights"]
-    assert ("Store: Fewer visitors, but more of them bought compared with October: walk-ins fell 36.3% to 1,132, "
-            "conversion rate 38.8% → 43.9%. The issue is getting people into the stores, not selling to them.") in ins
     quick = " ".join(fb["in_30_seconds"])
     assert 2 <= len(fb["in_30_seconds"]) <= 5
-    assert "Fewer people visited the stores (1,132, lowest in 6 months" in quick and "but more of them bought" in quick
-    assert "1 number was better than usual" in quick
+    assert quick.startswith("November 2026 compared with October 2026: 1 better, 0 about the same and 3 worse")
+    assert "1,132" in quick and "October" in quick and "more of them bought" in quick
 
 
-def test_store_branch_and_staff_insights_never_name_staff():
+def test_store_branch_and_staff_notes_never_name_staff():
     staff = {"key": "store_staff", "name": "Staff", "people": True, "sort_by": "customers_attended",
              "rank_by": "conversion_rate", "rank_min": ["customers_attended", 10], "movers_by": None,
              "columns": [{"key": "customers_attended"}, {"key": "customers_ordered"},
@@ -185,87 +199,23 @@ def test_store_branch_and_staff_insights_never_name_staff():
                          [5, "HSR Layout", [150, 40, None, 1500000]], [6, "HSR Layout", [158, 33, None, 1192145]],
                          [6, "Tiny", [5, 5, None, 1000]]]}
     d, res, fb = run(store_dept(segments=[staff, branches]))
-    ins = " ".join(fb["cross_department_insights"])
-    assert "Branch conversion ranges from 20.9% (HSR Layout) to 74.7% (Jayanagar) among branches with 20+ walk-ins" in ins
-    assert "Biggest branch move in store sales compared with October: HSR Layout ₹11.9 lakh (down 20.5% from ₹15.0 lakh)" in ins
-    assert ("Staff: 3 executives attended 10+ customers; the top executive converts 75.0%, the median 40.0%, "
-            "the lowest 25.0%.") in ins
+    notes = " ".join(fb["sections"]["Store Sales (POS)"]["notes"])
+    assert "20.9% (HSR Layout)" in notes and "74.7% (Jayanagar)" in notes
+    assert "75.0%" in notes and "40.0%" in notes and "25.0%" in notes
     for name in ("Asha", "Ravi", "Meena", "New joiner"):
         assert name not in json.dumps(fb) and name not in json.dumps(build_input(d, res))
 
 
-def test_missing_lead_source_and_budget_data_insight():
-    hk = dict(housekeeping=True, fmt="percent", combine="average")
-    _, _, fb = run(store_dept(), )
-    d = store_dept()
-    d["kpis"] += [kpi("Walk-ins with lead source missing (%)", [0.1] * 6 + [0.2], key="store_lead_source_missing", **hk),
-                  kpi("Walk-ins with budget band blank (%)", [0.1] * 6 + [0.223], key="store_budget_band_blank", **hk)]
-    _, _, fb = run(d)
-    assert ("Store: Missing data: 20.0% of walk-ins have no lead source and 22.3% of walk-ins have no budget band, "
-            "which hides where customers come from and what they want to spend.") in fb["cross_department_insights"]
-
-
-def test_social_spend_vs_results_and_furthest_below_usual():
-    social = dept("Social Media Ads",
-                  kpi("Ad spend", [1e5] * 6 + [2.74e5], "neutral", fmt="currency", key="social_ad_spend"),
-                  kpi("Leads (messages)", [3100] * 6 + [2589], key="social_leads"),
-                  owner="Social media lead")
-    _, _, fb = run(social)
-    ins = fb["cross_department_insights"]
-    assert ins[0] == ("Ad spend and what it brought (change from October): Ad spend rose 174.0% to ₹2.7 lakh while "
-                      "Leads (messages) fell 16.5% to 2,589.")
-    assert ins[-1] == ("Furthest worse than usual: Social Media Ads · Leads (messages) 2,589 against a 3-month "
-                       "average of 3,100 (−16.5%).")
-    assert fb["sections"]["Social Media Ads"]["recommendations"] == [
-        "Leads (messages) 2,589 against a 3-month average of 3,100 (−16.5%), with Ad spend +174.0% from October: "
-        "ask what changed in the campaigns and audiences with the Social media lead."]
-
-
-def test_an_insight_needs_its_kpis():
-    social = dept("Social Media Ads", kpi("Leads (messages)", [3100] * 6 + [2589], key="social_leads"))
-    _, _, fb = run(social)
-    assert not any(i.startswith("Ad spend and what it brought") for i in fb["cross_department_insights"])
-
-
 # ---------- the words ----------
-def test_never_target_talk_and_every_number_comes_from_the_input():
+WORDS = re.compile(r"\baverage\b|usual|3-month|three-month|baseline|momentum|\bsettled\b|attrition|\bstw\b|\bconv\b|\bdb\b|\bKPIs?\b", re.I)
+
+
+def test_plain_words_no_average_and_every_number_comes_from_the_input():
     d, res, fb = run(store_dept(), dept("HR", kpi("Staff leaving %", [0.1] * 6 + [0.08], "lower", fmt="percent",
                                                   combine="average")))
-    for t in texts(fb):
+    every = texts(fb) + [h for g in fb["housekeeping"] for h in [g["title"], *g["items"]]]
+    for t in every:
         assert not BANNED.search(t), t
+        assert not WORDS.search(t), t
     inp = build_input(d, res)
     assert check_numbers({k: v for k, v in fb.items() if k != "housekeeping"}, inp) == []
-
-
-def test_summary_counts_and_verdict():
-    fb = feedback(kpi("A", [100] * 6 + [120]), kpi("B", [100] * 6 + [80]), kpi("C", [100] * 6 + [130]))
-    assert fb["overall_summary"].startswith(
-        "November 2026: across 1 department, 2 numbers were better than usual, 0 about the same and 1 worse "
-        "(mostly better than usual).")
-
-
-def test_headline_numbers_are_listed_first_in_their_department():
-    fb = feedback(kpi("A", [100] * 6 + [120]), kpi("B", [100] * 6 + [110], headline=True))
-    assert fb["sections"]["D"]["went_well"][0].startswith("B: ")
-
-
-JARGON = re.compile(r"usual level|momentum|\bsettled\b|baseline|\bstw\b|\bconv\b|\bdb\b|\bKPIs?\b", re.I)
-
-
-def test_rules_use_plain_words():
-    d, res, fb = run(store_dept(), dept("HR", kpi("Staff leaving %", [0.1] * 6 + [0.08], "lower", fmt="percent",
-                                                  combine="average")))
-    every = texts(fb) + fb["in_30_seconds"] + fb["act_on"] + [h for g in fb["housekeeping"] for h in [g["title"], *g["items"]]]
-    for t in every:
-        assert not JARGON.search(t), t
-
-
-def test_notes_go_under_data_housekeeping():
-    d = data_of(store_dept())
-    d["notices"] = [{"dept": "Store Sales (POS)", "key": "store_missing_banjara", "value": 4,
-                     "text": "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"}]
-    n = len(d["month_keys"])
-    fb = build_feedback(d, analyze_period(d, n - 1, n - 1, "prev"))
-    g = next(g for g in fb["housekeeping"] if g["title"] == "Good to know")
-    assert g["items"] == ["Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing "
-                          "orders are not counted (Nov: 4)"]

@@ -1719,7 +1719,7 @@
      }
     },
     {
-     "name": "Jobs still in progress",
+     "name": "Jobs in progress at month end",
      "key": "production_jobs_in_progress",
      "tip": "Jobs from the month's orders that were still being worked on at the month's end.",
      "page": "Main Dashboard",
@@ -14212,141 +14212,114 @@
   "Customer Support / More numbers"
  ],
  "fb": {
+  "format": 3,
   "source": "rules",
   "period": "November 2026",
-  "overall_summary": "November 2026: across 8 departments, 13 numbers were better than usual, 18 about the same and 8 worse (mixed: some better, some worse than usual). Store Sales (POS): Conversion rate is worse than usual (60.5% against a 3-month average of 73.3%). Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463. Customer support: Chats answered rose 15.8% to 14,935 while Chats that became orders % fell 11.3% to 49.1%. Logistics: Average delivery time is worse than usual (16.8 days against a 3-month average of 15.2 days). 42 items are listed under Data housekeeping.",
+  "compared_with": "October 2026",
   "in_30_seconds": [
-   "November 2026 was mixed: some better, some worse than usual: 13 numbers were better than usual, 8 worse and 18 about the same, compared with the 3 months before.",
-   "More people visited the stores (4,266, highest in 6 months; the 3-month average is 3,458), but fewer of them bought: 60 of every 100, against 73 on average. Store sales were ₹97.9 lakh, higher than the last 3 months (average ₹88.5 lakh).",
-   "Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463.",
-   "Customer support: Chats answered rose 15.8% to 14,935 while Chats that became orders % fell 11.3% to 49.1%.",
+   "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse).",
+   "More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh).",
+   "Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October.",
+   "Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October.",
    "138 store orders are missing from the billing system; 1 of them still have no reason written."
   ],
-  "act_on": [
-   "Store Sales (POS) – Conversion rate: 60.5% against a 3-month average of 73.3% (−17.5%). Fewer visitors are buying. Look at the branch and staff tables to see where it dropped. (Store manager)",
-   "Customer Support – Chats that became orders %: 49.1% against a 3-month average of 57.1% (−14.0%). Fewer chats are turning into orders. Review how chats are followed up. (Support lead)",
-   "Production Workflow – Average turnaround time: 6.1 days against a 3-month average of 5.4 days (+13.4%). Customers wait longer for their orders. Find the slowest production step. (Production head)"
+  "overall_summary": "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse). More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh). Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October. Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October. 138 store orders are missing from the billing system; 1 of them still have no reason written.",
+  "went_well": [
+   "Store Sales (POS) · Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
+   "Customer Support · Average reply time: 28.1 min, lower than October (35.7 min).",
+   "Social Media Ads · Ad click rate: 54.9%, higher than October (45.5%).",
+   "Store Sales (POS) · Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
+   "Store Sales (POS) · Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
+   "Social Media Ads · Leads (messages): 13,463, higher than October (11,440).",
+   "Production Workflow · Jobs cancelled: 106, lower than October (125); lowest in 6 months.",
+   "Social Media Ads · Cost per lead: ₹49, lower than October (₹56).",
+   "Store Sales (POS) · Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
+   "Store Sales (POS) · Google listing → walk-in %: 63.6%, higher than October (56.6%).",
+   "Store Sales (POS) · Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
+   "Store Sales (POS) · Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
+   "Store Sales (POS) · Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
+   "Social Media Ads · People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months.",
+   "Logistics · Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
+   "Logistics · Logistics profit: ₹68,575, higher than October (₹63,443).",
+   "Store Sales (POS) · Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
   ],
-  "top_priorities": [
-   "Store Sales (POS) · Conversion rate: 60.5%, lower than the last 3 months (average 73.3%) · lowest on record · getting worse for 2 months · down 20.0% from October's 75.6%",
-   "Store Sales (POS) · WhatsApp messages delivered %: 61.1%, lower than the last 3 months (average 73.8%) · lowest since June 2026 · getting worse for 2 months · down 11.6% from October's 69.0%",
-   "Customer Support · Chats that became orders %: 49.1%, lower than the last 3 months (average 57.1%) · lowest on record · getting worse for 2 months · down 11.3% from October's 55.4%",
-   "Production Workflow · Average turnaround time: 6.1 days, higher than the last 3 months (average 5.4 days) · highest on record · up 19.5% from October's 5.1 days",
-   "Store Sales (POS) · Customers who ordered: 664, lower than the last 3 months (average 753) · lowest on record · down 9.0% from October's 730",
-   "Store Sales (POS) · Average order value: ₹18,451, lower than the last 3 months (average ₹20,664) · lowest on record · getting worse for 2 months · down 4.0% from October's ₹19,210",
-   "Logistics · Average delivery time: 16.8 days, higher than the last 3 months (average 15.2 days) · highest since July 2026 · up 10.3% from October's 15.2 days",
-   "Store Sales (POS) · Orders: 1,236, lower than the last 3 months (average 1,346) · lowest since July 2026 · getting worse for 2 months · down 5.8% from October's 1,312"
-  ],
-  "priority_groups": [
+  "needs_work": [
    {
-    "title": "Worse than usual",
-    "items": [
-     "Store Sales (POS) · Conversion rate: 60.5%, lower than the last 3 months (average 73.3%) · lowest on record · getting worse for 2 months · down 20.0% from October's 75.6%",
-     "Store Sales (POS) · WhatsApp messages delivered %: 61.1%, lower than the last 3 months (average 73.8%) · lowest since June 2026 · getting worse for 2 months · down 11.6% from October's 69.0%",
-     "Customer Support · Chats that became orders %: 49.1%, lower than the last 3 months (average 57.1%) · lowest on record · getting worse for 2 months · down 11.3% from October's 55.4%",
-     "Production Workflow · Average turnaround time: 6.1 days, higher than the last 3 months (average 5.4 days) · highest on record · up 19.5% from October's 5.1 days",
-     "Store Sales (POS) · Customers who ordered: 664, lower than the last 3 months (average 753) · lowest on record · down 9.0% from October's 730",
-     "Store Sales (POS) · Average order value: ₹18,451, lower than the last 3 months (average ₹20,664) · lowest on record · getting worse for 2 months · down 4.0% from October's ₹19,210",
-     "Logistics · Average delivery time: 16.8 days, higher than the last 3 months (average 15.2 days) · highest since July 2026 · up 10.3% from October's 15.2 days",
-     "Store Sales (POS) · Orders: 1,236, lower than the last 3 months (average 1,346) · lowest since July 2026 · getting worse for 2 months · down 5.8% from October's 1,312"
-    ]
+    "text": "Store Sales (POS) · Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+    "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
+   },
+   {
+    "text": "Production Workflow · Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+    "action": "Customers wait longer for their orders. Find the slowest production step."
+   },
+   {
+    "text": "HR · Staff leaving %: 30.6%, higher than October (25.9%).",
+    "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+   },
+   {
+    "text": "Store Sales (POS) · Cards ordered: 4,56,007, lower than October (5,18,040).",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Store Sales (POS) · WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Customer Support · Chats that became orders %: 49.1%, lower than October (55.4%); lowest in 5 months; falling for 2 months.",
+    "action": "Fewer chats are turning into orders. Review how chats are followed up."
+   },
+   {
+    "text": "Logistics · Average delivery time: 16.8 days, higher than October (15.2 days).",
+    "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
+   },
+   {
+    "text": "Social Media Ads · People reached by ads: 65,12,616, lower than October (72,06,529).",
+    "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
+   },
+   {
+    "text": "Store Sales (POS) · Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Store Sales (POS) · Orders: 1,236, lower than October (1,312); falling for 2 months.",
+    "action": "Check whether it is fewer visitors or fewer of them buying."
    }
   ],
-  "wins": [
-   "Store Sales (POS) · Google profile count: 10,052, higher than the last 3 months (average 7,793) · best month on record · getting better for 2 months · up 19.3% from October's 8,429",
-   "Store Sales (POS) · Walk-ins: 4,266, higher than the last 3 months (average 3,458) · best month on record · up 42.5% from October's 2,993",
-   "Production Workflow · Jobs cancelled: 106, lower than the last 3 months (average 130) · best month on record · down 15.2% from October's 125",
-   "Store Sales (POS) · Budget won: ₹1.64 crore, higher than the last 3 months (average ₹1.42 crore) · down 1.7% from October's ₹1.67 crore",
-   "Store Sales (POS) · Budget captured %: 68.1%, higher than the last 3 months (average 60.5%) · best month on record · getting better for 2 months · up 11.1% from October's 61.3%",
-   "Social Media Ads · Leads (messages): 13,463, higher than the last 3 months (average 12,054) · best month since June 2026 · up 17.7% from October's 11,440",
-   "Social Media Ads · People reached without ads: 58,00,484, higher than the last 3 months (average 52,41,539) · best month on record · getting better for 2 months · up 9.7% from October's 52,86,644",
-   "Store Sales (POS) · Store sales (₹): ₹97.9 lakh, higher than the last 3 months (average ₹88.5 lakh) · best month since July 2026 · up 18.6% from October's ₹82.6 lakh",
-   "Customer Support · Average reply time: 28.1 min, lower than the last 3 months (average 30.6 min) · down 21.1% from October's 35.7 min",
-   "Store Sales (POS) · Customer budget: ₹1.38 crore, higher than the last 3 months (average ₹1.28 crore) · getting better for 2 months · up 9.9% from October's ₹1.25 crore",
-   "Store Sales (POS) · Google listing → walk-in %: 63.6%, higher than the last 3 months (average 59.4%) · up 12.4% from October's 56.6%",
-   "Store Sales (POS) · Google listing walk-ins: 978, higher than the last 3 months (average 915) · best month since March 2026 · getting better for 2 months · up 8.1% from October's 905",
-   "Logistics · Shipping cost per shipment (domestic): ₹231, lower than the last 3 months (average ₹245) · best month since March 2026 · down 9.2% from October's ₹255"
-  ],
-  "cross_department_insights": [
-   "Ad spend and what it brought (change from October): Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463; Cost per lead fell 13.0% to ₹49.",
-   "People reached and enquiries (change from October): People reached by ads fell 9.6% to 65,12,616 while Leads (messages) rose 17.7% to 13,463.",
-   "Chat volume and results (change from October): Chats answered rose 15.8% to 14,935; Chats that became orders % fell 11.3% to 49.1% and Average reply time fell 21.1% to 28.1 min.",
-   "Ads and store visits (change from October): Leads (messages) rose 17.7% to 13,463 and Walk-ins rose 42.5% to 4,266; Store sales (₹) rose 18.6% to ₹97.9 lakh.",
-   "Store: More visitors, but fewer of them bought compared with October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: look at selling, not at bringing people in.",
-   "Store: Budget captured 68.1%, up from 61.3% in October, average of the last 3 months 60.5% (budget won ÷ the budget walk-ins gave).",
-   "Store: Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
-   "Store: Biggest branch move in store sales compared with October: Chamrajpet ₹18.2 lakh (down 23.5% from ₹23.9 lakh).",
-   "Store: Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
-   "Store: Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
-   "Store: Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend.",
-   "Furthest worse than usual: Store Sales (POS) · Conversion rate 60.5% against a 3-month average of 73.3% (−17.5%)."
-  ],
-  "action_plan": [
-   {
-    "priority": "Medium",
-    "department": "Logistics",
-    "action": "Average delivery time: 16.8 days against a 3-month average of 15.2 days (+10.4%). Slow delivery upsets customers. Ask the couriers why parcels are taking longer.",
-    "owner": "Logistics head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Production Workflow",
-    "action": "Average turnaround time: 6.1 days against a 3-month average of 5.4 days (+13.4%). Customers wait longer for their orders. Find the slowest production step.",
-    "owner": "Production head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Conversion rate: 60.5% against a 3-month average of 73.3% (−17.5%). Fewer visitors are buying. Look at the branch and staff tables to see where it dropped.",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Average order value: ₹18,451 against a 3-month average of ₹20,664 (−10.7%). Customers are spending less per order. Show higher-value cards and add-ons.",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "WhatsApp messages delivered %: 61.1% against a 3-month average of 73.8% (−17.3%). Ask the team what changed this month.",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Customers who ordered: 664 against a 3-month average of 753 (−11.8%). Ask the team what changed this month.",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Orders: 1,236 against a 3-month average of 1,346 (−8.2%). Ask the team what changed this month.",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Customer Support",
-    "action": "Chats that became orders %: 49.1% against a 3-month average of 57.1% (−14.0%). Fewer chats are turning into orders. Review how chats are followed up.",
-    "owner": "Support lead"
-   }
+  "data_to_fix": [
+   "Store Sales (POS) · Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
+   "Store Sales (POS) · Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
+   "Store Sales (POS) · Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
+   "Store Sales (POS) · Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
+   "Store Sales (POS) · Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
+   "Store Sales (POS) · Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
+   "Store Sales (POS) · Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
+   "Store Sales (POS) · Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+   "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+   "Production Workflow · Jobs completed: 1,236 – to confirm against Power BI.",
+   "Production Workflow · Jobs in progress at month end: 674 – to confirm against Power BI.",
+   "Production Workflow · Average delay in placing orders: 325.1 days – to confirm against Power BI.",
+   "Production Workflow · Card text awaiting approval – to confirm against Power BI.",
+   "Store Sales (POS) · Bitespeed enquiries: 4,890 – to confirm against Power BI.",
+   "Sales Calls · Missed calls called back %: 55.7% – to confirm against Power BI.",
+   "Social Media Ads · Engagement rate – to confirm against Power BI."
   ],
   "sections": {
    "Amazon": {
-    "summary": "About the same as usual: 0 better, 2 about the same and 0 worse than the last 3 months. Only 2 numbers could be compared.",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Too new to compare",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Orders returned undelivered: 1 of the 3 months before have data"
+       "Orders returned undelivered: no data for October"
       ]
      },
      {
+      "key": "settle",
       "title": "Too early to judge",
       "owner": "FYI",
       "count": 2,
@@ -14358,80 +14331,109 @@
     ]
    },
    "Logistics": {
-    "summary": "Mixed: some better, some worse than usual: 1 better, 2 about the same and 1 worse than the last 3 months.",
     "went_well": [
-     "Shipping cost per shipment (domestic): ₹231, lower than the last 3 months (average ₹245); best month since March 2026; down 9.2% from October's ₹255."
+     "Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
+     "Logistics profit: ₹68,575, higher than October (₹63,443)."
     ],
-    "needs_attention": [
-     "Average delivery time: 16.8 days, higher than the last 3 months (average 15.2 days); highest since July 2026; up 10.3% from October's 15.2 days."
+    "needs_work": [
+     {
+      "text": "Average delivery time: 16.8 days, higher than October (15.2 days).",
+      "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
+     }
     ],
-    "recommendations": [
-     "Average delivery time 16.8 days against a 3-month average of 15.2 days (+10.4%): what changed since October? Ask the Logistics head."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Too new to compare",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Shipments returned %: 1 of the 3 months before have data"
+       "Shipments returned %: no data for October"
       ]
      }
     ]
    },
    "Production Workflow": {
-    "summary": "Mixed: some better, some worse than usual: 1 better, 0 about the same and 1 worse than the last 3 months. Only 2 numbers could be compared.",
     "went_well": [
-     "Jobs cancelled: 106, lower than the last 3 months (average 130); best month on record; down 15.2% from October's 125."
+     "Jobs cancelled: 106, lower than October (125); lowest in 6 months."
     ],
-    "needs_attention": [
-     "Average turnaround time: 6.1 days, higher than the last 3 months (average 5.4 days); highest on record; up 19.5% from October's 5.1 days."
+    "needs_work": [
+     {
+      "text": "Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+      "action": "Customers wait longer for their orders. Find the slowest production step."
+     }
     ],
-    "recommendations": [
-     "Average turnaround time 6.1 days against a 3-month average of 5.4 days (+13.4%): what changed since October? Ask the Production head."
+    "data_to_fix": [
+     "Jobs completed: 1,236 – to confirm against Power BI.",
+     "Jobs in progress at month end: 674 – to confirm against Power BI.",
+     "Average delay in placing orders: 325.1 days – to confirm against Power BI.",
+     "Card text awaiting approval – to confirm against Power BI."
     ],
     "housekeeping": [
      {
-      "title": "Being checked against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 4,
       "items": [
-       "Jobs completed",
-       "Jobs still in progress",
-       "Average delay in placing orders",
+       "Jobs completed: 1,236",
+       "Jobs in progress at month end: 674",
+       "Average delay in placing orders: 325.1 days",
        "Card text awaiting approval"
       ]
      }
     ]
    },
    "Store Sales (POS)": {
-    "summary": "Mixed: some better, some worse than usual: 8 better, 5 about the same and 5 worse than the last 3 months.",
     "went_well": [
-     "Walk-ins: 4,266, higher than the last 3 months (average 3,458); best month on record; up 42.5% from October's 2,993.",
-     "Store sales (₹): ₹97.9 lakh, higher than the last 3 months (average ₹88.5 lakh); best month since July 2026; up 18.6% from October's ₹82.6 lakh.",
-     "Budget captured %: 68.1%, higher than the last 3 months (average 60.5%); best month on record; getting better for 2 months; up 11.1% from October's 61.3%.",
-     "Customer budget: ₹1.38 crore, higher than the last 3 months (average ₹1.28 crore); getting better for 2 months; up 9.9% from October's ₹1.25 crore.",
-     "Budget won: ₹1.64 crore, higher than the last 3 months (average ₹1.42 crore); down 1.7% from October's ₹1.67 crore.",
-     "Google profile count: 10,052, higher than the last 3 months (average 7,793); best month on record; getting better for 2 months; up 19.3% from October's 8,429.",
-     "Google listing walk-ins: 978, higher than the last 3 months (average 915); best month since March 2026; getting better for 2 months; up 8.1% from October's 905.",
-     "Google listing → walk-in %: 63.6%, higher than the last 3 months (average 59.4%); up 12.4% from October's 56.6%."
+     "Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
+     "Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
+     "Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
+     "Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
+     "Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
+     "Google listing → walk-in %: 63.6%, higher than October (56.6%).",
+     "Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
+     "Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
+     "Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
     ],
-    "needs_attention": [
-     "Conversion rate: 60.5%, lower than the last 3 months (average 73.3%); lowest on record; getting worse for 2 months; down 20.0% from October's 75.6%.",
-     "Average order value: ₹18,451, lower than the last 3 months (average ₹20,664); lowest on record; getting worse for 2 months; down 4.0% from October's ₹19,210.",
-     "WhatsApp messages delivered %: 61.1%, lower than the last 3 months (average 73.8%); lowest since June 2026; getting worse for 2 months; down 11.6% from October's 69.0%.",
-     "Customers who ordered: 664, lower than the last 3 months (average 753); lowest on record; down 9.0% from October's 730.",
-     "Orders: 1,236, lower than the last 3 months (average 1,346); lowest since July 2026; getting worse for 2 months; down 5.8% from October's 1,312."
+    "needs_work": [
+     {
+      "text": "Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+      "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
+     },
+     {
+      "text": "Cards ordered: 4,56,007, lower than October (5,18,040).",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "Orders: 1,236, lower than October (1,312); falling for 2 months.",
+      "action": "Check whether it is fewer visitors or fewer of them buying."
+     }
     ],
-    "recommendations": [
-     "Conversion rate 60.5% against a 3-month average of 73.3% (−17.5%): which branches and staff slipped? Look at the branch and staff tables with the Store manager.",
-     "Average order value ₹18,451 against a 3-month average of ₹20,664 (−10.7%): what changed since October? Ask the Store manager.",
-     "WhatsApp messages delivered % 61.1% against a 3-month average of 73.8% (−17.3%): what changed since October? Ask the Store manager.",
-     "Customers who ordered 664 against a 3-month average of 753 (−11.8%): what changed since October? Ask the Store manager.",
-     "Orders 1,236 against a 3-month average of 1,346 (−8.2%), with Walk-ins +42.5% from October and Conversion rate −20.0% from October: is it fewer visitors or fewer of them buying? Check with the Store manager."
+    "data_to_fix": [
+     "Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
+     "Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
+     "Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
+     "Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
+     "Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
+     "Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
+     "Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
+     "Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+     "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+     "Bitespeed enquiries: 4,890 – to confirm against Power BI."
     ],
     "housekeeping": [
      {
+      "key": "action",
       "title": "Fix in the store records (Alert report)",
       "owner": "Store manager",
       "count": 8,
@@ -14447,6 +14449,7 @@
       ]
      },
      {
+      "key": "notes",
       "title": "Good to know",
       "owner": "FYI",
       "count": 1,
@@ -14455,14 +14458,16 @@
       ]
      },
      {
-      "title": "Being checked against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Bitespeed enquiries"
+       "Bitespeed enquiries: 4,890"
       ]
      },
      {
+      "key": "settle",
       "title": "Too early to judge",
       "owner": "FYI",
       "count": 2,
@@ -14472,6 +14477,7 @@
       ]
      },
      {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 8,
@@ -14486,21 +14492,31 @@
        "Photographer referrals converted"
       ]
      }
+    ],
+    "notes": [
+     "More visitors, but fewer of them bought compared with October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: look at selling, not at bringing people in.",
+     "Budget captured 68.1%, up from 61.3% in October (budget won ÷ the budget walk-ins gave).",
+     "Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
+     "Biggest branch move in store sales compared with October: Chamrajpet ₹18.2 lakh (down 23.5% from ₹23.9 lakh).",
+     "Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
+     "Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
+     "Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend."
     ]
    },
    "Customer Support": {
-    "summary": "Mixed: some better, some worse than usual: 1 better, 1 about the same and 1 worse than the last 3 months.",
     "went_well": [
-     "Average reply time: 28.1 min, lower than the last 3 months (average 30.6 min); down 21.1% from October's 35.7 min."
+     "Average reply time: 28.1 min, lower than October (35.7 min)."
     ],
-    "needs_attention": [
-     "Chats that became orders %: 49.1%, lower than the last 3 months (average 57.1%); lowest on record; getting worse for 2 months; down 11.3% from October's 55.4%."
+    "needs_work": [
+     {
+      "text": "Chats that became orders %: 49.1%, lower than October (55.4%); lowest in 5 months; falling for 2 months.",
+      "action": "Fewer chats are turning into orders. Review how chats are followed up."
+     }
     ],
-    "recommendations": [
-     "Chats that became orders % 49.1% against a 3-month average of 57.1% (−14.0%), with Chats answered +15.8% from October: is the number of chats affecting follow-up? Check with the Support lead."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 2,
@@ -14512,46 +14528,58 @@
     ]
    },
    "Sales Calls": {
-    "summary": "Too new to compare: not enough months of data yet.",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [],
+    "data_to_fix": [
+     "Missed calls called back %: 55.7% – to confirm against Power BI."
+    ],
     "housekeeping": [
      {
-      "title": "Being checked against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Missed calls called back %"
+       "Missed calls called back %: 55.7%"
       ]
      },
      {
-      "title": "Too new to compare",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 7,
       "items": [
-       "Calls: 0 of the 3 months before have data",
-       "Calls answered %: 0 of the 3 months before have data",
-       "Missed calls: 0 of the 3 months before have data",
-       "Average call length: 0 of the 3 months before have data",
-       "Calls from new numbers: 0 of the 3 months before have data",
-       "New callers who ordered: 0 of the 3 months before have data",
-       "Sales from new callers: 0 of the 3 months before have data"
+       "Calls: no data for October",
+       "Calls answered %: no data for October",
+       "Missed calls: no data for October",
+       "Average call length: no data for October",
+       "Calls from new numbers: no data for October",
+       "New callers who ordered: no data for October",
+       "Sales from new callers: no data for October"
       ]
      }
     ]
    },
    "Social Media Ads": {
-    "summary": "Better than usual, nothing worse: 2 better, 4 about the same and 0 worse than the last 3 months.",
     "went_well": [
-     "Leads (messages): 13,463, higher than the last 3 months (average 12,054); best month since June 2026; up 17.7% from October's 11,440.",
-     "People reached without ads: 58,00,484, higher than the last 3 months (average 52,41,539); best month on record; getting better for 2 months; up 9.7% from October's 52,86,644."
+     "Leads (messages): 13,463, higher than October (11,440).",
+     "Cost per lead: ₹49, lower than October (₹56).",
+     "Ad click rate: 54.9%, higher than October (45.5%).",
+     "People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months."
     ],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [
+     {
+      "text": "People reached by ads: 65,12,616, lower than October (72,06,529).",
+      "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
+     }
+    ],
+    "data_to_fix": [
+     "Engagement rate – to confirm against Power BI."
+    ],
     "housekeeping": [
      {
-      "title": "Being checked against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 1,
       "items": [
@@ -14559,6 +14587,7 @@
       ]
      },
      {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 1,
@@ -14569,20 +14598,17 @@
     ]
    },
    "HR": {
-    "summary": "About the same as usual: 0 better, 4 about the same and 0 worse than the last 3 months.",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [
+     {
+      "text": "Staff leaving %: 30.6%, higher than October (25.9%).",
+      "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+     }
+    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Too new to compare",
-      "owner": "FYI",
-      "count": 1,
-      "items": [
-       "Staff on notice: 3 of the 3 months before have data"
-      ]
-     },
-     {
+      "key": "no_source",
       "title": "No data source yet",
       "owner": "FYI",
       "count": 1,
@@ -14595,6 +14621,7 @@
   },
   "housekeeping": [
    {
+    "key": "action",
     "title": "Fix in the store records (Alert report)",
     "owner": "Store manager",
     "count": 8,
@@ -14610,6 +14637,7 @@
     ]
    },
    {
+    "key": "notes",
     "title": "Good to know",
     "owner": "FYI",
     "count": 1,
@@ -14618,37 +14646,39 @@
     ]
    },
    {
-    "title": "Being checked against Power BI",
+    "key": "confirm",
+    "title": "To confirm against Power BI",
     "owner": "report owner",
     "count": 7,
     "items": [
-     "Production Workflow · Jobs completed",
-     "Production Workflow · Jobs still in progress",
-     "Production Workflow · Average delay in placing orders",
+     "Production Workflow · Jobs completed: 1,236",
+     "Production Workflow · Jobs in progress at month end: 674",
+     "Production Workflow · Average delay in placing orders: 325.1 days",
      "Production Workflow · Card text awaiting approval",
-     "Store Sales (POS) · Bitespeed enquiries",
-     "Sales Calls · Missed calls called back %",
+     "Store Sales (POS) · Bitespeed enquiries: 4,890",
+     "Sales Calls · Missed calls called back %: 55.7%",
      "Social Media Ads · Engagement rate"
     ]
    },
    {
-    "title": "Too new to compare",
+    "key": "no_base",
+    "title": "Nothing to compare with",
     "owner": "FYI",
-    "count": 10,
+    "count": 9,
     "items": [
-     "Amazon · Orders returned undelivered: 1 of the 3 months before have data",
-     "Logistics · Shipments returned %: 1 of the 3 months before have data",
-     "Sales Calls · Calls: 0 of the 3 months before have data",
-     "Sales Calls · Calls answered %: 0 of the 3 months before have data",
-     "Sales Calls · Missed calls: 0 of the 3 months before have data",
-     "Sales Calls · Average call length: 0 of the 3 months before have data",
-     "Sales Calls · Calls from new numbers: 0 of the 3 months before have data",
-     "Sales Calls · New callers who ordered: 0 of the 3 months before have data",
-     "Sales Calls · Sales from new callers: 0 of the 3 months before have data",
-     "HR · Staff on notice: 3 of the 3 months before have data"
+     "Amazon · Orders returned undelivered: no data for October",
+     "Logistics · Shipments returned %: no data for October",
+     "Sales Calls · Calls: no data for October",
+     "Sales Calls · Calls answered %: no data for October",
+     "Sales Calls · Missed calls: no data for October",
+     "Sales Calls · Average call length: no data for October",
+     "Sales Calls · Calls from new numbers: no data for October",
+     "Sales Calls · New callers who ordered: no data for October",
+     "Sales Calls · Sales from new callers: no data for October"
     ]
    },
    {
+    "key": "settle",
     "title": "Too early to judge",
     "owner": "FYI",
     "count": 4,
@@ -14660,6 +14690,7 @@
     ]
    },
    {
+    "key": "no_data",
     "title": "No data this month",
     "owner": "FYI",
     "count": 11,
@@ -14678,6 +14709,7 @@
     ]
    },
    {
+    "key": "no_source",
     "title": "No data source yet",
     "owner": "FYI",
     "count": 1,

@@ -42,7 +42,7 @@ Rows marked *(part)* are the hidden parts of a ratio: never shown, only used to 
 |---|---|---|
 | Total Orders | Orders received | `production_orders` |
 | Orders Completed | Jobs completed | `production_jobs_completed` |
-| In Progress | Jobs still in progress | `production_jobs_in_progress` |
+| In Progress | Jobs in progress at month end (page: "on 30 Nov") | `production_jobs_in_progress` |
 | Cancelled | Jobs cancelled | `production_jobs_cancelled` |
 | Avg Turnaround | Average turnaround time | `production_turnaround_days` |
 | Avg Order Delay | Average delay in placing orders | `production_order_delay_days` |
@@ -186,7 +186,7 @@ New tables (aggregates per group; shown on the dashboard, not judged):
 
 `headline: true` in kpis.yaml (at most 5 per department) puts a number on the department card; the
 rest go under "See details". A headline number may carry `action:` (why it matters / what to do),
-shown when it is worse than usual.
+shown when it is worse than the comparison month.
 
 | Department | Headline numbers |
 |---|---|

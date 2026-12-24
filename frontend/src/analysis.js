@@ -1,34 +1,31 @@
 // Period analysis: a line-by-line port of backend/src/koc_review/analysis/period.py.
-// Keep the two in step; backend/tests/test_analysis_parity.py runs both on the sample data.
+// Keep the two in step; backend/tests/test_analysis_parity.py runs both on the same data.
 //
-// There are no targets: every KPI is compared with its own history.
+// There are no targets and no averages: every number is compared with another period of its own
+// history (by default the month before).
 //   value      months combine by the KPI's rule: sum | average | ratio (sum num / sum den) | last.
 //              Months without data are skipped, never counted as 0; no months -> null ("no data").
-//   compare    the change column: prev (same length, just before; for one month = last month) |
-//              ly (12 months earlier) | custom range.
-//   usual      usual level = the 3 months before the period: ratios recomputed from their parts,
-//              other KPIs the mean of the monthly values; fewer than 2 months with data -> none.
-//              Summed KPIs over a longer period: monthly usual level x months with data.
-//   trend      gap to the usual level within ±steady (default 5%) -> steady; else better / worse by
-//              the KPI's direction; neutral KPIs up / down (grey, never better / worse).
-//   six months best and lowest monthly value in the 6 months ending at the period's last month;
+//   compare    prev (same length, just before; one month = last month, the default) | ly (12 months
+//              earlier) | custom range (e.g. one chosen earlier month).
+//   trend      change vs the comparison within ±steady (default 5%) -> steady; else better / worse by
+//              the KPI's direction; neutral KPIs up / down / same (grey, never better / worse).
+//   last year  the same period a year earlier, only when it has data.
+//   six months highest and lowest monthly value in the 6 months ending at the period's last month;
 //              at_high / at_low when that month is itself the high / low (3+ months with data).
-//   momentum   indicator: improving / worsening 2+ month-to-month moves in a row.
-//   summary    Better n · Steady n · Worse n and a one-line verdict, per department and overall.
+//   momentum   improving / worsening 2+ month-to-month moves in a row; moves = up / down (the value).
+//   summary    n better · n about the same · n worse and a one-line verdict, per department and overall.
 //   trust      verified KPIs of all shown KPIs.
 
-export const TREND_STATES = ["better", "steady", "worse", "up", "down"];
+export const TREND_STATES = ["better", "steady", "worse", "up", "down", "same"];
 export const JUDGED_STATES = ["better", "steady", "worse"];
 export const STATE_LABELS = {
-  better: "Better than usual", steady: "About the same", worse: "Worse than usual",
-  up: "Went up", down: "Went down",
-  no_source: "No data source yet", error: "Problem reading the data", to_confirm: "Being checked",
+  better: "Better", steady: "About the same", worse: "Worse",
+  up: "More", down: "Less", same: "Same",
+  no_source: "No data source yet", error: "Problem reading the data", to_confirm: "To confirm",
   info: "For information", action: "To fix in the records", not_judged: "Not compared",
-  no_data: "No data", not_settled: "Too early to judge", no_usual: "Too new to compare",
+  no_data: "No data", not_settled: "Too early to judge", no_base: "Nothing to compare with",
 };
 export const COMPARE_MODES = ["prev", "ly", "custom"];
-export const USUAL_MONTHS = 3;
-export const USUAL_MIN = 2;
 export const SIX = 6;
 export const SIX_MIN = 3;
 export const DEFAULT_STEADY = 5;
@@ -72,30 +69,6 @@ export function periodValue(k, a, b) {
   return { value, have: vals.length, n, settled };
 }
 
-export function usualLevel(k, a, pv) {
-  const lo = a - USUAL_MONTHS, hi = a - 1;
-  const used = [];
-  let value;
-  if (k.combine === "ratio") {
-    const nums = [], dens = [];
-    for (let i = Math.max(0, lo); i <= hi; i++) {
-      const x = at(k.num, i), y = at(k.den, i);
-      if (x != null && y) { nums.push(x); dens.push(y); used.push(i); }
-    }
-    value = used.length ? sum(nums) / sum(dens) : null;
-  } else {
-    const vals = [];
-    for (let i = Math.max(0, lo); i <= hi; i++) {
-      const v = at(k.values, i);
-      if (v != null) { vals.push(v); used.push(i); }
-    }
-    value = vals.length ? sum(vals) / vals.length : null;
-    if (value != null && k.combine === "sum" && pv.have > 1) value = value * pv.have;
-  }
-  if (used.length < USUAL_MIN) value = null;
-  return { value, have: used.length, from: lo, to: hi };
-}
-
 export function sixMonths(k, b) {
   const pts = [];
   for (let i = Math.max(0, b - SIX + 1); i <= b; i++) {
@@ -137,7 +110,9 @@ export function momentum(k, i) {
     sign = s; run++;
   }
   if (run < MOMENTUM_MIN) return null;
-  return { dir: sign > 0 ? "improving" : "worsening", months: run };
+  const improving = sign > 0;
+  const up = improving === (k.dir === "higher");
+  return { dir: improving ? "improving" : "worsening", moves: up ? "up" : "down", months: run };
 }
 
 export function trust(kpis) {
@@ -151,7 +126,7 @@ export function trustText(t) {
   return `${t.verified} of ${t.kpis} number${t.kpis === 1 ? "" : "s"} checked against Power BI`;
 }
 
-export function state(k, pv, usual) {
+export function state(k, pv, base) {
   if (k.unavailable) return "no_source";
   if (k.error) return "error";
   if (k.confirm) return "to_confirm";
@@ -160,23 +135,24 @@ export function state(k, pv, usual) {
   if (k.judged === false) return "not_judged";
   if (pv.value == null) return "no_data";
   if (!pv.settled) return "not_settled";
-  if (!usual) return "no_usual";
-  let gap = (pv.value - usual) / Math.abs(usual) * 100;
+  if (base == null) return "no_base";
+  let change = base === 0 ? (pv.value === 0 ? 0 : Math.sign(pv.value) * Infinity)
+    : (pv.value - base) / Math.abs(base) * 100;
   const steady = k.steady;
-  if (Math.abs(gap) <= (steady == null ? DEFAULT_STEADY : steady)) return "steady";
-  if (k.dir === "neutral") return gap > 0 ? "up" : "down";
-  if (k.dir === "lower") gap = -gap;
-  return gap > 0 ? "better" : "worse";
+  if (Math.abs(change) <= (steady == null ? DEFAULT_STEADY : steady)) return k.dir === "neutral" ? "same" : "steady";
+  if (k.dir === "neutral") return change > 0 ? "up" : "down";
+  if (k.dir === "lower") change = -change;
+  return change > 0 ? "better" : "worse";
 }
 
 export function verdict(b, s, w) {
-  if (b + s + w === 0) return "Too new to compare yet";
-  if (b === 0 && w === 0) return "About the same as usual";
-  if (w === 0) return "Better than usual, nothing worse";
-  if (b === 0) return "Worse than usual, nothing better";
-  if (b >= 2 * w) return "Mostly better than usual";
-  if (w >= 2 * b) return "Mostly worse than usual";
-  return "Mixed: some better, some worse than usual";
+  if (b + s + w === 0) return "Nothing to compare with yet";
+  if (b === 0 && w === 0) return "About the same";
+  if (w === 0) return "Better, nothing worse";
+  if (b === 0) return "Worse, nothing better";
+  if (b >= 2 * w) return "Mostly better";
+  if (w >= 2 * b) return "Mostly worse";
+  return "Mixed: some better, some worse";
 }
 
 export function summary(states) {
@@ -186,7 +162,7 @@ export function summary(states) {
 }
 
 export function summaryText(sm) {
-  return `${sm.better} better · ${sm.steady} about the same · ${sm.worse} worse than usual`;
+  return `${sm.better} better · ${sm.steady} about the same · ${sm.worse} worse`;
 }
 
 export function compareRange(mode, a, b, custom = null) {
@@ -199,14 +175,13 @@ export function compareRange(mode, a, b, custom = null) {
 
 export function analyzeKpi(k, a, b, mode = "prev", custom = null) {
   const pv = periodValue(k, a, b);
-  const us = usualLevel(k, a, pv);
-  const st = state(k, pv, us.value);
   const rng = compareRange(mode, a, b, custom);
-  const base = rng ? periodValue(k, rng[0], rng[1]).value : null;
+  const base = rng && rng[1] >= 0 ? periodValue(k, rng[0], rng[1]).value : null;
+  const st = state(k, pv, base);
   const p = pct(pv.value, base);
+  const ly = b - 12 >= 0 ? periodValue(k, a - 12, b - 12).value : null;
   return { name: k.name, key: k.key ?? null, value: pv.value, have: pv.have, n: pv.n,
-    base, delta_pct: p, better: better(k.dir, p),
-    usual: us.value, usual_have: us.have, vs_usual: pct(pv.value, us.value),
+    base, delta_pct: p, better: better(k.dir, p), ly,
     state: st, trend: TREND_STATES.includes(st) ? st : null,
     six: sixMonths(k, b), momentum: momentum(k, b) };
 }

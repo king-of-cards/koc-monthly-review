@@ -1,13 +1,16 @@
 // KOC Monthly Review – the page, as HTML strings (no DOM here, so node can render it in a test).
 //
 // Written for department heads and management who are not data people:
-//   1. the month in big letters, a 3-line legend, "November in 30 seconds" and "3 things to act on";
-//   2. one card per department with its 3-5 headline numbers (kpis.yaml `headline: true`): the number,
-//      what it means, the comparison in words, a 6-month mini chart and, when worse, what to do;
-//   3. everything else under a closed "See details" per department.
-// Strictly one month: every value shown is the report month's, or one of the months it is compared with
-// (the 3 months before, last month, the 6-month mini charts). Months after the report month are never
-// read, even when the data has them. A block with no data for the month shows one line instead.
+//   1. the Month and Compare with dropdowns, the month in big letters and a short legend;
+//   2. the written feedback first: "November in 30 seconds", then What went well / What needs work
+//      (each with an action) / Data to fix, for the whole company;
+//   3. one card per department: the same three lists for the department, its 3-5 headline numbers
+//      (kpis.yaml `headline: true`) and everything else under a closed "See details".
+// Every number is compared with one other month (last month by default, or the same month last year,
+// or any chosen earlier month); there are no averages. All fetched months are in the page, so both
+// dropdowns recompute the page at once. Strictly one month: nothing after the selected month is read.
+// The written feedback is the one stored for the selected month (it always compares that month with
+// the month before); a month that was never run has none.
 import {
   analyzePeriod, periodValue, STATE_LABELS, summaryText, segmentPeriod,
 } from "./analysis.js";
@@ -34,44 +37,92 @@ export function fmt(v, f) {
       return a < 100 && !Number.isInteger(v) ? v.toFixed(1) : inr.format(v);
   }
 }
+// ▲ 7.4% / ▼ 12.0%: the change from the comparison month, 1 decimal
+export function changeText(p) {
+  if (p == null || !Number.isFinite(p)) return "";
+  const r = Math.round(Math.abs(p) * 10) / 10;
+  return r === 0 ? "0.0%" : `${p > 0 ? "▲" : "▼"} ${r.toFixed(1)}%`;
+}
 
-// ---------- the report month ----------
+// ---------- months ----------
 export function monthInfo(D, b) {
   const key = D.month_keys[b], y = +key.slice(0, 4), m = +key.slice(5, 7);
   const days = new Date(y, m, 0).getDate(), short = MONTHS[m - 1].slice(0, 3);
   const name = `${MONTHS[m - 1]} ${y}`;
   return {
-    b, key, name, month: MONTHS[m - 1], short,
+    b, key, name, month: MONTHS[m - 1], short, year: y,
     range: `1–${days} ${short}`,                      // 1–30 Nov
     label: `${name} (1–${days} ${short})`,            // November 2026 (1–30 Nov)
     end: `${days} ${short} ${y}`,                     // 30 Nov 2026
+    endShort: `${days} ${short}`,                     // 30 Nov
   };
 }
-const monthName = (D, i) => { const k = D.month_keys[i]; return `${MONTHS[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`; };
+export const monthName = (D, i) => { const k = D.month_keys[i]; return `${MONTHS[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`; };
 const monthShort = (D, i) => MONTHS[+D.month_keys[i].slice(5, 7) - 1].slice(0, 3);
-function usualSpan(D, b) {           // "Aug–Oct 2026": the 3 months the comparison averages
-  const a = Math.max(0, b - 3), z = b - 1;
-  if (z < 0) return "the months before";
-  const ya = D.month_keys[a].slice(0, 4), yz = D.month_keys[z].slice(0, 4);
-  return ya === yz ? `${monthShort(D, a)}–${monthShort(D, z)} ${yz}` : `${monthShort(D, a)} ${ya} – ${monthShort(D, z)} ${yz}`;
+export const reportMonth = D => D.default ? D.default.to : D.month_keys.length - 1;
+
+// a month "has data" when any shown number has a value for it
+export function monthHasData(D, i) {
+  if (i < 0 || i >= D.month_keys.length) return false;
+  return D.depts.some(d => d.kpis.some(k => !k.hidden && periodValue(k, i, i).value != null));
+}
+// the Month dropdown: the report month and every earlier month with data, newest first
+export function monthOptions(D) {
+  const out = [];
+  for (let i = reportMonth(D); i >= 0; i--) if (i === reportMonth(D) || monthHasData(D, i)) out.push({ value: i, label: monthName(D, i) });
+  return out;
+}
+// the Compare with dropdown for month b
+export function compareOptions(D, b) {
+  const out = [];
+  out.push({ value: "prev", label: b > 0 ? `Last month (${monthName(D, b - 1)})` : "Last month", disabled: b < 1 });
+  out.push({ value: "ly", label: b >= 12 ? `Same month last year (${monthName(D, b - 12)})` : "Same month last year",
+    disabled: !monthHasData(D, b - 12) });
+  for (let j = b - 1; j >= 0; j--) if (monthHasData(D, j)) out.push({ value: `m:${j}`, label: monthName(D, j) });
+  return out;
+}
+// {mode, custom} for month b; a choice that does not fit the month falls back to last month
+export function normalizeCompare(D, b, cmp) {
+  const c = cmp || { mode: "prev" };
+  if (c.mode === "ly" && monthHasData(D, b - 12)) return { mode: "ly", custom: null };
+  if (c.mode === "custom" && c.custom && c.custom[0] === c.custom[1] && c.custom[1] < b && c.custom[1] >= 0)
+    return { mode: "custom", custom: [c.custom[0], c.custom[1]] };
+  return { mode: "prev", custom: null };
+}
+export const compareValue = c => c.mode === "custom" ? `m:${c.custom[0]}` : c.mode;
+export function parseCompare(v) {
+  if (typeof v === "string" && v.startsWith("m:")) { const j = +v.slice(2); return { mode: "custom", custom: [j, j] }; }
+  return { mode: v === "ly" ? "ly" : "prev", custom: null };
+}
+function compareIndex(b, c) { return c.mode === "ly" ? b - 12 : c.mode === "custom" ? c.custom[0] : b - 1; }
+// "October" (same year as the month) or "October 2025"
+function shortName(D, i, b) {
+  if (i < 0) return "";
+  const n = monthName(D, i);
+  return D.month_keys[i].slice(0, 4) === D.month_keys[b].slice(0, 4) ? n.split(" ")[0] : n;
 }
 
 // ---------- state words and colours ----------
-const cls = st => st === "better" ? "good" : st === "worse" ? "bad" : st === "steady" ? "same" : "none";
+const cls = st => st === "better" ? "good" : st === "worse" ? "bad" : st === "steady" ? "same"
+  : (st === "up" || st === "down" || st === "same") ? "neu" : "none";
 const pill = st => `<span class="pill ${cls(st)}"><i></i>${esc(STATE_LABELS[st])}</span>`;
 const isSnapshot = k => k.snapshot || k.combine === "last";
+// "Jobs in progress at month end" -> "Jobs in progress on 30 Nov"
+const kname = (k, M) => k.name.replace(/ at month end$/, ` on ${M.endShort}`);
 
-function compareWords(k, r, M) {
-  // "Lower than the last 3 months (average 1,465)" – the comparison in words, no jargon
-  const avg = r.usual == null ? "" : ` (average ${fmt(r.usual, k.format)})`;
+function compareWords(k, r, M, C) {
+  // "Lower than October (1,778)" / "More than October (68)" – the comparison in words, no jargon
+  const base = r.base == null ? "" : ` (${fmt(r.base, k.format)})`;
+  const than = C.short;
   switch (r.state) {
-    case "steady": return `About the same as the last 3 months${avg}`;
-    case "better": case "worse": case "up": case "down":
-      return `${r.vs_usual > 0 ? "Higher" : "Lower"} than the last 3 months${avg}` +
-        (r.state === "up" || r.state === "down" ? " – neither good nor bad" : "");
-    case "no_usual": return "Too new to compare: fewer than 2 of the 3 months before have data";
+    case "steady": return `About the same as ${than}${base}`;
+    case "same": return `Same as ${than}${base}`;
+    case "better": case "worse": return `${r.value > r.base ? "Higher" : "Lower"} than ${than}${base}`;
+    case "up": return `More than ${than}${base}`;
+    case "down": return `Less than ${than}${base}`;
+    case "no_base": return `Nothing to compare with: no ${C.name} data`;
     case "not_settled": return `Too early to judge: ${M.month}'s figures are still coming in`;
-    case "to_confirm": return "Being checked against Power BI, so not compared yet";
+    case "to_confirm": return "New number, to confirm against Power BI – not judged yet";
     case "no_data": return `No ${M.name} data`;
     case "no_source": return "No data source yet";
     case "error": return "There was a problem reading this number";
@@ -80,20 +131,20 @@ function compareWords(k, r, M) {
     default: return "";
   }
 }
-function extraWords(k, r) {          // "Lowest in 6 months" · "Getting worse for 3 months"
+function extraWords(k, r) {          // "Lowest in 6 months" · "Falling for 3 months"
   const out = [];
   const s = r.six;
   if (s && !k.housekeeping && r.trend) {
     if (s.at_high) out.push(`Highest in ${s.months} months`);
     else if (s.at_low) out.push(`Lowest in ${s.months} months`);
   }
-  if (r.momentum) out.push(`Getting ${r.momentum.dir === "improving" ? "better" : "worse"} for ${r.momentum.months} months`);
+  if (r.momentum) out.push(`${r.momentum.moves === "up" ? "Rising" : "Falling"} for ${r.momentum.months} months`);
   return out;
 }
-const lastMonthText = (D, k, r, b) => r.base != null && b > 0 ? `${monthName(D, b - 1).split(" ")[0]}: ${fmt(r.base, k.format)}` : "";
+const lastYearText = (k, r) => r.ly != null && r.trend ? `Same month last year: ${fmt(r.ly, k.format)}` : "";
 
-// ---------- 6-month mini chart (months labelled, the report month darker) ----------
-export function miniBars(D, k, b, st) {
+// ---------- 6-month mini chart (months labelled, the selected month darker) ----------
+export function miniBars(D, k, b, st, name) {
   const s = Math.max(0, b - 5), vals = [];
   for (let i = s; i <= b; i++) vals.push([i, periodValue(k, i, i).value]);
   const nums = vals.map(x => x[1]).filter(x => x != null);
@@ -108,32 +159,35 @@ export function miniBars(D, k, b, st) {
     const c = i === b ? `cur ${cls(st)}` : "";
     return `<rect class="${c}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2"><title>${esc(monthName(D, i))}: ${esc(fmt(v, k.format))}</title></rect>${label}`;
   }).join("");
-  return `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${esc(k.name)}, last 6 months">${bars}</svg>`;
+  return `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${esc(name || k.name)}, last 6 months">${bars}</svg>`;
 }
 
 // ---------- pieces ----------
-function tile(D, k, r, M, owner) {
-  const st = r.state, extra = extraWords(k, r), last = lastMonthText(D, k, r, M.b);
-  const asOf = isSnapshot(k) && r.value != null ? `<span class="asof">as of ${esc(M.end)}</span>` : "";
+function tile(D, k, r, M, C, owner) {
+  const st = r.state, extra = extraWords(k, r), ly = lastYearText(k, r), name = kname(k, M);
+  const asOf = isSnapshot(k) && r.value != null && name === k.name ? `<span class="asof">as of ${esc(M.end)}</span>` : "";
+  const ch = r.trend && r.base != null ? changeText(r.delta_pct) : "";
   const todo = st === "worse" ? `<div class="todo"><b>What to do:</b> ${esc(k.action || `Ask the ${owner || "team"} what changed this month.`)}</div>` : "";
   return `<div class="tile st-${cls(st)}">
-    <div class="th"><span class="tn">${esc(k.name)}</span>${pill(st)}</div>
+    <div class="th"><span class="tn">${esc(name)}</span>${pill(st)}</div>
     <div class="tv">${r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>` : esc(fmt(r.value, k.format))} ${asOf}</div>
     ${k.tip ? `<div class="tm">${esc(k.tip)}</div>` : ""}
-    <div class="tc">${esc(compareWords(k, r, M))}${last ? ` <span class="muted">· ${esc(last)}</span>` : ""}</div>
-    ${extra.length ? `<div class="tx">${extra.map(esc).join(" · ")}</div>` : ""}
-    ${miniBars(D, k, M.b, st)}
+    <div class="tc ${cls(st) === "neu" ? "neu" : ""}">${esc(compareWords(k, r, M, C))}${ch ? ` <span class="chg ${cls(st)}">${esc(ch)}</span>` : ""}</div>
+    ${extra.length || ly ? `<div class="tx">${[...extra, ly].filter(Boolean).map(esc).join(" · ")}</div>` : ""}
+    ${miniBars(D, k, M.b, st, name)}
     ${todo}
   </div>`;
 }
 
-function row(D, k, r, M) {          // a non-headline number in the details
-  const asOf = isSnapshot(k) && r.value != null ? ` <span class="asof">as of ${esc(M.end)}</span>` : "";
-  const extra = extraWords(k, r);
+function row(D, k, r, M, C) {          // a non-headline number in the details
+  const name = kname(k, M);
+  const asOf = isSnapshot(k) && r.value != null && name === k.name ? ` <span class="asof">as of ${esc(M.end)}</span>` : "";
+  const ch = r.trend && r.base != null ? changeText(r.delta_pct) : "";
+  const more = [...extraWords(k, r), lastYearText(k, r)].filter(Boolean);
   return `<div class="nrow">
-    <div class="nn"><b>${esc(k.name)}</b>${k.tip ? `<div class="muted">${esc(k.tip)}</div>` : ""}</div>
+    <div class="nn"><b>${esc(name)}</b>${k.tip ? `<div class="muted">${esc(k.tip)}</div>` : ""}</div>
     <div class="nv">${r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>` : esc(fmt(r.value, k.format)) + asOf}
-      ${r.value == null ? "" : `<div class="muted">${esc(compareWords(k, r, M))}${extra.length ? " · " + extra.map(esc).join(" · ") : ""}</div>`}</div>
+      ${r.value == null ? "" : `<div class="muted">${esc(compareWords(k, r, M, C))}${ch ? " · " + esc(ch) : ""}${more.length ? " · " + more.map(esc).join(" · ") : ""}</div>`}</div>
     <div class="ns">${pill(r.state)}</div>
   </div>`;
 }
@@ -175,18 +229,34 @@ function hkHtml(groups) {
   const gs = (groups || []).filter(g => g && g.count);
   return gs.map(g => `<div class="hkh">${esc(g.title)} <small>${esc(g.owner)}</small></div><ul class="hk">${g.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("");
 }
-const ulist = (a, empty) => (a && a.length) ? `<ul>${a.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="muted">${esc(empty)}</div>`;
 
-function details(D, d, di, a, M, fb, hidden) {
-  const sec = (fb.sections || {})[d.name] || {};
+// ---------- the written feedback ----------
+// the feedback stored for month b: the report month's own, or an earlier run's (format 3 only)
+export function feedbackFor(D, b) {
+  const key = D.month_keys[b];
+  const fb = b === reportMonth(D) ? D.fb : (D.feedback_by_month || {})[key];
+  return fb && fb.format === 3 ? fb : null;
+}
+const needText = x => typeof x === "string" ? { text: x, action: "" } : (x || { text: "" });
+function threeLists(src, cmpName) {
+  const ww = src.went_well || [], nw = (src.needs_work || []).map(needText), fx = src.data_to_fix || [];
+  const than = cmpName ? ` than ${cmpName}` : "";
+  return `<div class="lists">
+    <div class="fl good"><h4>✅ What went well</h4>${ww.length ? `<ul>${ww.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="muted">Nothing better${esc(than)}.</div>`}</div>
+    <div class="fl bad"><h4>⚠️ What needs work</h4>${nw.length ? `<ul>${nw.map(x => `<li>${esc(x.text)}${x.action ? `<em class="act">${esc(x.action)}</em>` : ""}</li>`).join("")}</ul>` : `<div class="muted">Nothing worse${esc(than)}.</div>`}</div>
+    <div class="fl fix"><h4>🧹 Data to fix</h4>${fx.length ? `<ul>${fx.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : '<div class="muted">Nothing to fix.</div>'}</div>
+  </div>`;
+}
+function fbNote(D, b, C, fb) {
+  if (C.mode === "prev" || !fb) return "";
+  const with_ = fb.compared_with || (b > 0 ? monthName(D, b - 1) : "the month before");
+  return `<div class="fbnote">Written feedback compares ${esc(monthName(D, b))} with ${esc(with_)}.</div>`;
+}
+
+function details(D, d, di, a, M, C, sec, hidden) {
   const parts = [];
-  // what the written feedback says
-  const fbHtml = `<div class="dgrid">
-      <div class="fbc good"><h4>Better than usual</h4>${ulist(sec.went_well, "Nothing better than usual.")}</div>
-      <div class="fbc bad"><h4>Worse than usual</h4>${ulist(sec.needs_attention, "Nothing worse than usual.")}</div>
-      <div class="fbc rec"><h4>What to look into</h4>${ulist(sec.recommendations, "Nothing to look into.")}</div>
-    </div>`;
-  parts.push(`<div class="blk"><h4>What the numbers say <small>${esc(M.label)}</small></h4>${sec.summary ? `<p class="muted">${esc(sec.summary)}</p>` : ""}${fbHtml}</div>`);
+  if ((sec.notes || []).length)
+    parts.push(`<div class="blk"><h4>Store notes <small>${esc(M.head)}</small></h4><ul class="hk">${sec.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`);
   // blocks: the other numbers, tables and charts, in the department's order
   const items = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] })).filter(o => !o.k.headline);
   const order = [];
@@ -202,7 +272,7 @@ function details(D, d, di, a, M, fb, hidden) {
     let any = false;
     if (g.kpis.length) {
       const have = g.kpis.filter(o => o.r.value != null);
-      if (have.length) { any = true; body.push(`<div class="nlist">${g.kpis.map(o => row(D, o.k, o.r, M)).join("")}</div>`); }
+      if (have.length) { any = true; body.push(`<div class="nlist">${g.kpis.map(o => row(D, o.k, o.r, M, C)).join("")}</div>`); }
     }
     for (const s of g.segs) {
       const t = s.error ? null : segTable(s, M.b);
@@ -212,7 +282,7 @@ function details(D, d, di, a, M, fb, hidden) {
       const t = x.error ? null : bdList(x, M.b);
       if (t) { any = true; body.push(t); }
     }
-    const head = `<h4>${esc(g.title)} <small>${esc(M.label)}</small></h4><div class="muted small">${esc(g.text)}</div>`;
+    const head = `<h4>${esc(g.title)} <small>${esc(g.kpis.length ? M.head : M.label)}</small></h4><div class="muted small">${esc(g.text)}</div>`;
     if (!any) {
       hidden.push(`${d.name} / ${g.title}`);
       parts.push(`<div class="blk">${head}<div class="nodata">No ${esc(M.name)} data</div></div>`);
@@ -223,59 +293,85 @@ function details(D, d, di, a, M, fb, hidden) {
   return `<details class="more" id="more${di}"><summary><span>See details</span><small>other numbers, tables and records to fix</small></summary><div class="more-b">${parts.join("")}</div></details>`;
 }
 
-function deptCard(D, d, di, a, M, fb, hidden) {
+function deptCard(D, d, di, a, M, C, fb, hidden) {
   const sm = a.summary;
+  const sec = fb ? ((fb.sections || {})[d.name] || {}) : {};
   const heads = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] })).filter(o => o.k.headline);
   const vc = !sm.judged ? "none" : sm.worse > sm.better ? "bad" : sm.better > sm.worse ? "good" : "same";
-  const tiles = heads.length ? `<div class="tiles">${heads.map(o => tile(D, o.k, o.r, M, d.owner)).join("")}</div>`
+  const tiles = heads.length ? `<div class="tiles">${heads.map(o => tile(D, o.k, o.r, M, C, d.owner)).join("")}</div>`
     : `<div class="nodata">No headline numbers set for this department.</div>`;
+  const lists = fb ? threeLists(sec, fb.compared_with) : `<div class="nofb">No written feedback for ${esc(M.name)}.</div>`;
   return `<section class="card dept" id="d${di}">
-    <div class="dh"><div><h2>${esc(d.name)}</h2><div class="muted">${esc(M.label)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
-      <div class="dv ${vc}">${esc(sm.verdict)}<small>${sm.judged ? esc(summaryText(sm)) : "not enough months of data to compare"}</small></div></div>
+    <div class="dh"><div><h2>${esc(d.name)}</h2><div class="muted">${esc(M.head)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
+      <div class="dv ${vc}">${esc(sm.verdict)}<small>${sm.judged ? esc(summaryText(sm)) : `no ${esc(C.name)} data to compare with`}</small></div></div>
     ${d.error ? `<div class="notice bad">This report could not be read this month.</div>` : ""}
+    ${lists}
+    <h3 class="sub">Headline numbers <small>${esc(M.head)}</small></h3>
     ${tiles}
-    ${details(D, d, di, a, M, fb, hidden)}
+    ${details(D, d, di, a, M, C, sec, hidden)}
   </section>`;
 }
 
+function picker(D, b, C) {
+  const mo = monthOptions(D).map(o => `<option value="${o.value}"${o.value === b ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+  const cv = compareValue(C);
+  const co = compareOptions(D, b);
+  const fixed = co.slice(0, 2), months = co.slice(2);
+  const opt = o => `<option value="${o.value}"${o.value === cv ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}${o.disabled && o.value === "ly" ? " – no data" : ""}</option>`;
+  return `<form class="pick" id="pick" onsubmit="return false">
+    <label>Month <select id="selMonth" name="month">${mo}</select></label>
+    <label>Compare with <select id="selCompare" name="compare">${fixed.map(opt).join("")}${months.length ? `<optgroup label="A chosen month">${months.map(opt).join("")}</optgroup>` : ""}</select></label>
+    <span class="pick-now">Showing ${esc(monthName(D, b))} compared with ${esc(C.name)}</span>
+  </form>`;
+}
+
 // ---------- the page ----------
+// opts.month: the month index (default: the report month); opts.compare: {mode: prev | ly | custom, custom: [j, j]}
 export function renderPage(D, opts = {}) {
-  const b = opts.month ?? (D.default ? D.default.to : D.month_keys.length - 1);
+  const rep = reportMonth(D);
+  const b = Math.min(opts.month ?? rep, rep);
+  const cmp = normalizeCompare(D, b, opts.compare);
+  const ci = compareIndex(b, cmp);
+  const C = { ...cmp, i: ci, name: ci >= 0 ? monthName(D, ci) : "the month before", short: ci >= 0 ? shortName(D, ci, b) : "the month before" };
   const M = monthInfo(D, b);
-  const R = analyzePeriod(D, b, b, "prev", null);
-  const fb = D.fb || {};
+  M.head = `${M.label} · compared with ${C.name}`;
+  const R = analyzePeriod(D, b, b, cmp.mode, cmp.custom);
+  const fb = feedbackFor(D, b);
   const hidden = [];
-  const thirty = (fb.in_30_seconds || []).length ? fb.in_30_seconds : [fb.overall_summary].filter(Boolean);
-  const act = fb.act_on || [];
-  const problems = (D.problems || []).length
+  const thirty = fb ? ((fb.in_30_seconds || []).length ? fb.in_30_seconds : [fb.overall_summary].filter(Boolean)) : [];
+  const problems = b === rep && (D.problems || []).length
     ? `<div class="notice bad"><b>Some numbers could not be read this month</b>, so they are left out:<ul>${D.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul></div>` : "";
-  const depts = D.depts.map((d, di) => deptCard(D, d, di, R.depts[di], M, fb, hidden)).join("");
+  const depts = D.depts.map((d, di) => deptCard(D, d, di, R.depts[di], M, C, fb, hidden)).join("");
+  const sm = R.summary;
+  const company = fb
+    ? `${fbNote(D, b, C, fb)}<h3 class="sub">${esc(M.month)} in 30 seconds</h3>${thirty.length ? `<ul class="thirty">${thirty.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+       ${threeLists(fb, fb.compared_with)}`
+    : `<div class="nofb">No written feedback for ${esc(M.name)}.</div>`;
   const html = `${problems}
+  ${picker(D, b, C)}
   <header class="hero" id="top">
     ${D.pilot ? '<span class="pilot">Pilot – numbers being checked</span>' : ""}
     <div class="eb">King of Cards · Monthly review</div>
     <h1>${esc(M.name)}</h1>
-    <div class="hsub">${esc(M.range)} ${esc(M.key.slice(0, 4))}</div>
+    <div class="hsub">${esc(M.range)} ${esc(M.year)} · compared with ${esc(C.name)}</div>
     <ul class="legend">
-      <li>Each number is compared with the average of the 3 months before (${esc(usualSpan(D, b))}).</li>
-      <li><span class="pill good"><i></i>Better than usual</span> <span class="pill same"><i></i>About the same</span> <span class="pill bad"><i></i>Worse than usual</span></li>
-      <li>The small bars show the last 6 months; the coloured bar is ${esc(M.month)}.</li>
+      <li>Each number is compared with ${esc(C.name)}. Whole company: ${esc(summaryText(sm))}.</li>
+      <li><span class="pill good"><i></i>Better</span> <span class="pill same"><i></i>About the same</span> <span class="pill bad"><i></i>Worse</span> <span class="pill neu"><i></i>More / Less</span> grey for numbers that are not judged, like shipments.</li>
+      <li>The small bars show the 6 months up to ${esc(M.month)}; the coloured bar is ${esc(M.month)}.</li>
     </ul>
   </header>
-  <div class="grid g2 mt">
-    <section class="card"><h3 class="ct">${esc(M.month)} in 30 seconds</h3>${thirty.length ? `<ul class="thirty">${thirty.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : `<div class="muted">No summary for ${esc(M.name)}.</div>`}</section>
-    <section class="card"><h3 class="ct">3 things to act on</h3>${act.length ? `<ol class="prio">${act.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : '<div class="muted">Nothing is worse than usual this month.</div>'}</section>
-  </div>
+  <section class="card mt" id="feedback"><h2 class="ct">Written feedback <small>${esc(M.head)}</small></h2>${company}</section>
   ${depts}
-  <footer class="foot">Numbers from Power BI, ${esc(M.label)}. Written feedback by ${esc(fb.source === "rules" || !fb.source ? "the built-in rules" : fb.source)}.
+  <footer class="foot">Numbers from Power BI, ${esc(M.head)}. ${fb ? `Written feedback by ${esc(fb.source === "rules" || !fb.source ? "the built-in rules" : fb.source)}.` : ""}
     <a class="link" data-go="sources">Where the numbers come from (for the data team)</a></footer>`;
-  return { html, hidden, month: M, analysis: R };
+  return { html, hidden, month: M, compare: C, analysis: R, feedback: fb };
 }
 
 // ---------- "where the numbers come from" (for the data team) ----------
 export function renderSources(D, opts = {}) {
-  const b = opts.month ?? (D.default ? D.default.to : D.month_keys.length - 1);
-  const M = monthInfo(D, b), R = analyzePeriod(D, b, b, "prev", null);
+  const b = Math.min(opts.month ?? reportMonth(D), reportMonth(D));
+  const c = normalizeCompare(D, b, opts.compare);
+  const M = monthInfo(D, b), R = analyzePeriod(D, b, b, c.mode, c.custom);
   const secs = D.depts.map((d, di) => {
     const rows = d.kpis.map((k, ki) => {
       const r = R.depts[di].kpis[ki], s = k.src || {};

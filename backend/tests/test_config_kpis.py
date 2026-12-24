@@ -44,7 +44,7 @@ def test_real_config_shape():
 def test_prototype_kpis_come_first():
     first = {d.name: [k.name for k in d.kpis if not k.hidden][:3] for d in load_config().departments}
     assert first["Logistics"] == ["Shipments", "Average delivery time", "Shipments returned %"]
-    assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs still in progress"]
+    assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs in progress at month end"]
     assert first["Store Sales (POS)"] == ["Walk-ins", "Customers who ordered", "Conversion rate"]
     assert first["Sales Calls"] == ["Calls", "Calls answered %", "Missed calls"]
     assert first["Social Media Ads"] == ["Ad spend", "Leads (messages)", "Cost per lead"]
