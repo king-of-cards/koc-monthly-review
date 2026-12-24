@@ -47,6 +47,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,7 +59,7 @@ from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_
 from ..analysis.store import store_dept, store_insights
 from ..powerbi.fetch import fmt_value
 from ..settings import read_env
-from .rules import Ctx, build_feedback
+from .rules import PLAIN_RULES, Ctx, build_feedback
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
@@ -84,29 +85,29 @@ def _pct_text(p: float | None) -> str | None:
 
 
 def momentum_text(m: dict | None) -> str | None:
-    """'worsening 3 months in a row' / 'improving 2 months in a row'."""
-    return f"{m['dir']} {m['months']} months in a row" if m else None
+    """'getting worse for 3 months' / 'getting better for 2 months' (the input's run_of_months)."""
+    return f"getting {'better' if m['dir'] == 'improving' else 'worse'} for {m['months']} months" if m else None
 
 
 def _flags(k: dict, r: dict) -> list[str]:
     out = []
     st = r["state"]
     if st == "to_confirm":
-        out.append("to confirm against Power BI (not judged)")
+        out.append("being checked against Power BI (not compared yet)")
     if st == "not_settled":
-        out.append("not settled yet (latest month understated, not judged)")
+        out.append("too early to judge (this month's figures are still coming in)")
     if st == "no_usual":
-        out.append("not enough history for a usual level (not judged)")
+        out.append("too new to compare (fewer than 2 of the 3 months before have data)")
     if st == "action":
-        out.append("data housekeeping: an action item, not a trend")
+        out.append("a record to fix, not a trend")
     if k.get("info"):
-        out.append("information only")
+        out.append("for information only")
     if k.get("error"):
-        out.append("error in the Power BI source")
+        out.append("problem reading the Power BI data")
     if k.get("unavailable"):
-        out.append("no source yet")
+        out.append("no data source yet")
     if k.get("snapshot"):
-        out.append("current snapshot, not a monthly value")
+        out.append("a count at the month's end, not a monthly total")
     return out
 
 
@@ -156,8 +157,10 @@ def build_input(data: dict, res: dict) -> dict:
                 "value": _f(r["value"], k["format"]),
                 "trend": STATE_LABELS[r["state"]] if r["trend"] else None,
                 "not_judged_because": None if r["trend"] else STATE_LABELS[r["state"]],
-                "usual_level": _f(r.get("usual"), k["format"]),
-                "vs_usual": _pct_text(r.get("vs_usual")),
+                "average_of_last_3_months": _f(r.get("usual"), k["format"]),
+                "vs_3_month_average": _pct_text(r.get("vs_usual")),
+                "headline": True if k.get("headline") else None,
+                "what_to_do_if_worse": k.get("action") or None,
                 "previous": _f(r["base"], k["format"]), "change_vs_previous": _pct_text(r["delta_pct"]),
             }
             if six and a == b:
@@ -171,12 +174,10 @@ def build_input(data: dict, res: dict) -> dict:
             if rec:
                 item["record"] = rec
             if r.get("momentum"):
-                item["momentum"] = momentum_text(r["momentum"])
+                item["run_of_months"] = momentum_text(r["momentum"])
             fl = _flags(k, r)
             if fl:
                 item["flags"] = fl
-            if k.get("note"):
-                item["note"] = k["note"]
             kpis.append({x: v for x, v in item.items() if v is not None})
         bds = []
         for bd in d.get("breakdowns") or []:
@@ -200,38 +201,48 @@ def build_input(data: dict, res: dict) -> dict:
     return scrub({
         "period": period, "compared_with": compare,
         "overall": {"summary": summary_text(osm), "verdict": osm["verdict"], "trust": trust_text(res["trust"])},
-        "how_to_read": "There are no targets. Each KPI is compared with its own history. usual_level = average of "
-                       "the 3 months before the period. trend: Better / Worse = further than the KPI's steady band "
-                       "(usually 5%) from its usual level, the good / bad way; Steady = within it; Up / Down for KPIs "
-                       "that are neither good nor bad. previous = the comparison period, change_vs_previous its "
-                       "change. momentum = moved the better or worse way 2+ months in a row.",
+        "how_to_read": "There are no targets. Each number is compared with its own history. "
+                       "average_of_last_3_months = the average of the 3 months before. trend: Better than usual / Worse "
+                       "than usual = clearly above or below that average, the good / bad way; About the same = close "
+                       "to it; Went up / Went down for numbers that are neither good nor bad. previous = last month, "
+                       "change_vs_previous its change. run_of_months = moved the better or worse way 2+ months running. "
+                       "headline = one of the department's main numbers.",
+        "notes": [f"{n['dept']}: {n['text']}" for n in data.get("notices") or []] or None,
         "departments": depts,
     })
 
 
 # ---------- the prompt ----------
-SYSTEM = """You write the monthly performance review for King of Cards' management.
-You are given a JSON summary that was already computed from Power BI. Write the review from it.
-There are no targets: every KPI is compared with its own usual level (the average of the 3 months
-before), with the previous month, and with its best and lowest month of the last 6.
+SYSTEM = """You write the monthly performance review for King of Cards' department heads and management.
+They are not data people. You are given a JSON summary that was already computed from Power BI. Write
+the review from it. There are no targets: every number is compared with the average of the 3 months
+before, with the previous month, and with its best and lowest month of the last 6.
+
+Plain language (strict):
+""" + "\n".join(f"- {r}" for r in PLAIN_RULES) + """
 
 Rules:
 - Use only the numbers in the input, written as they appear there (you may round to fewer decimals,
   or write ₹ amounts in lakh / crore). Never calculate a new number: no sums, differences, averages,
   ratios or projections.
-- Talk in terms of "below its usual level", "above usual", "best month since ...", "up 12.1% from
-  October". Never write "target", "goal", "on track", "off track" or "missed" (the KPI name "Missed
-  calls" is fine).
-- top priorities are the KPIs marked Worse (biggest gap to usual first); wins are the ones marked
-  Better. KPIs marked Up / Down are neither good nor bad: describe them, never judge them.
-- Flag items marked "to confirm", "not settled yet" or "not enough history" as such; never present
-  them as firm results. Data housekeeping items are actions to fix the source data, not trends.
-- "momentum" says a KPI moved the better (improving) or worse (worsening) way for 2+ months in a
-  row. Mention worsening momentum even when the KPI is still Steady (a slide to watch).
-- Trend words are reserved: write "momentum", "in a row", "streak", "consecutive" or "for N months"
-  ONLY about a KPI whose input has a "momentum" value, with exactly that direction and month count.
-  Write "6-month high / low", "best month since ...", "highest on record" ONLY about a KPI whose input
-  has that "six_months" or "record" value.
+- Talk in terms of "lower than the last 3 months (average 1,465)", "better than usual", "best month
+  since ...", "up 12.1% from October". Never write "target", "goal", "on track", "off track" or
+  "missed" (the number "Missed calls" is fine).
+- in_30_seconds: 3 to 5 short sentences on what happened this month and why, most important first
+  (e.g. "Fewer people visited the stores (1,132, lowest in 6 months), but more of them bought: 44 of
+  every 100."). act_on: exactly 3 things to act on, each naming the department, the number and what to
+  do (use what_to_do_if_worse where given), most urgent first.
+- top priorities are the numbers marked Worse than usual (biggest gap first); wins are the ones marked
+  Better than usual. Numbers marked Went up / Went down are neither good nor bad: describe them, never
+  judge them.
+- Flag items marked "being checked", "too early to judge" or "too new to compare" as such; never present
+  them as firm results. Records to fix are actions on the store records, not trends.
+- run_of_months says a number moved the better or worse way for 2+ months running. Mention one getting
+  worse even when it is still About the same (a slide to watch).
+- Run words are reserved: write "in a row", "streak", "consecutive", "running" or "for N months" ONLY
+  about a number whose input has a run_of_months value, with exactly that direction and month count.
+  Write "6-month high / low", "lowest in 6 months", "best month since ...", "highest on record" ONLY
+  about a number whose input has that "six_months" or "record" value.
 - Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and use the
   store_insights lines; say what they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.
@@ -249,6 +260,8 @@ def json_schema(dept_names: list[str]) -> dict:
         "type": "object",
         "properties": {
             "overall_summary": {"type": "string"},
+            "in_30_seconds": lst,
+            "act_on": lst,
             "top_priorities": lst,
             "cross_department_insights": lst,
             "action_plan": {"type": "array", "items": {
@@ -260,15 +273,17 @@ def json_schema(dept_names: list[str]) -> dict:
             "sections": {"type": "object", "properties": {n: section for n in dept_names},
                          "required": list(dept_names), "additionalProperties": False},
         },
-        "required": ["overall_summary", "top_priorities", "cross_department_insights", "action_plan", "sections"],
+        "required": ["overall_summary", "in_30_seconds", "act_on", "top_priorities", "cross_department_insights",
+                     "action_plan", "sections"],
         "additionalProperties": False,
     }
 
 
 def user_prompt(inp: dict) -> str:
-    return ("Monthly KPI summary (computed; use only these numbers):\n\n"
+    return ("Monthly summary (computed; use only these numbers):\n\n"
             + json.dumps(inp, ensure_ascii=False, indent=1)
-            + "\n\nReturn the review as JSON with keys overall_summary (string), top_priorities (list of "
+            + "\n\nReturn the review as JSON with keys overall_summary (string), in_30_seconds (3-5 strings), "
+              "act_on (3 strings), top_priorities (list of "
               "strings), cross_department_insights (list of strings), action_plan (list of {priority, "
               "department, action, owner}) and sections ({department name: {summary, went_well, "
               "needs_attention, recommendations}}).")
@@ -288,9 +303,42 @@ def model_for(provider: str, env: dict) -> str:
     return DEFAULT_MODELS[provider]
 
 
+class BusyError(FeedbackError):
+    """HTTP 503 (overloaded) or 429 (rate limited): worth waiting and trying again."""
+
+
+BUSY_STATUS = (429, 503)
+BUSY_WAITS_S = (30, 60, 120)      # waits before the 2nd, 3rd and 4th try of a busy provider
+
+
 def _http_error(name: str, resp: requests.Response) -> FeedbackError:
     # never echo request headers (they carry the key); the body is the API's error message
-    return FeedbackError(f"{name}: HTTP {resp.status_code}: {resp.text[:300]}")
+    cls = BusyError if resp.status_code in BUSY_STATUS else FeedbackError
+    return cls(f"{name}: HTTP {resp.status_code}: {resp.text[:300]}")
+
+
+def call_with_busy_retry(call: Callable, args: tuple, log: Callable[[str], None] | None = None,
+                         sleep: Callable[[float], None] = time.sleep,
+                         waits: tuple[float, ...] = BUSY_WAITS_S) -> tuple[str, list[str]]:
+    """call(*args); on HTTP 503 / 429 wait 30 s, 60 s, 120 s and try again (up to 3 more tries).
+    Returns (answer, one line per busy attempt); the last BusyError is raised when every try was busy."""
+    notes: list[str] = []
+    for n in range(len(waits) + 1):
+        try:
+            return call(*args), notes
+        except BusyError as e:
+            if n == len(waits):
+                notes.append(f"attempt {n + 1}: {str(e)[:120]}; no tries left, using the rule-based feedback")
+                if log:
+                    log(notes[-1])
+                err = BusyError(f"{e} (busy on {n + 1} tries)")
+                err.busy_notes = notes
+                raise err from None
+            notes.append(f"attempt {n + 1}: {str(e)[:120]}; waiting {waits[n]:g} s before trying again")
+            if log:
+                log(notes[-1])
+            sleep(waits[n])
+    raise AssertionError("unreachable")
 
 
 def call_claude(system: str, prompt: str, schema: dict, env: dict) -> str:
@@ -387,7 +435,7 @@ _NUM = re.compile(
     r"(\s*(?:%|lakhs?\b|lacs?\b|crores?\b|cr\b|L\b|k\b|K\b|thousand\b|million\b|mn\b))?")
 _MULT = {"lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5, "l": 1e5, "crore": 1e7, "crores": 1e7,
          "cr": 1e7, "k": 1e3, "thousand": 1e3, "million": 1e6, "mn": 1e6}
-ALWAYS_OK = set(range(0, 13))   # list numbering, "3 KPIs", "2 months": small counts are always fine
+ALWAYS_OK = set(range(0, 13)) | {100}   # list numbering, "3 months", "of every 100": always fine
 
 
 def numbers(text: str) -> list[tuple[float, float, str]]:
@@ -453,7 +501,10 @@ _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, 
 _N = r"(?:\d+|" + "|".join(_NUM_WORDS) + r")"
 BANNED = re.compile(r"\btargets?\b|\btargeted\b|\bgoals?\b|\bon[- ]track\b|\boff[- ]track\b|"
                     r"\bmissed\b(?! calls?\b)", re.I)
-MOMENTUM = re.compile(r"\bmomentum\b|\bin a row\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
+# words managers should never have to decode (the plain-language rules)
+JARGON = re.compile(r"\busual levels?\b|\bmomentum\b|\b(?:un)?settled\b|\bbaselines?\b|\bstw\b|\bconv\b|"
+                    r"\bdb\b|\bKPIs?\b", re.I)
+MOMENTUM = re.compile(r"\bmomentum\b|\bin a row\b|\b\d+ months running\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
                       rf"\bfor (?:the (?:last|past) )?{_N}(?: straight| consecutive| successive)? months\b", re.I)
 HIGH_LOW = re.compile(rf"\b{_N}[- ]month (?:high|low)s?\b|"
                       rf"\b(?:highest|lowest|best|worst)(?: month| level| value)?(?: (?:in|for) (?:the (?:last|past) )?"
@@ -462,8 +513,12 @@ HIGH_LOW = re.compile(rf"\b{_N}[- ]month (?:high|low)s?\b|"
 TREND = re.compile(f"{MOMENTUM.pattern}|{HIGH_LOW.pattern}", re.I)
 SIX_N = re.compile(rf"\b({_N})[- ]month (?:high|low)s?\b", re.I)
 COUNT = re.compile(rf"\b({_N})(?:[- ](?:straight|consecutive|successive))?[- ]months?\b", re.I)
-IMPROVING = re.compile(r"\bimprov|\bstrengthen|\bgain(?:ing|ed)\b", re.I)
-WORSENING = re.compile(r"\bworsen|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken", re.I)
+# the comparison period in the plain wording ("compared with the 3-month average of 9.9%", "lower than the
+# last 3 months", "the 3 months before"): never a run of months
+COMPARE_SPAN = re.compile(rf"\b(?:{_N})[- ]month average\b|\b(?:last|past|previous) (?:{_N}) months\b|"
+                          rf"\b(?:{_N}) months before\b", re.I)
+IMPROVING = re.compile(r"\bimprov|\bstrengthen|\bgain(?:ing|ed)\b|\bgetting better\b", re.I)
+WORSENING = re.compile(r"\bworsen|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken|\bgetting worse\b", re.I)
 HIGH_WORD = re.compile(r"\bhigh(?:est)?\b|\bpeak\b", re.I)
 LOW_WORD = re.compile(r"\blow(?:est)?\b", re.I)
 BEST_WORD = re.compile(r"\bbest\b", re.I)
@@ -485,7 +540,7 @@ def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
     facts: dict[str, list[dict]] = {}
     for d in inp.get("departments") or []:
         for k in d.get("kpis") or []:
-            m = re.match(r"(improving|worsening) (\d+) months", k.get("momentum") or "")
+            m = re.match(r"getting (better|worse) for (\d+) months", k.get("run_of_months") or "")
             six, rec, bw = k.get("six_months") or "", (k.get("record") or "").lower(), k.get("better_when")
             high = six.endswith("high") or "highest" in rec or ("best month" in rec and bw == "higher")
             low = six.endswith("low") or "lowest" in rec or ("best month" in rec and bw == "lower")
@@ -493,7 +548,7 @@ def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
             sn = re.match(r"(\d+)-month", six)
             facts.setdefault(k["kpi"].lower(), []).append({
                 "dept": d.get("department"), "name": k["kpi"], "better_when": bw,
-                "momentum": (m.group(1), int(m.group(2))) if m else None,
+                "momentum": ({"better": "improving", "worse": "worsening"}[m.group(1)], int(m.group(2))) if m else None,
                 "high": high, "low": low, "since": sm.group(1) if sm else None,
                 "six_n": int(sn.group(1)) if sn else None})
     return facts
@@ -533,11 +588,13 @@ def _claim_problem(seg: str, f: dict) -> str | None:
         return None
     name, mom = f["name"], f["momentum"]
     if mom is None:
-        return f"{name} has no momentum in the input"
+        return f"{name} has no run_of_months in the input"
     up, down = bool(IMPROVING.search(seg)), bool(WORSENING.search(seg))
     if (up and not down and mom[0] != "improving") or (down and not up and mom[0] != "worsening"):
-        return f"{name}'s momentum is {mom[0]} {mom[1]} months, not {'improving' if up else 'worsening'}"
-    counted = HIGH_LOW.sub(" ", seg)          # "a 6-month high" is not a month count of the momentum
+        return (f"{name} is getting {'better' if mom[0] == 'improving' else 'worse'} for {mom[1]} months in the input, "
+                f"not {'better' if up else 'worse'}")
+    # "a 6-month high" and "the 3-month average" / "the last 3 months" are not the run's month count
+    counted = COMPARE_SPAN.sub(" ", HIGH_LOW.sub(" ", seg))
     wrong = [c for c in (_count(m.group(1)) for m in COUNT.finditer(counted)) if c != mom[1]]
     if wrong:
         return f"{name} is {mom[1]} months in the input, not {wrong[0]} months"
@@ -567,13 +624,18 @@ def _names_regex(facts: dict[str, list[dict]], first_dept: str | None) -> tuple[
 
 
 def banned_words(fb: dict) -> list[str]:
-    """Sentences that talk about targets (target, goal, on / off track, missed)."""
+    """Sentences that talk about targets (target, goal, on / off track, missed) or use jargon managers
+    would have to decode (usual level, momentum, settled, baseline, KPI, Stw, conv, db)."""
     bad = []
     for path, text in _texts(fb):
         for sentence in SENTENCE.split(text):
             m = BANNED.search(sentence)
             if m:
                 bad.append(f"{sentence.strip()!r} (says {m.group(0)!r}; there are no targets) in {path}")
+                continue
+            m = JARGON.search(sentence)
+            if m:
+                bad.append(f"{sentence.strip()!r} (says {m.group(0)!r}: use plain words) in {path}")
     return bad
 
 
@@ -658,7 +720,7 @@ class NumberError(FeedbackError):
     """The answer uses a number that is not in the input: rejected, no retry."""
 
 
-LIST_KEYS = ("top_priorities", "cross_department_insights")
+LIST_KEYS = ("in_30_seconds", "act_on", "top_priorities", "cross_department_insights")
 TOP_KEYS = ("overall_summary", *LIST_KEYS, "action_plan", "sections")
 
 
@@ -737,6 +799,10 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
     if not (fb.get("overall_summary") or "").strip():
         fb["overall_summary"] = rules.get("overall_summary", "")
         fixes.append("overall_summary missing: rule-based summary used")
+    for key in ("in_30_seconds", "act_on"):           # the top of the page: never left empty
+        if not fb.get(key):
+            fb[key] = list(rules.get(key) or [])
+            fixes.append(f"{key} missing: rule-based {key} used")
     for key in (*LIST_KEYS, "action_plan"):
         if key not in fb:
             fb[key] = []
@@ -776,12 +842,13 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
 RETRY_NOTE = ("\n\nYour previous answer could not be used: {reason}. Return the complete review again as "
               "one JSON object, in exactly the requested shape, with every key present (lists may be empty).")
 WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. There are no targets: never write "
-                "\"target\", \"goal\", \"on track\", \"off track\" or \"missed\"; compare with the usual level, the "
-                "previous month and the best / lowest month instead. Use \"momentum\", \"in a row\", \"streak\", "
-                "\"consecutive\" and \"for N months\" only for KPIs whose input has a momentum value, with exactly "
-                "that direction and month count, and \"6-month high / low\" or \"best month since ...\" only where "
-                "the input has that six_months or record value. Return the complete review again as one JSON object, "
-                "in exactly the requested shape, with every key present.")
+                "\"target\", \"goal\", \"on track\", \"off track\" or \"missed\"; compare with the last 3 months, the "
+                "previous month and the best / lowest month instead. Use plain words only: never \"usual level\", "
+                "\"momentum\", \"settled\", \"baseline\", \"KPI\", \"Stw\", \"conv\" or \"db\". Use \"in a row\", "
+                "\"streak\", \"running\" and \"for N months\" only for numbers whose input has a run_of_months value, "
+                "with exactly that direction and month count, and \"6-month high / low\" or \"best month since ...\" "
+                "only where the input has that six_months or record value. Return the complete review again as one JSON "
+                "object, in exactly the requested shape, with every key present.")
 
 
 def save_responses(path: Path | None, provider: str, model: str, attempts: list[dict]) -> Path | None:
@@ -796,10 +863,12 @@ def save_responses(path: Path | None, provider: str, model: str, attempts: list[
 
 
 def build(data: dict, res: dict | None = None, env: dict | None = None,
-          callers: dict[str, Callable] | None = None, log_dir: Path | None = None) -> dict:
+          callers: dict[str, Callable] | None = None, log_dir: Path | None = None,
+          log: Callable[[str], None] | None = None, sleep: Callable[[float], None] = time.sleep) -> dict:
     """Feedback for the dashboard's default period: AI if configured and valid, else rules.
 
     log_dir: where to save the raw AI answers as <YYYY-MM>-ai-response.json (None: not saved).
+    log: called with one line per busy attempt (HTTP 503 / 429), which is retried after 30, 60, 120 s.
     """
     env = read_env() if env is None else env
     if res is None:
@@ -824,9 +893,11 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     prompt = user_prompt(inp)
     fb = fixes = None
     retry_reasons: list[str] = []
+    busy: list[str] = []
     try:
         for n in (1, 2):
-            raw = call(SYSTEM, prompt, schema, env)
+            raw, notes = call_with_busy_retry(call, (SYSTEM, prompt, schema, env), log=log, sleep=sleep)
+            busy += notes
             attempts.append({"attempt": n, "response": raw})
             try:
                 fb, fixes = validate(raw, names, inp, rules)
@@ -844,6 +915,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     except FeedbackError as e:
         rules["fallback_reason"] = str(e)
         rules["ai_retry_reasons"] = retry_reasons
+        rules["ai_busy_retries"] = busy + list(getattr(e, "busy_notes", []))
         return rules
     except requests.RequestException as e:      # timeout, DNS, connection refused...
         rules["fallback_reason"] = f"{provider}: {type(e).__name__}: {str(e)[:200]}"
@@ -854,7 +926,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
             rules["ai_response_file"] = str(saved)
     fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
           "ai_provider": provider, "ai_model": model or None, "ai_attempts": len(attempts), "ai_fixes": fixes,
-          "ai_retry_reasons": retry_reasons,
+          "ai_retry_reasons": retry_reasons, "ai_busy_retries": busy,
           "ai_response_file": rules.get("ai_response_file"),
           "wins": rules.get("wins") or [],             # the KPIs marked Better: facts, from the rules
           "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules

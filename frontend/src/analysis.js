@@ -20,10 +20,11 @@
 export const TREND_STATES = ["better", "steady", "worse", "up", "down"];
 export const JUDGED_STATES = ["better", "steady", "worse"];
 export const STATE_LABELS = {
-  better: "Better", steady: "Steady", worse: "Worse", up: "Up", down: "Down",
-  no_source: "No source yet", error: "Error in source", to_confirm: "To confirm",
-  info: "Info only", action: "Action item", not_judged: "Not judged",
-  no_data: "No data", not_settled: "Not settled yet", no_usual: "Not enough history",
+  better: "Better than usual", steady: "About the same", worse: "Worse than usual",
+  up: "Went up", down: "Went down",
+  no_source: "No data source yet", error: "Problem reading the data", to_confirm: "Being checked",
+  info: "For information", action: "To fix in the records", not_judged: "Not compared",
+  no_data: "No data", not_settled: "Too early to judge", no_usual: "Too new to compare",
 };
 export const COMPARE_MODES = ["prev", "ly", "custom"];
 export const USUAL_MONTHS = 3;
@@ -147,7 +148,7 @@ export function trust(kpis) {
 export const addTrust = (a, b) => Object.fromEntries(Object.keys(a).map(x => [x, a[x] + b[x]]));
 
 export function trustText(t) {
-  return `${t.verified} of ${t.kpis} KPI${t.kpis === 1 ? "" : "s"} verified`;
+  return `${t.verified} of ${t.kpis} number${t.kpis === 1 ? "" : "s"} checked against Power BI`;
 }
 
 export function state(k, pv, usual) {
@@ -169,10 +170,10 @@ export function state(k, pv, usual) {
 }
 
 export function verdict(b, s, w) {
-  if (b + s + w === 0) return "Not enough history to judge yet";
-  if (b === 0 && w === 0) return "Holding steady: everything at its usual level";
-  if (w === 0) return "Better than usual, nothing below its usual level";
-  if (b === 0) return "Below usual: nothing better than its usual level";
+  if (b + s + w === 0) return "Too new to compare yet";
+  if (b === 0 && w === 0) return "About the same as usual";
+  if (w === 0) return "Better than usual, nothing worse";
+  if (b === 0) return "Worse than usual, nothing better";
   if (b >= 2 * w) return "Mostly better than usual";
   if (w >= 2 * b) return "Mostly worse than usual";
   return "Mixed: some better, some worse than usual";
@@ -185,7 +186,7 @@ export function summary(states) {
 }
 
 export function summaryText(sm) {
-  return `Better ${sm.better} · Steady ${sm.steady} · Worse ${sm.worse}`;
+  return `${sm.better} better · ${sm.steady} about the same · ${sm.worse} worse than usual`;
 }
 
 export function compareRange(mode, a, b, custom = null) {

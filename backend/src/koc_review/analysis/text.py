@@ -1,4 +1,4 @@
-"""Plain-text trend table for a period (the `analyze` command): every KPI vs its usual level."""
+"""Plain-text trend table for a period (the `analyze` command): every number vs the 3 months before."""
 from __future__ import annotations
 
 from ..powerbi.fetch import fmt_value
@@ -25,8 +25,8 @@ def format_period(data: dict, res: dict) -> str:
         head += f" ({period_label(data, *res['compare_range'])})"
     lines = [head, "=" * len(head)]
     sm = res["summary"]
-    lines.append(f"Overall vs usual level: {summary_text(sm)} – {sm['verdict']}")
-    lines.append(f"{'':36}{'This period':>16}  {'Change':>8}  {'Usual level':>16}  {'vs usual':>8}  Trend")
+    lines.append(f"Overall vs the last 3 months: {summary_text(sm)} – {sm['verdict']}")
+    lines.append(f"{'':36}{'This period':>16}  {'Change':>8}  {'3-month avg':>16}  {'vs avg':>8}  Trend")
     for d, rd in zip(data["depts"], res["depts"]):
         s = rd["summary"]
         lines += ["", f"{d['name']}  ({d['report']})  {summary_text(s)} – {s['verdict']}"]

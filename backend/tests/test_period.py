@@ -61,7 +61,7 @@ def test_usual_level_needs_two_months_with_data():
     assert usual_level(k, 3, period_value(k, 3, 3))["value"] == 25         # months 1 and 2
     k = kpi(values=[5, 6])
     assert usual_level(k, 1, period_value(k, 1, 1))["value"] is None        # only 1 month before the data starts
-    assert trend([5, 6]) == "no_usual" and STATE_LABELS["no_usual"] == "Not enough history"
+    assert trend([5, 6]) == "no_usual" and STATE_LABELS["no_usual"] == "Too new to compare"
 
 
 def test_usual_level_of_a_ratio_is_recomputed_from_its_parts():
@@ -196,19 +196,19 @@ def test_department_summary_counts_and_verdict():
     sm = res["depts"][0]["summary"]
     assert {x: sm[x] for x in ("better", "steady", "worse", "up", "down", "judged")} == \
         {"better": 2, "steady": 1, "worse": 1, "up": 1, "down": 0, "judged": 4}
-    assert summary_text(sm) == "Better 2 · Steady 1 · Worse 1" and sm["verdict"] == "Mostly better than usual"
+    assert summary_text(sm) == "2 better · 1 about the same · 1 worse than usual" and sm["verdict"] == "Mostly better than usual"
     assert not sm["few"]
     e = res["depts"][1]["summary"]
-    assert e["judged"] == 0 and e["verdict"] == "Not enough history to judge yet"
+    assert e["judged"] == 0 and e["verdict"] == "Too new to compare yet"
     assert res["summary"]["judged"] == 4 and res["counts"]["to_confirm"] == 1
     assert res["depts"][0]["counts"]["no_usual"] == 0 and res["depts"][1]["counts"]["no_data"] == 1
 
 
 @pytest.mark.parametrize("b,s,w,expected", [
-    (0, 0, 0, "Not enough history to judge yet"),
-    (0, 4, 0, "Holding steady: everything at its usual level"),
-    (3, 2, 0, "Better than usual, nothing below its usual level"),
-    (0, 2, 3, "Below usual: nothing better than its usual level"),
+    (0, 0, 0, "Too new to compare yet"),
+    (0, 4, 0, "About the same as usual"),
+    (3, 2, 0, "Better than usual, nothing worse"),
+    (0, 2, 3, "Worse than usual, nothing better"),
     (4, 1, 2, "Mostly better than usual"),
     (1, 1, 2, "Mostly worse than usual"),
     (3, 0, 2, "Mixed: some better, some worse than usual"),
@@ -262,8 +262,8 @@ def test_trust_counts_verified_kpis_only():
     res = analyze_period({"depts": [{"name": "D", "kpis": kpis}]}, 1, 1)
     t = res["depts"][0]["trust"]
     assert t == {"verified": 2, "kpis": 3} and res["trust"] == t
-    assert trust_text(t) == "2 of 3 KPIs verified"
-    assert trust_text({"verified": 1, "kpis": 1}) == "1 of 1 KPI verified"
+    assert trust_text(t) == "2 of 3 numbers checked against Power BI"
+    assert trust_text({"verified": 1, "kpis": 1}) == "1 of 1 number checked against Power BI"
 
 
 # ---- segments ------------------------------------------------------------------------------

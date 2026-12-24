@@ -28,7 +28,39 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from ..config import Config
-from .period import analyze_period
+from ..powerbi.fetch import notices
+from .period import period_value, segment_period, analyze_period
+
+# Details blocks with a plain title (frontend/src/views.js BLOCK_INFO); other blocks go under "More numbers".
+BLOCK_TITLES = {"Footfall & conversion": "Visitors and buying", "Sales value": "Sales and budgets",
+                "Google listing": "Google listing", "Follow-ups": "Follow-ups", "Data housekeeping": "Records to fix",
+                "Branches": "Branches", "Staff": "Staff", "Where customers come from": "Where customers come from"}
+OTHER_TITLE = "More numbers"
+
+
+def hidden_blocks(data: dict, b: int) -> list[str]:
+    """'Department / block' for every details block with no data in month b (shown as one line,
+    "No November 2026 data"). Same grouping as the dashboard: headline numbers are not in a block;
+    known blocks keep their plain title, the rest go under "More numbers"; each breakdown is its own."""
+    out = []
+    for d in data["depts"]:
+        groups: dict[str, list[bool]] = {}
+        order = [BLOCK_TITLES[n] for n in d.get("blocks") or [] if n in BLOCK_TITLES]
+        for t in order:
+            groups.setdefault(t, [])
+
+        def put(block: str, has: bool) -> None:
+            t = BLOCK_TITLES.get(block, OTHER_TITLE)
+            groups.setdefault(t, []).append(has)
+        for k in d["kpis"]:
+            if not k.get("headline"):
+                put(k.get("block") or k.get("page"), period_value(k, b, b)["value"] is not None)
+        for s in d.get("segments") or []:
+            put(s.get("block") or s.get("page"), not s.get("error") and bool(segment_period(s, b, b)))
+        for x in d.get("breakdowns") or []:
+            groups.setdefault(x["name"], []).append(not x.get("error") and any(i == b and v is not None for i, _, v in x["rows"]))
+        out += [f"{d['name']} / {t}" for t, has in groups.items() if has and not any(has)]
+    return out
 
 
 def _label(key: str, full: bool) -> str:
@@ -59,7 +91,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "format": k.format, "dir": k.direction, "combine": k.combine, "steady": k.steady_pct,
                 "judged": k.judged,
                 "confirm": bool(r.get("confirm") or k.confirm), "verified": bool(r.get("verified", k.verified)),
-                "priority": k.priority, "housekeeping": k.housekeeping,
+                "priority": k.priority, "headline": k.headline, "action": k.action or None,
+                "housekeeping": k.housekeeping,
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "settle": k.settle_months or None,
@@ -110,7 +143,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                       "pages": pages, "blocks": blocks, "kpis": kpis, "breakdowns": bds, "segments": segs})
 
     rng = _data_range(depts, len(keys))
-    last = rng["last"] if rng["last"] is not None else len(keys) - 1
+    last = len(keys) - 1                # the report month: the last month fetched, data or not
     data = {
         "version": 3,
         "month_keys": keys,
@@ -121,7 +154,9 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
         "data_range": rng,
         "default": {"from": last, "to": last, "compare": "prev"},
         "depts": depts,
+        "notices": notices(result),
     }
+    data["hidden_blocks"] = hidden_blocks(data, last)
     if with_feedback:
         from ..feedback.rules import build_feedback
         data["fb"] = build_feedback(data, analyze_period(data, last, last, "prev"))

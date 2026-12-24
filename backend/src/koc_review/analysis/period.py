@@ -38,10 +38,11 @@ TREND_STATES = ("better", "steady", "worse", "up", "down")
 JUDGED_STATES = ("better", "steady", "worse")      # count toward the department summary
 # Why a KPI has no trend word, in the order they are checked
 STATE_LABELS = {
-    "better": "Better", "steady": "Steady", "worse": "Worse", "up": "Up", "down": "Down",
-    "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
-    "info": "Info only", "action": "Action item", "not_judged": "Not judged",
-    "no_data": "No data", "not_settled": "Not settled yet", "no_usual": "Not enough history",
+    "better": "Better than usual", "steady": "About the same", "worse": "Worse than usual",
+    "up": "Went up", "down": "Went down",
+    "no_source": "No data source yet", "error": "Problem reading the data", "to_confirm": "Being checked",
+    "info": "For information", "action": "To fix in the records", "not_judged": "Not compared",
+    "no_data": "No data", "not_settled": "Too early to judge", "no_usual": "Too new to compare",
 }
 COMPARE_MODES = ("prev", "ly", "custom")
 USUAL_MONTHS = 3          # the usual level is the average of the 3 months before
@@ -189,8 +190,8 @@ def add_trust(a: dict, b: dict) -> dict:
 
 
 def trust_text(t: dict) -> str:
-    """'5 of 8 KPIs verified'."""
-    return f"{t['verified']} of {t['kpis']} KPI{'' if t['kpis'] == 1 else 's'} verified"
+    """'5 of 8 numbers checked against Power BI'."""
+    return f"{t['verified']} of {t['kpis']} number{'' if t['kpis'] == 1 else 's'} checked against Power BI"
 
 
 def state(k: dict, pv: dict, usual: float | None) -> str:
@@ -233,13 +234,13 @@ def summary(states: list[str]) -> dict:
 def verdict(b: int, s: int, w: int) -> str:
     """One line from the counts."""
     if b + s + w == 0:
-        return "Not enough history to judge yet"
+        return "Too new to compare yet"
     if b == 0 and w == 0:
-        return "Holding steady: everything at its usual level"
+        return "About the same as usual"
     if w == 0:
-        return "Better than usual, nothing below its usual level"
+        return "Better than usual, nothing worse"
     if b == 0:
-        return "Below usual: nothing better than its usual level"
+        return "Worse than usual, nothing better"
     if b >= 2 * w:
         return "Mostly better than usual"
     if w >= 2 * b:
@@ -248,8 +249,8 @@ def verdict(b: int, s: int, w: int) -> str:
 
 
 def summary_text(sm: dict) -> str:
-    """'Better 4 · Steady 2 · Worse 3'."""
-    return f"Better {sm['better']} · Steady {sm['steady']} · Worse {sm['worse']}"
+    """'4 better · 2 about the same · 3 worse than usual'."""
+    return f"{sm['better']} better · {sm['steady']} about the same · {sm['worse']} worse than usual"
 
 
 def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = None) -> tuple[int, int] | None:

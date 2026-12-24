@@ -284,7 +284,8 @@ def test_snapshot_kpi_is_recorded_for_the_last_month_only():
         def execute_query(self, ws, ds, dax, name):
             calls.append(dax)
             return [{"Y": 2026, "M": 11, "Value": 30}]
-    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
+    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"],
+                                  today=date(2026, 12, 2))
     assert recs[0]["values"] == [None, None, 30.0] and recs[0]["warnings"] == []
     assert len(calls) == 1 and "{2026, 9}" not in calls[0]
 

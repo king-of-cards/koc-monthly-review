@@ -128,7 +128,7 @@ def test_breakdowns_and_page_notes(tmp_path):
     ("{name: A, page: P, measure: M, ask_target: true}", "no longer exist"),
     ("{name: A, page: P, measure: M, steady_pct: 120}", "steady_pct must be between"),
     ("{name: A, key: Bad-Key, page: P, measure: M}", "snake_case"),
-    ("{name: A, page: P, measure: M, check: {label: x}}", "check needs label and values"),
+    ("{name: A, page: P, measure: M, check: {label: x}}", "check needs label and one of values"),
     ("{name: A, measure: M}", "needs a page"),
     ("{name: A, page: P, measure: M, date_column: 'no brackets'}", r"expected 'Table\[Column\]'"),
     ("{name: A, page: P, measure: M, filter: [{column: 'T[c]', op: like}]}", "unknown filter op"),
@@ -204,16 +204,18 @@ def test_nov_2026_verification_against_power_bi():
         "Amazon": ["amazon_orders", "amazon_delivered_pct", "amazon_delivered_value"],
         "Logistics": ["logistics_shipments", "logistics_profit", "logistics_cost_per_shipment",
                       "logistics_cost_per_shipment_domestic", "logistics_cost_per_shipment_international"],
-        "Production Workflow": ["production_orders", "production_jobs_completed", "production_jobs_in_progress",
-                                "production_jobs_cancelled"],
+        # jobs completed / in progress / cancelled now count status as of the month's end, which no
+        # Power BI card shows (the cards use today's status), so they are no longer verified
+        "Production Workflow": ["production_orders"],
         "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered",
-                              "store_cards_ordered", "store_orders_missing_in_pos", "store_missing_with_reason",
+                              "store_cards_ordered", "store_wa_sent", "store_wa_delivered_pct", "store_wa_buyers",
+                              "store_wa_sales", "store_orders_missing_in_pos", "store_missing_with_reason",
                               "store_missing_awaiting_reason", "store_orders_to_add", "store_cancelled_orders"],
         "Customer Support": ["support_chats", "support_reply_minutes", "support_chat_conversion",
                              "support_website_sales"],
         "Sales Calls": ["calls_total", "calls_missed", "calls_new_numbers", "calls_answered_pct"],
         "Social Media Ads": ["social_ad_spend", "social_leads", "social_paid_reach", "social_organic_reach"],
-        "HR": ["hr_headcount", "hr_attrition", "hr_retention", "hr_new_joiners", "hr_on_notice"],
+        "HR": ["hr_attrition", "hr_retention", "hr_new_joiners", "hr_on_notice"],
     }
     for dept, keys in verified.items():
         for key in keys:
@@ -242,21 +244,23 @@ def test_nov_2026_verification_against_power_bi():
     assert all(k.name not in ("Resolved %", "Unattended Chats") for k in cfg["Customer Support"].kpis)
     pw = cfg["Production Workflow"]
     assert pw.kpi("production_jobs_completed").date_column == "order_line_items[Created date only]"
+    assert any(f.op == "before_month_end" for f in pw.kpi("production_jobs_completed").filters)
+    assert any(f.op == "before_month_end" for f in pw.kpi("production_jobs_cancelled").filters)
     pma = pw.kpi("production_matter_pending")
     assert pma.date_filter == "snapshot" and pma.date_column is None
     assert any(f.op == "not_in" and f.value == ["CANCELLED", "COMPLETED"] for f in pma.filters)
     assert cfg["Logistics"].kpi("logistics_cost_per_shipment").info_only
     assert cfg["Sales Calls"].data_starts == "2026-11-27"
     hc = cfg["HR"].kpi("hr_headcount")
-    assert hc.filters[0].value == "Active Employee"
-    assert hc.note == "History counts only people active today; earlier months are understated."
+    assert hc.filters[0].value == "Active Employee" and hc.filters[0].column == "Employee Master Data[Status]"
+    assert not hc.verified
 
 
 def test_store_sales_blocks_segments_and_privacy():
     pos = load_config().department("Store Sales (POS)") if hasattr(load_config(), "department") else \
         next(d for d in load_config().departments if d.name == "Store Sales (POS)")
     blocks = list(dict.fromkeys(k.block for k in pos.kpis if not k.hidden))
-    for b in ("Footfall & conversion", "Sales value", "Google listing (GMB)", "Follow-ups", "Data housekeeping"):
+    for b in ("Footfall & conversion", "Sales value", "Google listing", "Follow-ups", "Data housekeeping"):
         assert b in blocks, b
     assert all(k.housekeeping for k in pos.kpis if k.block == "Data housekeeping" and not k.hidden)
     segs = {s.key: s for s in pos.segments}
@@ -348,9 +352,12 @@ def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
 @pytest.mark.parametrize("check, err", [
     ("{kpi: nope, label: x}", "check refers to unknown KPI 'nope'"),
     ("{kpi: a, label: x}", "check refers to unknown KPI 'a'"),                # not itself
-    ("{kpi: b, label: x, values: {'2026-11': 1}}", "either values or kpi"),
+    ("{kpi: b, label: x, values: {'2026-11': 1}}", "check needs label and one of values"),
     ("{kpi: b, label: x, tolerance_pct: -1}", "tolerance_pct"),
-    ("[{label: x, values: {'2026-11': 1}}, {label: y}]", "check needs label and values"),
+    ("[{label: x, values: {'2026-11': 1}}, {label: y}]", "check needs label and one of values"),
+    ("{label: x, value: 5, from: '2026-05-10'}", "a range check needs value"),
+    ("{label: x, value: 5, from: '2026-12-18', to: '2026-05-10'}", "from <= to"),
+    ("{label: x, value: 5, from: '2026-05-10', to: '2026-12-18', info: 1}", "info must be true or false"),
 ])
 def test_check_options_are_validated(tmp_path, check, err):
     p = tmp_path / "k.yaml"

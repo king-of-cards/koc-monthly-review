@@ -63,12 +63,13 @@ def test_rules_feedback(fetched, tmp_path):
     fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
     assert fb["source"].startswith("rules")
     assert fb["period"] == "November 2026"
-    assert fb["overall_summary"].startswith("November 2026: across 2 departments, 1 KPI is better than usual, "
-                                            "2 steady and 0 worse")
+    assert fb["overall_summary"].startswith("November 2026: across 2 departments, 1 number was better than usual, "
+                                            "2 about the same and 0 worse")
+    assert fb["in_30_seconds"] and len(fb["in_30_seconds"]) <= 5 and isinstance(fb["act_on"], list)
     assert "target" not in json.dumps(fb).lower()
     assert set(fb["sections"]) == {"Shop", "Missing"}
     # a source error is housekeeping, not an action
-    errors = next(g for g in fb["housekeeping"] if g["title"] == "Source errors – fix in Power BI")
+    errors = next(g for g in fb["housekeeping"] if g["title"] == "Problem reading the data – fix in Power BI")
     assert any("Broken" in h for h in errors["items"])
     assert not any("Broken" in a["action"] for a in fb["action_plan"])
 
@@ -170,3 +171,21 @@ def test_a_segment_with_hide_until_filled_is_left_off_while_every_key_is_blank(s
     assert keys() == {"staff"}                                          # all blank: hidden
     src.hide_until_filled = False
     assert keys() == {"staff", "sources"}
+
+
+def test_report_month_is_the_last_month_and_empty_blocks_are_listed(fetched, tmp_path):
+    from koc_review.analysis.dashboard import hidden_blocks
+    result, _ = fetched
+    data = build_dashboard_data(result, write_cfg(tmp_path))
+    last = len(data["month_keys"]) - 1
+    assert data["default"]["to"] == last and data["default"]["from"] == last
+    assert data["hidden_blocks"] == hidden_blocks(data, last)
+    for d in data["depts"]:                                    # a block with only empty numbers is hidden
+        for kp in d["kpis"]:
+            kp["values"] = [1] * last + [None] if kp.get("values") else kp.get("values")
+        for b in d.get("breakdowns") or []:
+            b["rows"] = [r for r in b["rows"] if r[0] != last]
+        for sg in d.get("segments") or []:
+            sg["rows"] = [r for r in sg["rows"] if r[0] != last]
+    hidden = hidden_blocks(data, last)
+    assert hidden and all(" / " in h for h in hidden)

@@ -117,12 +117,32 @@ MISMATCH there and in the run log.
 - **Momentum** ▲ / ▼ = moved the better / worse way 2+ months in a row. Each KPI also shows last
   month (or the chosen comparison: previous period, same period last year, custom range) with the
   % change, and its highest and lowest month in the last 6 months.
-- Department summary "Better 4 · Steady 2 · Worse 3" plus a one-line verdict from the counts; the
+- Department summary "4 better · 2 about the same · 3 worse than usual" plus a one-line verdict from the counts; the
   same overall. Fewer than 3 judged KPIs is tagged **Few KPIs**.
 - Not judged: KPIs marked `confirm`, `info_only`, `hidden`, `unavailable`, `judged: false`, with a
   `source_error`, without data or history; months not settled yet (`settle_months`). Data
   housekeeping KPIs (Alert report items) are action items, never trends.
 - Priorities = the Worse KPIs, biggest gap first; wins = the Better KPIs.
+
+### Strictly one month, in plain words (from `feature/simple-ui`)
+
+- Every number is filtered to its month. Counts that depend on a status (production jobs completed,
+  in progress, cancelled; turnaround steps) use the status at the month's end
+  (`before_month_end` / `from_month_end` filter ops), not today's. HR headcount uses the month's own
+  record (`Employee Master Data[Status]`), not today's status.
+- Snapshot numbers (`date_filter: snapshot`, today's value) are recorded only when the run is within 3
+  days of the month's end; later they are left out with a warning (run log: "Left out ...").
+- A details block with no data for the report month shows "No November 2026 data" and is listed in
+  the run log ("Blocks hidden for no ... data"). `tests/test_render_month.py` renders the page with a
+  marker month after the report month and fails if anything changes.
+- The page and the email are written for managers: the month, "<Month> in 30 seconds", "3 things to
+  act on", 3-5 headline numbers per department (value, "Lower than the last 3 months (average …)",
+  a 6-month mini chart, what to do when worse), everything else under "See details" (opened when
+  printing). The labels are Better than usual / About the same / Worse than usual. The AI and the
+  rules follow `PLAIN_RULES` (feedback/rules.py); the AI answer is rejected if it says "usual level",
+  "momentum", "settled", "baseline", "KPI", "Stw", "conv" or "db".
+- An AI provider answering HTTP 503 or 429 is retried after 30 s, 60 s and 120 s (each attempt
+  logged) before the rule-based feedback is used.
 
 ### History schema 2
 

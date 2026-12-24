@@ -19,6 +19,7 @@ from .client import PowerBIClient, PowerBIError
 from .discover import _match
 
 FETCH_DIR = OUTPUT_DIR / "fetch"
+SNAPSHOT_GRACE_DAYS = 3      # a snapshot (today's value) counts for the month only up to the 3rd of the next
 Series = list[float | None]
 
 
@@ -74,6 +75,10 @@ def filter_dax(f: Filter) -> str:
         return f"LEN({col}) > 0"
     if f.op == "blank":
         return f"LEN({col}) = 0"
+    if f.op == "before_month_end":              # e.g. finished by the end of the month, not later
+        return f"{col} < __end"
+    if f.op == "from_month_end":
+        return f"{col} >= __end"
     raise ValueError(f"unknown filter op {f.op}")
 
 
@@ -127,6 +132,30 @@ def kpi_query(k: KPI, months: list[str]) -> str:
         f"        RETURN CALCULATE({', '.join(args)})",
         ")",
     ])
+
+
+def range_query(k: KPI, start: str, end: str) -> str:
+    """One value for the days start..end (YYYY-MM-DD, both included): for verify.md checks of a card
+    read off a report over a date range."""
+    y0, m0, d0 = (int(x) for x in start.split("-"))
+    y1, m1, d1 = (int(x) for x in end.split("-"))
+    args = [value_dax(k.measure, k.column, k.dax)] + [filter_dax(f) for f in k.filters] \
+        + _date_filters(k.date_column, k.date_filter)
+    return "\n".join([
+        "DEFINE",
+        f"    VAR __start = DATE({y0}, {m0}, {d0})",
+        f"    VAR __end = DATE({y1}, {m1}, {d1}) + 1",
+        "EVALUATE",
+        f'ROW("Value", CALCULATE({", ".join(args)}))',
+    ])
+
+
+def snapshot_too_late(end: str, today: date, grace_days: int = SNAPSHOT_GRACE_DAYS) -> bool:
+    """A snapshot is today's value: it stands for the report month only when the run is within
+    grace_days of the month's end (a run on 24 Dec would report December's state as November's)."""
+    y, m = int(end[:4]), int(end[5:])
+    first_next = date(y + (m == 12), m % 12 + 1, 1)
+    return (today - first_next).days >= grace_days
 
 
 def breakdown_query(b: Breakdown, months: list[str]) -> str:
@@ -244,7 +273,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
-        "checks": k.checks,
+        "checks": k.checks, "notice": k.notice,
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
@@ -351,15 +380,29 @@ def fetch_segment(client: PowerBIClient, ws: str, dataset_id: str, dataset_name:
 
 
 def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_name: str,
-                     d: Department, months: list[str]) -> tuple[list[dict], list[dict], list[dict]]:
+                     d: Department, months: list[str], today: date | None = None
+                     ) -> tuple[list[dict], list[dict], list[dict]]:
+    today = today or date.today()
     records = {k.key: _kpi_record(k, d) for k in d.kpis}
     for k in d.kpis:
         rec = records[k.key]
         if k.unavailable or k.ratio:
             continue
         try:
+            for c in k.checks:                    # a card read over a date range (verify.md only)
+                if c.get("value") is not None:
+                    rows = client.execute_query(ws, dataset_id, range_query(k, c["from"], c["to"]), dataset_name)
+                    rec.setdefault("range_values", {})[f"{c['from']}..{c['to']}"] = \
+                        _num(rows[0].get("Value")) if rows else None
             if k.date_filter == "snapshot":
-                # today's value, with no date filter: recorded for the last month only
+                # today's value, with no date filter: it stands for the last month only when the run
+                # is close to that month's end; later it would be another month's state, so it is left out
+                rec["values"] = [None] * len(months)
+                if snapshot_too_late(months[-1], today):
+                    rec["warnings"] = [f"today's value ({today.isoformat()}) is not {month_label(months[-1])}'s: "
+                                       "left out (run within 3 days of the month's end to record it)"]
+                    rec["left_out"] = True
+                    continue
                 rows = client.execute_query(ws, dataset_id, kpi_query(k, months[-1:]), dataset_name)
                 rec["values"] = [None] * (len(months) - 1) + _series(rows, months[-1:])
                 rec["warnings"] = [] if rec["values"][-1] is not None else ["no data"]
@@ -423,7 +466,8 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
     return [records[k.key] for k in d.kpis], breakdowns, segments
 
 
-def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_months: int) -> dict:
+def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_months: int,
+          today: date | None = None) -> dict:
     months = month_list(end, n_months)
     reports = client.list_reports(workspace_id)
     result: dict[str, Any] = {
@@ -444,13 +488,39 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
             continue
         dep["dataset_id"] = report["datasetId"]
         dep["kpis"], dep["breakdowns"], dep["segments"] = fetch_department(
-            client, workspace_id, report["datasetId"], d.report, d, months)
+            client, workspace_id, report["datasetId"], d.report, d, months, today)
     return result
 
 
 # ---------- output ----------
 def month_label(m: str) -> str:
     return date(int(m[:4]), int(m[5:]), 1).strftime("%b %Y")
+
+
+def period_label(m: str) -> str:
+    """'Nov 2026' for a month, '10 May – 18 Dec 2026' for a range 'YYYY-MM-DD..YYYY-MM-DD'."""
+    if ".." not in m:
+        return month_label(m)
+    a, b = (date.fromisoformat(x) for x in m.split(".."))
+    left = f"{a.day} {a:%b}" + ("" if a.year == b.year else f" {a.year}")
+    return f"{left} – {b.day} {b:%b} {b.year}"
+
+
+def notices(result: dict) -> list[dict]:
+    """Hidden helper KPIs with a `notice`, for the report month, when their value is above 0:
+    [{dept, key, value, text}] ({n} and {month} in the text are filled in)."""
+    months = result["months"]
+    out = []
+    for d in result["departments"]:
+        for k in d["kpis"]:
+            if not k.get("notice") or k.get("error") or not k.get("values"):
+                continue
+            v = k["values"][-1]
+            if v:
+                text = k["notice"].replace("{n}", fmt_value(v, k["format"])) \
+                    .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%b"))
+                out.append({"dept": d["name"], "key": k["key"], "value": v, "text": text})
+    return out
 
 
 def group_in(n: float) -> str:
@@ -477,6 +547,15 @@ def fmt_value(v: float | None, fmt: str) -> str:
     if fmt in ("days", "hours", "minutes"):
         return f"{v:.1f} " + {"days": "days", "hours": "hrs", "minutes": "min"}[fmt]
     return group_in(v) if float(v).is_integer() or abs(v) >= 100 else f"{v:.2f}"
+
+
+def fmt_plain(v: float | None, fmt: str) -> str:
+    """fmt_value for sentences: large ₹ amounts in lakh / crore (₹84.6 lakh, ₹1.24 crore)."""
+    if v is not None and fmt == "currency" and abs(v) >= 1e5:
+        if abs(v) >= 1e7:
+            return f"₹{v / 1e7:.2f} crore"
+        return f"₹{v / 1e5:.1f} lakh"
+    return fmt_value(v, fmt)
 
 
 def _cell(s: Any) -> str:
@@ -648,11 +727,14 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                 "|---|---|---|---|---|---:|---:|---|"]
         for c in checks:
             out.append(f"| {_cell(c['report'])} | {_cell(c['page'])} | {_cell(c['kpi'])} | {_cell(c['label'])} | "
-                       f"{month_label(c['month'])} | {c['ours_text']} | {c['theirs_text']} | {c['result']} |")
+                       f"{period_label(c['month'])} | {c['ours_text']} | {c['theirs_text']} | {c['result']} |")
         out += [""] + list(dict.fromkeys(f"- {_cell(c['kpi'])} / {_cell(c['label'])}: {c['note']}"
                                          for c in checks if c.get("note")))
     else:
         out.append("- none configured (kpis.yaml `check:`)")
+    ns = notices(result)
+    if ns:
+        out += ["", "## Notes", ""] + [f"- {_cell(n['dept'])}: {_cell(n['text'])}" for n in ns]
     sc = segment_checks(result)
     if sc:
         out += ["", "## Power BI rate measures vs our own calculation", "",
@@ -705,10 +787,15 @@ def cross_checks(result: dict) -> list[dict]:
                 def total(m: str):                  # one KPI, or the sum of several (None if any is missing)
                     vs = [val(o, m) for o in others]
                     return None if any(v is None for v in vs) else sum(vs)
-                pairs = ([(m, total(m)) for m in months[-3:]] if c.get("kpi")
-                         else [(m, t) for m, t in sorted(c["values"].items()) if m in months])
+                if c.get("value") is not None:
+                    span = f"{c['from']}..{c['to']}"
+                    pairs = [(span, c["value"])]
+                else:
+                    pairs = ([(m, total(m)) for m in months[-3:]] if c.get("kpi")
+                             else [(m, t) for m, t in sorted(c["values"].items()) if m in months])
                 for m, theirs in pairs:
-                    v, tol = val(k, m), c.get("tolerance_pct") or 0
+                    v = (k.get("range_values") or {}).get(m) if ".." in m else val(k, m)
+                    tol = c.get("tolerance_pct") or 0
                     if v is None or theirs is None:
                         res = "no value"
                     else:
@@ -719,11 +806,13 @@ def cross_checks(result: dict) -> list[dict]:
                         same = abs(diff) < 0.5 if k["format"] in ("number", "currency") else abs(diff) < 1e-6
                         if same:
                             res = "match"
+                        elif c.get("info"):
+                            res = f"info (ours − theirs = {d_txt}{p}; shown, not checked)"
                         elif tol and abs(diff) <= abs(theirs) * tol / 100:
                             res = f"info (ours − theirs = {d_txt}{p}; within {tol:g}%)"
                         else:
                             res = f"MISMATCH (ours − theirs = {d_txt}{p}{f'; over {tol:g}%' if tol else ''})"
-                    out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"],
+                    out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"] or "",
                                 "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
                                 "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
                                 "theirs_text": fmt_value(theirs, k["format"]) if theirs is not None else "no data",

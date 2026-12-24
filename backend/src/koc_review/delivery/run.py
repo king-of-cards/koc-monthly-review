@@ -51,6 +51,7 @@ class RunResult:
     summary: str | None = None             # 'Better 4 · Steady 2 · Worse 3' (all departments)
     feedback_source: str | None = None
     feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
+    hidden_blocks: list[str] = field(default_factory=list)  # blocks hidden for no report-month data
 
     @property
     def status(self) -> str:
@@ -144,7 +145,8 @@ def default_fetcher(month: str, config) -> dict:
 def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 out_dir: Path = OUTPUT_DIR, template: Path = TEMPLATE_FILE,
                 fetcher: Callable[[str, Any], dict] | None = None, config=None,
-                env: dict | None = None, feedback_callers: dict | None = None) -> RunResult:
+                env: dict | None = None, feedback_callers: dict | None = None,
+                feedback_sleep: Callable[[float], None] = time.sleep) -> RunResult:
     from ..analysis.dashboard import build_dashboard_data
     from ..analysis.period import analyze_period, summary_text
     from ..config import load_config
@@ -223,16 +225,29 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         data["month_label"] = data["months_full"][i]
         data["problems"] = rr.problems
         data["pilot"] = report_pilot(env)
+        label = data["months_full"][i]
+        for d in result["departments"]:
+            for k in d["kpis"]:
+                if k.get("left_out"):
+                    log.warning("Left out (not %s's value): %s / %s: %s", label, d["name"], k["name"], "; ".join(k["warnings"]))
+        rr.hidden_blocks = list(data.get("hidden_blocks") or [])
+        if rr.hidden_blocks:
+            log.info("Blocks hidden for no %s data (%d): %s", label, len(rr.hidden_blocks), "; ".join(rr.hidden_blocks))
+        else:
+            log.info("Blocks hidden for no %s data: none", label)
+        for n in data.get("notices") or []:
+            log.info("Note for Data housekeeping: %s: %s", n["dept"], n["text"])
         if data["pilot"]:
             log.info("Pilot run (REPORT_PILOT=true): emails and dashboard are labelled as a pilot")
         res = analyze_period(data, i, i, "prev")
         rr.summary = summary_text(res["summary"])
-        log.info("Overall vs usual level: %s (%s)", rr.summary, res["summary"]["verdict"])
+        log.info("Overall, compared with the last 3 months: %s (%s)", rr.summary, res["summary"]["verdict"])
         for rd in res["depts"]:
             log.info("  %s: %s", rd["name"], summary_text(rd["summary"]))
 
         # 4. feedback
-        fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs")
+        fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs",
+                      log=lambda line: log.warning("AI provider busy: %s", line), sleep=feedback_sleep)
         data["fb"] = fb
         rr.feedback_source, rr.feedback_model = fb["source"], fb.get("ai_model")
         if fb.get("ai_provider"):
