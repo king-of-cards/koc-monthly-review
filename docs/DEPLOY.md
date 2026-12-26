@@ -146,8 +146,13 @@ address and run `run --month 2026-11` without `--dry-run`.
 
 ## 8. Schedule: the 3rd of each month at 09:00 IST
 
-The run waits until the 3rd so the previous month's data has a couple of days to settle (late
-deliveries, back-dated entries). By default it reports on the previous calendar month.
+The run happens on the 3rd of the next month: November is reported on 3 December. The wait gives
+the month's data two days to settle (late deliveries, back-dated entries). Without `--month` it reports
+on the previous calendar month (the last complete month). It also records today's-value numbers
+(such as Card text awaiting approval), which only count for the month within 3 days of its end.
+
+The quick way: `backend/scripts/install_cron.sh` (add `--utc` on Ubuntu/Debian with a UTC clock).
+It installs or replaces the line below. To do it by hand:
 
 ```bash
 crontab -e
@@ -199,8 +204,10 @@ Use this instead of a server, or as a stopgap. The PC must be switched on at 09:
    On this PC, always run Python as `backend\.venv\Scripts\python.exe -m ...`: Application Control
    blocks the `.exe` launchers.
 2. Test it: `backend\.venv\Scripts\python.exe -m koc_review run --month 2026-11 --dry-run`.
-3. Create the task, as the Windows user who ran `login`. Use **Command Prompt** (`cmd.exe`):
-   PowerShell 5.1 mangles the `\"` quoting.
+3. Create the task, as the Windows user who ran `login`: run `backend\scripts\schedule_windows.cmd`
+   from **Command Prompt**. It creates or replaces the task "KOC Monthly Review", which runs on the 3rd of
+   every month at 09:00 and reports on the previous month. To do it by hand (in `cmd.exe`, because
+   PowerShell 5.1 mangles the `\"` quoting):
 
    ```bat
    schtasks /Create /TN "KOC Monthly Review" /SC MONTHLY /D 3 /ST 09:00 /TR "\"C:\koc-monthly-review\koc-monthly-review\backend\.venv\Scripts\python.exe\" -m koc_review run"

@@ -44,12 +44,14 @@
 #   action:       one line, why it matters / what to do: shown under a headline number when it is worse
 #   notice:       (hidden helpers) a note for Data housekeeping and verify.md when the month's value is
 #                 above 0; {n} = the value, {month} = the month ("Nov")
-#   check:        one check or a list; verify.md compares it with ours and flags a mismatch:
-#                 {page, label, values: {YYYY-MM: number}, note}  a number read off a report page by hand, or
-#                 {kpi: <key> or [<key>, ...] (summed), label, tolerance_pct, note}  other fetched KPIs (last 3
-#                 months); a gap within tolerance_pct (default 0) is shown as info, above it flagged;
-#                 {page, label, value, from: YYYY-MM-DD, to: YYYY-MM-DD, tolerance_pct}  a card read over a
-#                 date range; info: true = always shown as info, never flagged
+#   check:        one check or a list; verify.md compares it with ours and flags a mismatch. Queried LIVE
+#                 every run, never typed in by hand:
+#                 {page, label, measure | column | dax, filter, date_column, note}  the report's card or table:
+#                 its measure with the page's filters (date_column default: the KPI's), last 3 months;
+#                 add from / to (YYYY-MM-DD) for a card over a date range;
+#                 {kpi: <key> or [<key>, ...] (summed), label, note}  other fetched KPIs (last 3 months).
+#                 A gap of ±1 (counts) or ±0.5%, whichever is larger, is allowed (tolerance_pct widens it);
+#                 info: true = always shown as info, never flagged. A ratio is checked when both parts are.
 # Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
 #   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
 #   dashboard only, never sent to the AI), top + others (roll the rest up), sort_by, rank_by, rank_min,
@@ -378,8 +380,9 @@ departments:
     check:
       page: "Over view "
       label: Orders (monthly table)
-      values: {"2026-11": 538}
-      note: "Read off the Over view page's monthly table; the Total order count measure gave 532 on 19 Dec."
+      measure: Total order count
+      date_column: "Date Dimension[Date]"
+      note: "The Over view page's monthly table (Total order count by the page's date)."
   - name: Walk-ins who didn't order
     key: store_walkins_not_ordered
     tip: Walk-ins who were attended but placed no order.
@@ -387,6 +390,12 @@ departments:
     block: Footfall & conversion
     measure: Non converted count
     direction: neutral
+    check:
+      page: "Over view "
+      label: Not Converted (Walkins over view table)
+      measure: Not Converted count
+      date_column: "Date Dimension[Date]"
+      note: "The Walkins over view table's Not Converted column (spin_interaction_outcome), a different measure from ours (spin_customer)."
   - name: Walk-ins not attended
     key: store_walkins_not_attended
     tip: Walk-ins with no staff interaction recorded.
@@ -395,6 +404,11 @@ departments:
     measure: Non Interaction
     direction: lower
     steady_pct: 25
+    check:
+      page: "Over view "
+      label: Non Interaction (Walkins over view table)
+      measure: Non Interaction
+      date_column: "Date Dimension[Date]"
   # ---- Sales value (Main Dashboard)
   - name: Store sales (₹)
     key: store_sales
@@ -439,6 +453,11 @@ departments:
     block: Sales value
     measure: Full Potential Budget
     format: currency
+    check:
+      page: "Over view "
+      label: Full Potential Budget (Conversion over view table)
+      measure: Full Potential Budget
+      date_column: "Date Dimension[Date]"
   - name: Budget won
     key: store_budget_won
     tip: The budget of the walk-ins who ordered.
@@ -446,6 +465,11 @@ departments:
     block: Sales value
     measure: Converted Budget
     format: currency
+    check:
+      page: "Over view "
+      label: Converted Budget (Conversion over view table)
+      measure: Converted Budget
+      date_column: "Date Dimension[Date]"
   - name: Budget captured %
     key: store_budget_captured
     headline: true
@@ -467,8 +491,8 @@ departments:
     check:
     - page: "Over view "
       label: Converted Quantity (Stw) card
-      values: {"2026-11": 133139}
-      note: "Read off the Over view page (Nov 2026: Quantity (Stw) 322,495 · Converted Quantity (Stw) 133,139 · Quantity db 156,372)."
+      measure: Converted Quantity (Stw)
+      date_column: "Date Dimension[Date]"
     - kpi: store_cards_quantity_db
       label: Quantity db (POS order quantity)
       tolerance_pct: 20                        # a gap up to 20% is shown as info, above that flagged
@@ -566,8 +590,8 @@ departments:
     date_guessed: false
     verified: true
     check:
-    - {page: Kwik Engage Analytics, label: Total messages card, values: {"2026-10": 166, "2026-11": 73}}
-    - {page: Kwik Engage Analytics, label: "Total messages card (10 May – 18 Dec)", value: 692, from: 2026-05-10, to: 2026-12-18}
+    - {page: Kwik Engage Analytics, label: Total messages card, measure: Total Count, filter: *kwik_engage_page}
+    - {page: Kwik Engage Analytics, label: "Total messages card (10 May – 18 Dec)", measure: Total Count, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
   - name: WhatsApp messages delivered %
     key: store_wa_delivered_pct
     tip: Share of campaign messages that reached the customer's phone.
@@ -580,9 +604,9 @@ departments:
     date_column: "Kwik Engage[Campaign date]"
     date_guessed: false
     verified: true
-    check:                                    # the card shows 2 decimals
-    - {page: Kwik Engage Analytics, label: Delivered % card, values: {"2026-10": 0.4036, "2026-11": 0.6712}, tolerance_pct: 0.1}
-    - {page: Kwik Engage Analytics, label: "Delivered % card (10 May – 18 Dec)", value: 0.5419, from: 2026-05-10, to: 2026-12-18, tolerance_pct: 0.1}
+    check:
+    - {page: Kwik Engage Analytics, label: Delivered % card, measure: Delivered %, filter: *kwik_engage_page}
+    - {page: Kwik Engage Analytics, label: "Delivered % card (10 May – 18 Dec)", measure: Delivered %, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
   - name: Customers who bought after a message
     key: store_wa_buyers
     tip: Campaign contacts who placed an order afterwards.
@@ -595,8 +619,8 @@ departments:
     settle_months: 1                           # buyers keep coming in after the campaign month
     verified: true
     check:
-    - {page: Kwik Engage Analytics, label: Converted card, values: {"2026-10": 83, "2026-11": 41}}
-    - {page: Kwik Engage Analytics, label: "Converted card (10 May – 18 Dec)", value: 322, from: 2026-05-10, to: 2026-12-18}
+    - {page: Kwik Engage Analytics, label: Converted card, column: {table: Kwik Engage, column: converted, agg: sum}, filter: *kwik_engage_page}
+    - {page: Kwik Engage Analytics, label: "Converted card (10 May – 18 Dec)", column: {table: Kwik Engage, column: converted, agg: sum}, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
   - name: Sales from WhatsApp campaigns
     key: store_wa_sales
     tip: Order value from customers who bought after a campaign message.
@@ -609,9 +633,9 @@ departments:
     date_guessed: false
     settle_months: 1                           # like the buyers: orders keep coming in after the campaign month
     verified: true
-    check:                                    # the cards are rounded (1.31M, 712.37K): ±1%
-    - {page: Kwik Engage Analytics, label: Net total conv card, values: {"2026-10": 1310000, "2026-11": 712370}, tolerance_pct: 1}
-    - {page: Kwik Engage Analytics, label: "Net total conv card (10 May – 18 Dec)", value: 4020000, from: 2026-05-10, to: 2026-12-18, tolerance_pct: 1}
+    check:
+    - {page: Kwik Engage Analytics, label: Net total conv card, measure: Net Total Converted Value, filter: *kwik_engage_page}
+    - {page: Kwik Engage Analytics, label: "Net total conv card (10 May – 18 Dec)", measure: Net Total Converted Value, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
     - {kpi: store_wa_sales_db, label: Net Total db, info: true,
        note: "Net Total db is the value on the POS orders themselves; shown for information only."}
   - name: Sales from WhatsApp campaigns (POS orders)
@@ -624,8 +648,8 @@ departments:
     date_guessed: false
     hidden: true
     check:
-    - {page: Kwik Engage Analytics, label: Net Total db card, values: {"2026-10": 967480, "2026-11": 356260}, tolerance_pct: 1}
-    - {page: Kwik Engage Analytics, label: "Net Total db card (10 May – 18 Dec)", value: 2960000, from: 2026-05-10, to: 2026-12-18, tolerance_pct: 1}
+    - {page: Kwik Engage Analytics, label: Net Total db card, measure: Net Total Value db, filter: *kwik_engage_page}
+    - {page: Kwik Engage Analytics, label: "Net Total db card (10 May – 18 Dec)", measure: Net Total Value db, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
   # ---- Follow-ups: photographer referrals (referral date)
   - name: Photographer referrals
     key: store_photo_referrals
@@ -658,11 +682,17 @@ departments:
     tip: WhatsApp enquiries received through Bitespeed (our WhatsApp chat tool).
     page: Bite speed Analytics
     block: Follow-ups
-    column: {table: Segregated, agg: count_rows}
+    # one enquiry = one submission (time + the form's own answers), so rows saved twice count once.
+    # No phone number, not even inside the count. SL No can't be used: it stops being filled in late
+    # Sep 2026 (later rows have a blank SL No, so a distinct count of it gives 1 for Nov).
+    dax: >-
+      COUNTROWS(SUMMARIZE(Segregated, Segregated[Submission Date & Time], Segregated[pincode], Segregated[Event Date],
+      Segregated[quantity], Segregated[Lat], Segregated[Long], Segregated[Langauge], Segregated[Printing]))
     date_column: "Segregated[Submission Date & Time]"
+    date_guessed: false
     direction: neutral
     confirm: true
-    note: "Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page."
+    note: "Counts distinct submissions (time + pincode, event date, quantity, location, language, printing): Nov 2026 has 2,888 rows, 4 of them repeats. The table holds 9,661 rows in all (Jul–Dec 2026); its SL No runs only to 2,096 because it stops being filled in late Sep. Check against the Bite speed page."
   # ---- Data housekeeping (Alert report): action items, never trends
   # ---- Alert report (Backend created date = Order Summary Table[Created Date]; the page counts the
   # "KOC" branch group, which leaves out Banjara Hills Hyderabad: it isn't in that group yet).
@@ -670,76 +700,76 @@ departments:
   - name: Orders missing in POS
     key: store_orders_missing_in_pos
     tip: Orders in the order system that have no entry in the store billing system (POS).
-    dax: >-
+    dax: &alert_missing >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0))
     page: Alert report
     block: Data housekeeping
-    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    filter: &koc_group [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
     date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
     date_guessed: false
     direction: lower
     housekeeping: true
     verified: true
     check:
-    - {page: Alert report, label: Non recorded orders card, values: {"2026-11": 46}}
+    - {page: Alert report, label: Non recorded orders card, dax: *alert_missing, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
     - kpi: [store_missing_with_reason, store_missing_awaiting_reason, store_orders_to_add]
       label: reason given + awaiting reason + still to be added
       note: "The Alert report's three cards always add up to Non recorded orders."
   - name: Missing orders with reason given
     key: store_missing_with_reason
     tip: Missing orders where the store has written a reason.
-    dax: >-
+    dax: &alert_reason >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = "Not yet", LEN('Order Summary Table'[Reason]) > 0))
     page: Alert report
     block: Data housekeeping
-    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    filter: *koc_group
     date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
     date_guessed: false
     direction: lower
     housekeeping: true
     verified: true
-    check: {page: Alert report, label: Reason updated card, values: {"2026-11": 38}}
+    check: {page: Alert report, label: Reason updated card, dax: *alert_reason, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Missing orders awaiting reason
     key: store_missing_awaiting_reason
     tip: Missing orders with no reason written yet.
-    dax: >-
+    dax: &alert_pending >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, 'Order Summary Table'[Reason Accepted] = "Not yet", LEN('Order Summary Table'[Reason]) = 0))
     page: Alert report
     block: Data housekeeping
-    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    filter: *koc_group
     date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
     date_guessed: false
     direction: lower
     housekeeping: true
     verified: true
-    check: {page: Alert report, label: Reason pending card, values: {"2026-11": 8}}
+    check: {page: Alert report, label: Reason pending card, dax: *alert_pending, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Orders still to be added
     key: store_orders_to_add
     tip: Missing orders that still have to be entered in the store billing system.
-    dax: >-
+    dax: &alert_to_add >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0, LEN('Order Summary Table'[Reason Accepted]) = 0))
     page: Alert report
     block: Data housekeeping
-    filter: [{column: "Order Summary Table[Branch (groups)]", value: "KOC"}]
+    filter: *koc_group
     date_column: "Order Summary Table[Created Date]"   # the page's "Backend created date"
     date_guessed: false
     direction: lower
     housekeeping: true
     verified: true
-    check: {page: Alert report, label: orders to be added card ((Blank) = 0), values: {"2026-11": 0}}
+    check: {page: Alert report, label: orders to be added card ((Blank) = 0), dax: *alert_to_add, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Cancelled orders
     key: store_cancelled_orders
     tip: Store entries marked cancelled, for orders created in the month.
     page: Alert report
     block: Data housekeeping
-    dax: >-
+    dax: &alert_cancelled >-
       IF(COUNTROWS(spin_interaction_outcome) > 0, 0 + CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[Cancelled Status] = "Yes"))
     date_column: "order_order[Created Date]"  # filters the POS entries through their primary order
     date_guessed: false
     direction: lower
     housekeeping: true
     verified: true
-    check: {page: Alert report, label: Count of Cancelled card, values: {"2026-11": 10}}
+    check: {page: Alert report, label: Count of Cancelled card, dax: *alert_cancelled, date_column: "order_order[Created Date]"}
   - name: Orders with wrong order ID
     key: store_wrong_order_ids
     tip: Order numbers typed into the store billing system that don't exist in the order system.
@@ -1023,8 +1053,10 @@ departments:
     tip: Share of missed calls we called back.
     page: Missed call analytics
     format: percent
-    ratio: {numerator: calls_responded, denominator: calls_missed}
-    confirm: true
+    # was: ratio {numerator: calls_responded, denominator: calls_missed}; put it back once confirmed
+    hidden: true                              # hidden until confirmed
+    unavailable: true
+    note: "measure gives over 100%, meaning unconfirmed (Nov 2026: 154%, Call responded counts more than the missed calls)"
   - name: Missed calls called back
     key: calls_responded
     measure: Call responded
@@ -1126,6 +1158,7 @@ departments:
     key: hr_headcount
     headline: true
     tip: Employees on the rolls in the month (their status in that month's staff record).
+    how: "Employees on the rolls in {month_full}: their status in {month}'s staff record (the month-end record), as of {month_end}."
     page: Main Dashboard
     column: {table: Employee Master Data, agg: count_rows}
     # one staff record per person per month; [Status] is the status in that month's record

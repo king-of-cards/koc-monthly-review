@@ -94,7 +94,8 @@ def _rec(key, values, checks=None, **kw):
 
 def test_range_and_info_checks():
     sales = _rec("sales", [1313737, 712374], [
-        {"label": "Net total conv", "value": 4.02e6, "from": "2026-05-10", "to": "2026-12-18", "tolerance_pct": 1},
+        {"label": "Net total conv", "measure": "Net Total Converted Value", "from": "2026-05-10", "to": "2026-12-18",
+         "tolerance_pct": 1, "theirs": {"2026-05-10..2026-12-18": 4.02e6}},          # queried live
         {"label": "Net Total db", "kpi": "db", "info": True}])
     sales["format"] = "currency"
     sales["range_values"] = {"2026-05-10..2026-12-18": 4019525}
@@ -104,7 +105,7 @@ def test_range_and_info_checks():
         "kpis": [sales, db]}]}
     got = {(c["label"], c["month"]): c["result"] for c in cross_checks(result)}
     assert got[("Net total conv", "2026-05-10..2026-12-18")].startswith("info (ours − theirs = -475")
-    assert "within 1%" in got[("Net total conv", "2026-05-10..2026-12-18")]
+    assert "within ±1%" in got[("Net total conv", "2026-05-10..2026-12-18")]
     assert got[("Net Total db", "2026-11")] == "info (ours − theirs = +356,109, +100.0%; shown, not checked)"
     md = to_verify_markdown(result)
     assert "10 May – 18 Dec 2026" in md and "MISMATCH" not in md
@@ -136,5 +137,5 @@ def test_banjara_hills_and_whatsapp_are_configured():
         assert "[Campaign date] >= __start" in q, key
     checks = {(c["label"], c.get("from")): c for c in sales.checks}
     assert any(c.get("info") and c.get("kpi") == "store_wa_sales_db" for c in sales.checks)
-    assert sales.checks and all(c.get("tolerance_pct", 0) <= 1 for c in sales.checks if c.get("value"))
+    assert sales.checks and not any("values" in c or "value" in c for c in sales.checks)     # all live
     assert checks

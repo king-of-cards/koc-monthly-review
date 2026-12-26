@@ -13,13 +13,15 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ..config import Breakdown, ColumnSource, Config, Department, Filter, KPI, Segment, parse_colref
+from ..config import Breakdown, ColumnSource, Config, Department, Filter, KPI, Segment, check_source, parse_colref
 from ..paths import OUTPUT_DIR
 from .client import PowerBIClient, PowerBIError
 from .discover import _match
 
 FETCH_DIR = OUTPUT_DIR / "fetch"
 SNAPSHOT_GRACE_DAYS = 3      # a snapshot (today's value) counts for the month only up to the 3rd of the next
+CHECK_MONTHS = 3             # live checks are compared for the last 3 months
+DRIFT_PCT = 0.5              # a check allows ±1 (counts) or ±0.5%, whichever is larger
 Series = list[float | None]
 
 
@@ -273,7 +275,9 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
-        "checks": k.checks, "notice": k.notice,
+        "checks": [dict(c) for c in k.checks], "notice": k.notice,
+        **({"ratio": {"numerator": list(k.ratio.numerator), "denominator": list(k.ratio.denominator)}}
+           if k.ratio else {}),
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
@@ -389,8 +393,8 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
         if k.unavailable or k.ratio:
             continue
         try:
-            for c in k.checks:                    # a card read over a date range (verify.md only)
-                if c.get("value") is not None:
+            for c in k.checks:                    # our value over a live range check's dates
+                if c.get("from"):
                     rows = client.execute_query(ws, dataset_id, range_query(k, c["from"], c["to"]), dataset_name)
                     rec.setdefault("range_values", {})[f"{c['from']}..{c['to']}"] = \
                         _num(rows[0].get("Value")) if rows else None
@@ -442,6 +446,10 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
             rec["confirm"] = True
             rec["verified"] = False
 
+    for k in d.kpis:                              # live checks: the card's measure with the page's filters
+        if not k.unavailable:
+            run_live_checks(client, ws, dataset_id, dataset_name, k, records[k.key], months)
+
     breakdowns = []
     for b in d.breakdowns:
         rec = {"name": b.name, "page": b.page, "by": b.by, "format": b.format, "combine": b.combine,
@@ -464,6 +472,29 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
         breakdowns.append(rec)
     segments = [fetch_segment(client, ws, dataset_id, dataset_name, s, months) for s in d.segments]
     return [records[k.key] for k in d.kpis], breakdowns, segments
+
+
+def run_live_checks(client: PowerBIClient, ws: str, dataset_id: str, dataset_name: str, k: KPI, rec: dict,
+                    months: list[str]) -> None:
+    """Query each live check (a Power BI card: its measure / column / dax with the page's filters) at run
+    time: theirs = {YYYY-MM: value} for the last CHECK_MONTHS months, or {"from..to": value} for a date
+    range. same_query: the card's query is exactly ours (it confirms the definition, not a second source)."""
+    for c in rec.get("checks") or []:
+        if not any(c.get(x) for x in ("measure", "column", "dax")):
+            continue
+        src = check_source(k, c)
+        try:
+            if c.get("from"):
+                rows = client.execute_query(ws, dataset_id, range_query(src, c["from"], c["to"]), dataset_name)
+                c["theirs"] = {f"{c['from']}..{c['to']}": _num(rows[0].get("Value")) if rows else None}
+                c["same_query"] = not k.ratio and range_query(src, c["from"], c["to"]) == range_query(k, c["from"], c["to"])
+            else:
+                ms = months[-CHECK_MONTHS:]
+                rows = client.execute_query(ws, dataset_id, kpi_query(src, ms), dataset_name)
+                c["theirs"] = dict(zip(ms, _series(rows, ms)))
+                c["same_query"] = not k.ratio and kpi_query(src, ms) == kpi_query(k, ms)
+        except Exception as e:  # noqa: BLE001 - a failed check is reported, the KPI stays
+            c["error"] = str(e)[:300]
 
 
 def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_months: int,
@@ -799,7 +830,11 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                         out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(b['name'])} | "
                                    f"{'error' if b['error'] else 'no data'} |  |  |")
     checks = cross_checks(result)
-    out += ["", "## Cross-checks with numbers read off the reports", ""]
+    out += ["", "## Cross-checks with Power BI (queried live this run)", "",
+            "Each check queries the report's own card or table (its measure with the page's filters) at run time. "
+            "A gap of ±1 (counts) or ±0.5%, whichever is larger, is allowed for data that changed between queries. "
+            "\"same query as ours\" = our number is the card's own measure and filters, so it confirms the "
+            "definition rather than a second source.", ""]
     if checks:
         out += ["| Report | Page | Ours | Their figure | Month | Our value | Their value | Result |",
                 "|---|---|---|---|---|---:|---:|---|"]
@@ -821,6 +856,10 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
         rep, name = names[key]
         out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Checked' if st['checked'] else '⚠ Not checked'} | "
                    f"{_cell(st['basis'] or st['why'])} |")
+    gone = [(d["report"], k["name"], k.get("note") or "") for d in result["departments"] for k in d["kpis"]
+            if k.get("hidden") and k.get("unavailable")]
+    if gone:
+        out += ["", "## Hidden until confirmed", ""] + [f"- {_cell(r)} / {_cell(n)}: {_cell(why)}" for r, n, why in gone]
     ns = notices(result)
     if ns:
         out += ["", "## Notes", ""] + [f"- {_cell(n['dept'])}: {_cell(n['text'])}" for n in ns]
@@ -859,7 +898,7 @@ def segment_checks(result: dict, config_segments: dict | None = None) -> list[di
 
 def _good(res: str) -> bool:
     """A cross-check result that counts as checked: equal, or within the check's tolerance."""
-    return res == "match" or (res.startswith("info (") and "within" in res)
+    return res.startswith("match") or (res.startswith("info (") and "within" in res)
 
 
 def check_status(result: dict) -> dict[tuple[str, str], dict]:
@@ -873,26 +912,37 @@ def check_status(result: dict) -> dict[tuple[str, str], dict]:
     checks = [c for c in cross_checks(result) if c["month"] == month]
     out = {}
     for d in result["departments"]:
+        raw: dict[str, dict] = {}                 # every KPI, hidden ratio parts too
         for k in d["kpis"]:
-            if k.get("hidden"):
-                continue
             mine = [c for c in checks if c["dept"] == d["name"] and c["kpi"] == k["name"]]
             good = [c for c in mine if _good(c["result"])]
             bad = [c for c in mine if c["result"].startswith("MISMATCH")]
             v = None if k.get("error") or not k.get("values") else k["values"][-1]
-            checked = (v is not None and not k.get("confirm") and not k.get("unavailable") and not bad
-                       and bool(k.get("verified") or good))
+            ok = v is not None and not k.get("confirm") and not k.get("unavailable") and not bad
+            raw[k.get("key") or k["name"]] = {"k": k, "v": v, "good": good, "bad": bad,
+                                               "checked": ok and bool(k.get("verified") or good), "ok": ok}
+        by_key = {key: x["k"] for key, x in raw.items()}
+        for key, x in raw.items():
+            k = x["k"]
+            if k.get("hidden"):
+                continue
             basis = why = None
-            if checked:
-                basis = (f"matches the Power BI figure \"{good[0]['label']}\" ({good[0]['theirs_text']})" if good
+            parts = (k.get("ratio") or {}).get("numerator", []) + (k.get("ratio") or {}).get("denominator", [])
+            if x["checked"]:
+                g = x["good"]
+                basis = (f"matches the Power BI figure \"{g[0]['label']}\" ({g[0]['theirs_text']})" if g
                          else "compared by hand with the Power BI report (☑ in verify.md)")
+            elif x["ok"] and parts and all(raw.get(p, {}).get("checked") for p in parts):
+                x["checked"] = True                # a ratio of two checked numbers is checked
+                basis = "worked out from " + " and ".join(by_key[p]["name"] for p in parts) + ", both checked"
             else:
-                why = _why_not_checked(k, v, bad, month)
-            out[(d["name"], k.get("key") or k["name"])] = {"checked": checked, "basis": basis, "why": why}
+                unchecked = [by_key[p]["name"] for p in parts if p in raw and not raw[p]["checked"]]
+                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked)
+            out[(d["name"], key)] = {"checked": x["checked"], "basis": basis, "why": why}
     return out
 
 
-def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str) -> str:
+def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unchecked: list[str] | None = None) -> str:
     src = k.get("source") or ""
     if k.get("unavailable"):
         return "no data source yet"
@@ -909,7 +959,9 @@ def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str) -> s
         return "today's value: Power BI has no card for the month's end"
     if "__end" in " ".join(k.get("filters") or []) or "__end" in src:
         return "counts the status at the month's end; Power BI's cards show today's status"
-    if src.startswith("ratio:"):
+    if src.startswith("ratio:") or k.get("ratio"):
+        if unchecked:
+            return f"worked out from {' and '.join(unchecked)}, which {'is' if len(unchecked) == 1 else 'are'} not checked"
         return "calculated from two numbers; Power BI has no card showing it"
     if k.get("combine") == "average" or "AVERAGE(" in src:
         return "a calculated average; Power BI has no card showing it"
@@ -921,10 +973,36 @@ def checked_summary(status: dict) -> tuple[int, int]:
     return sum(1 for s in status.values() if s["checked"]), len(status)
 
 
+def allowed_gap(theirs: float, fmt: str, tol_pct: float = 0) -> float:
+    """±1 for counts or ±0.5% (or the check's own tolerance_pct), whichever is larger."""
+    return max(1.0 if fmt == "number" else 0.0, abs(theirs) * max(DRIFT_PCT, tol_pct) / 100)
+
+
+def compare(v: float | None, theirs: float | None, fmt: str, tol_pct: float = 0, info: bool = False) -> str:
+    """'match', 'info (...within ...)' (allowed drift: counts as checked), 'info (...shown, not checked)',
+    'MISMATCH (...)' or 'no value'."""
+    if v is None or theirs is None:
+        return "no value"
+    diff = v - theirs
+    rel = diff / abs(theirs) * 100 if theirs else None
+    p = "" if rel is None else f", {rel:+.1f}%" if abs(rel) >= 0.1 else f", {rel:+.2f}%"
+    d_txt = f"{diff:+,.0f}" if fmt in ("number", "currency") else f"{diff:+,.4g}"
+    same = abs(diff) < 0.5 if fmt in ("number", "currency") else abs(diff) < 1e-6
+    if same:
+        return "match"
+    if info:
+        return f"info (ours − theirs = {d_txt}{p}; shown, not checked)"
+    gap = allowed_gap(theirs, fmt, tol_pct)
+    if abs(diff) <= gap + 1e-9:
+        lim = f"±{max(DRIFT_PCT, tol_pct):g}%" if fmt != "number" or gap > 1 else "±1"
+        return f"info (ours − theirs = {d_txt}{p}; within {lim})"
+    return f"MISMATCH (ours − theirs = {d_txt}{p}; over {'±1 / ' if fmt == 'number' else ''}±{max(DRIFT_PCT, tol_pct):g}%)"
+
+
 def cross_checks(result: dict) -> list[dict]:
-    """KPIs with a `check` vs our fetched value, month by month. A check is a number read off a report
-    page by hand (values: {YYYY-MM: number}), or another fetched KPI of the department (kpi: key; the
-    last 3 months). Equal is "match"; a gap within tolerance_pct of theirs is "info (...)", shown but
+    """KPIs with a `check` vs our fetched value, month by month. A check is a Power BI card queried live
+    this run (theirs: {YYYY-MM: value} for the last 3 months, or {from..to: value}), or another fetched KPI
+    of the department (kpi: key; the last 3 months). Old fetch files may still hold hand readings (values). Equal is "match"; a gap within tolerance_pct of theirs is "info (...)", shown but
     not flagged; otherwise "MISMATCH (ours − theirs = d, p%)"; "no value" when either side has none."""
     months = result["months"]
     out = []
@@ -940,31 +1018,21 @@ def cross_checks(result: dict) -> list[dict]:
                 def total(m: str):                  # one KPI, or the sum of several (None if any is missing)
                     vs = [val(o, m) for o in others]
                     return None if any(v is None for v in vs) else sum(vs)
-                if c.get("value") is not None:
-                    span = f"{c['from']}..{c['to']}"
-                    pairs = [(span, c["value"])]
+                if c.get("kpi"):
+                    pairs = [(m, total(m)) for m in months[-CHECK_MONTHS:]]
+                elif "theirs" in c or c.get("error"):           # live: queried this run
+                    pairs = sorted((c.get("theirs") or {months[-1]: None}).items())
+                elif c.get("value") is not None:                # an old fetch file: a hand reading
+                    pairs = [(f"{c['from']}..{c['to']}", c["value"])]
                 else:
-                    pairs = ([(m, total(m)) for m in months[-3:]] if c.get("kpi")
-                             else [(m, t) for m, t in sorted(c["values"].items()) if m in months])
+                    pairs = [(m, t) for m, t in sorted((c.get("values") or {}).items()) if m in months]
                 for m, theirs in pairs:
                     v = (k.get("range_values") or {}).get(m) if ".." in m else val(k, m)
-                    tol = c.get("tolerance_pct") or 0
-                    if v is None or theirs is None:
-                        res = "no value"
-                    else:
-                        diff = v - theirs
-                        rel = diff / abs(theirs) * 100 if theirs else None
-                        p = "" if rel is None else f", {rel:+.1f}%" if abs(rel) >= 0.1 else f", {rel:+.2f}%"
-                        d_txt = f"{diff:+,.0f}" if k["format"] in ("number", "currency") else f"{diff:+,.4g}"
-                        same = abs(diff) < 0.5 if k["format"] in ("number", "currency") else abs(diff) < 1e-6
-                        if same:
-                            res = "match"
-                        elif c.get("info"):
-                            res = f"info (ours − theirs = {d_txt}{p}; shown, not checked)"
-                        elif tol and abs(diff) <= abs(theirs) * tol / 100:
-                            res = f"info (ours − theirs = {d_txt}{p}; within {tol:g}%)"
-                        else:
-                            res = f"MISMATCH (ours − theirs = {d_txt}{p}{f'; over {tol:g}%' if tol else ''})"
+                    res = compare(v, theirs, k["format"], c.get("tolerance_pct") or 0, bool(c.get("info")))
+                    if c.get("error"):
+                        res = f"no value (the check's query failed: {c['error'][:120]})"
+                    elif res == "match" and c.get("same_query"):
+                        res = "match (same query as ours)"
                     out.append({"dept": d["name"], "report": d["report"], "page": c.get("page") or k["page"] or "",
                                 "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
                                 "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
