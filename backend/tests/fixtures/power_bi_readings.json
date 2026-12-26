@@ -1,0 +1,501 @@
+{
+  "about": "Numbers read off the Power BI report pages by a person: the only thing that turns a number ✓ 'Matches Power BI'. Each reading keeps the fingerprint (query_sha) of the number's query when it was read; if the query changes, the reading stops counting and the fixture test fails until it is read again. Add one with: python -m koc_review checks add --kpi <key> --month YYYY-MM --value <n> --source \"<page / card>\". Also the tests' fixture.",
+  "readings": [
+    {
+      "kpi": "store_orders",
+      "dept": "Store Sales (POS)",
+      "name": "Orders",
+      "period": "2026-11",
+      "value": 538,
+      "source": "Over view / Orders (monthly table)",
+      "read_on": "2026-12-24",
+      "query_sha": "7362c3468532"
+    },
+    {
+      "kpi": "store_cards_ordered",
+      "dept": "Store Sales (POS)",
+      "name": "Cards ordered",
+      "period": "2026-11",
+      "value": 133139,
+      "source": "Over view / Converted Quantity (Stw) card",
+      "read_on": "2026-12-24",
+      "query_sha": "ef48f246c075"
+    },
+    {
+      "kpi": "store_wa_sent",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages sent",
+      "period": "2026-10",
+      "value": 166,
+      "source": "Kwik Engage Analytics / Total messages card",
+      "read_on": "2026-12-24",
+      "query_sha": "c91d2eb016e9"
+    },
+    {
+      "kpi": "store_wa_sent",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages sent",
+      "period": "2026-11",
+      "value": 73,
+      "source": "Kwik Engage Analytics / Total messages card",
+      "read_on": "2026-12-24",
+      "query_sha": "c91d2eb016e9"
+    },
+    {
+      "kpi": "store_wa_sent",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages sent",
+      "period": "2026-05-10..2026-12-18",
+      "value": 692,
+      "source": "Kwik Engage Analytics / Total messages card (10 May – 18 Dec)",
+      "read_on": "2026-12-24",
+      "query_sha": "c91d2eb016e9"
+    },
+    {
+      "kpi": "store_wa_delivered_pct",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages delivered %",
+      "period": "2026-10",
+      "value": 0.4036,
+      "source": "Kwik Engage Analytics / Delivered % card",
+      "read_on": "2026-12-24",
+      "query_sha": "1d38dc6c7579"
+    },
+    {
+      "kpi": "store_wa_delivered_pct",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages delivered %",
+      "period": "2026-11",
+      "value": 0.6712,
+      "source": "Kwik Engage Analytics / Delivered % card",
+      "read_on": "2026-12-24",
+      "query_sha": "1d38dc6c7579"
+    },
+    {
+      "kpi": "store_wa_delivered_pct",
+      "dept": "Store Sales (POS)",
+      "name": "WhatsApp messages delivered %",
+      "period": "2026-05-10..2026-12-18",
+      "value": 0.5419,
+      "source": "Kwik Engage Analytics / Delivered % card (10 May – 18 Dec)",
+      "read_on": "2026-12-24",
+      "query_sha": "1d38dc6c7579"
+    },
+    {
+      "kpi": "store_wa_buyers",
+      "dept": "Store Sales (POS)",
+      "name": "Customers who bought after a message",
+      "period": "2026-10",
+      "value": 83,
+      "source": "Kwik Engage Analytics / Converted card",
+      "read_on": "2026-12-24",
+      "query_sha": "62c51ef55b95"
+    },
+    {
+      "kpi": "store_wa_buyers",
+      "dept": "Store Sales (POS)",
+      "name": "Customers who bought after a message",
+      "period": "2026-11",
+      "value": 41,
+      "source": "Kwik Engage Analytics / Converted card",
+      "read_on": "2026-12-24",
+      "query_sha": "62c51ef55b95"
+    },
+    {
+      "kpi": "store_wa_buyers",
+      "dept": "Store Sales (POS)",
+      "name": "Customers who bought after a message",
+      "period": "2026-05-10..2026-12-18",
+      "value": 322,
+      "source": "Kwik Engage Analytics / Converted card (10 May – 18 Dec)",
+      "read_on": "2026-12-24",
+      "query_sha": "62c51ef55b95"
+    },
+    {
+      "kpi": "store_wa_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns",
+      "period": "2026-10",
+      "value": 1310000,
+      "source": "Kwik Engage Analytics / Net total conv card",
+      "read_on": "2026-12-24",
+      "query_sha": "34e62c0b35c7"
+    },
+    {
+      "kpi": "store_wa_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns",
+      "period": "2026-11",
+      "value": 712370,
+      "source": "Kwik Engage Analytics / Net total conv card",
+      "read_on": "2026-12-24",
+      "query_sha": "34e62c0b35c7"
+    },
+    {
+      "kpi": "store_wa_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns",
+      "period": "2026-05-10..2026-12-18",
+      "value": 4020000,
+      "source": "Kwik Engage Analytics / Net total conv card (10 May – 18 Dec)",
+      "read_on": "2026-12-24",
+      "query_sha": "34e62c0b35c7"
+    },
+    {
+      "kpi": "store_wa_sales_db",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "period": "2026-10",
+      "value": 967480,
+      "source": "Kwik Engage Analytics / Net Total db card",
+      "read_on": "2026-12-24",
+      "query_sha": "0e6fd0269ebb"
+    },
+    {
+      "kpi": "store_wa_sales_db",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "period": "2026-11",
+      "value": 356260,
+      "source": "Kwik Engage Analytics / Net Total db card",
+      "read_on": "2026-12-24",
+      "query_sha": "0e6fd0269ebb"
+    },
+    {
+      "kpi": "store_wa_sales_db",
+      "dept": "Store Sales (POS)",
+      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "period": "2026-05-10..2026-12-18",
+      "value": 2960000,
+      "source": "Kwik Engage Analytics / Net Total db card (10 May – 18 Dec)",
+      "read_on": "2026-12-24",
+      "query_sha": "0e6fd0269ebb"
+    },
+    {
+      "kpi": "store_orders_missing_in_pos",
+      "dept": "Store Sales (POS)",
+      "name": "Orders missing in POS",
+      "period": "2026-11",
+      "value": 46,
+      "source": "Alert report / Non recorded orders card",
+      "read_on": "2026-12-24",
+      "query_sha": "abe647fb7405"
+    },
+    {
+      "kpi": "store_missing_with_reason",
+      "dept": "Store Sales (POS)",
+      "name": "Missing orders with reason given",
+      "period": "2026-11",
+      "value": 38,
+      "source": "Alert report / Reason updated card",
+      "read_on": "2026-12-24",
+      "query_sha": "65fea3a15fe2"
+    },
+    {
+      "kpi": "store_missing_awaiting_reason",
+      "dept": "Store Sales (POS)",
+      "name": "Missing orders awaiting reason",
+      "period": "2026-11",
+      "value": 8,
+      "source": "Alert report / Reason pending card",
+      "read_on": "2026-12-24",
+      "query_sha": "2f7b6d6b2778"
+    },
+    {
+      "kpi": "store_orders_to_add",
+      "dept": "Store Sales (POS)",
+      "name": "Orders still to be added",
+      "period": "2026-11",
+      "value": 0,
+      "source": "Alert report / orders to be added card ((Blank) = 0)",
+      "read_on": "2026-12-24",
+      "query_sha": "d13db22aad8e"
+    },
+    {
+      "kpi": "store_cancelled_orders",
+      "dept": "Store Sales (POS)",
+      "name": "Cancelled orders",
+      "period": "2026-11",
+      "value": 10,
+      "source": "Alert report / Count of Cancelled card",
+      "read_on": "2026-12-24",
+      "query_sha": "e22c8e47b5b1"
+    },
+    {
+      "kpi": "amazon_orders",
+      "dept": "Amazon",
+      "name": "Amazon orders",
+      "period": "2026-11",
+      "value": 13,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "d6034d75951a"
+    },
+    {
+      "kpi": "amazon_delivered_pct",
+      "dept": "Amazon",
+      "name": "Orders delivered %",
+      "period": "2026-11",
+      "value": 0.46153846153846156,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "04c32e6d5c4e",
+      "tolerance_pct": 0.2,
+      "note": "card shown rounded"
+    },
+    {
+      "kpi": "amazon_delivered_value",
+      "dept": "Amazon",
+      "name": "Delivered order value",
+      "period": "2026-11",
+      "value": 13222,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "af7e1118e001"
+    },
+    {
+      "kpi": "logistics_shipments",
+      "dept": "Logistics",
+      "name": "Shipments",
+      "period": "2026-11",
+      "value": 75,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "a46d4199d67a"
+    },
+    {
+      "kpi": "logistics_cost_per_shipment",
+      "dept": "Logistics",
+      "name": "Shipping cost per shipment",
+      "period": "2026-11",
+      "value": 999.32,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "dd3f0559fa7b"
+    },
+    {
+      "kpi": "logistics_cost_per_shipment_domestic",
+      "dept": "Logistics",
+      "name": "Shipping cost per shipment (domestic)",
+      "period": "2026-11",
+      "value": 426.93055555555554,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "55ea58fdb286"
+    },
+    {
+      "kpi": "logistics_cost_per_shipment_international",
+      "dept": "Logistics",
+      "name": "Shipping cost per shipment (international)",
+      "period": "2026-11",
+      "value": 14736.666666666666,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "9c26269afb06"
+    },
+    {
+      "kpi": "logistics_profit",
+      "dept": "Logistics",
+      "name": "Logistics profit",
+      "period": "2026-11",
+      "value": 88393,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "b7817a34b8e1"
+    },
+    {
+      "kpi": "production_orders",
+      "dept": "Production Workflow",
+      "name": "Orders received",
+      "period": "2026-11",
+      "value": 767,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "aae547d73e06"
+    },
+    {
+      "kpi": "store_walkins",
+      "dept": "Store Sales (POS)",
+      "name": "Walk-ins",
+      "period": "2026-11",
+      "value": 1132,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "95d5f5e556c8"
+    },
+    {
+      "kpi": "store_customers_ordered",
+      "dept": "Store Sales (POS)",
+      "name": "Customers who ordered",
+      "period": "2026-11",
+      "value": 495,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "dfcdab2c5967"
+    },
+    {
+      "kpi": "store_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Store sales (₹)",
+      "period": "2026-11",
+      "value": 8394938,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "834c12a4e504"
+    },
+    {
+      "kpi": "store_aov",
+      "dept": "Store Sales (POS)",
+      "name": "Average order value",
+      "period": "2026-11",
+      "value": 16959,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "071aeb14dc27"
+    },
+    {
+      "kpi": "support_chats",
+      "dept": "Customer Support",
+      "name": "Chats answered",
+      "period": "2026-11",
+      "value": 10765,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "b33a7d9cddd4"
+    },
+    {
+      "kpi": "support_reply_minutes",
+      "dept": "Customer Support",
+      "name": "Average reply time",
+      "period": "2026-11",
+      "value": 13.2,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "4f86dc194399",
+      "tolerance_pct": 0.4,
+      "note": "card shown rounded"
+    },
+    {
+      "kpi": "support_chat_conversion",
+      "dept": "Customer Support",
+      "name": "Chats that became orders %",
+      "period": "2026-11",
+      "value": 0.0072,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "40143201c5f8",
+      "tolerance_pct": 0.7,
+      "note": "card shown rounded"
+    },
+    {
+      "kpi": "support_website_sales",
+      "dept": "Customer Support",
+      "name": "Website sales (net)",
+      "period": "2026-11",
+      "value": 101124,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "4c7cf1194aec"
+    },
+    {
+      "kpi": "calls_total",
+      "dept": "Sales Calls",
+      "name": "Calls",
+      "period": "2026-11",
+      "value": 1233,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "d796a4c68d99"
+    },
+    {
+      "kpi": "calls_answered_pct",
+      "dept": "Sales Calls",
+      "name": "Calls answered %",
+      "period": "2026-11",
+      "value": 0.725,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "239aafcd72cb"
+    },
+    {
+      "kpi": "calls_missed",
+      "dept": "Sales Calls",
+      "name": "Missed calls",
+      "period": "2026-11",
+      "value": 35,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "24678719d592"
+    },
+    {
+      "kpi": "calls_new_numbers",
+      "dept": "Sales Calls",
+      "name": "Calls from new numbers",
+      "period": "2026-11",
+      "value": 196,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "5de236a29a94"
+    },
+    {
+      "kpi": "social_ad_spend",
+      "dept": "Social Media Ads",
+      "name": "Ad spend",
+      "period": "2026-11",
+      "value": 274013,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "6a141ef9b239"
+    },
+    {
+      "kpi": "social_leads",
+      "dept": "Social Media Ads",
+      "name": "Leads (messages)",
+      "period": "2026-11",
+      "value": 2589,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "0182ea8f1d0f"
+    },
+    {
+      "kpi": "hr_attrition",
+      "dept": "HR",
+      "name": "Staff leaving %",
+      "period": "2026-11",
+      "value": 0.0814,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "adf29a02b127"
+    },
+    {
+      "kpi": "hr_retention",
+      "dept": "HR",
+      "name": "Staff staying %",
+      "period": "2026-11",
+      "value": 0.9186,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "fa83bd3fb405"
+    },
+    {
+      "kpi": "hr_new_joiners",
+      "dept": "HR",
+      "name": "New joiners",
+      "period": "2026-11",
+      "value": 8,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "b23b645903ff"
+    },
+    {
+      "kpi": "hr_on_notice",
+      "dept": "HR",
+      "name": "Staff on notice",
+      "period": "2026-11",
+      "value": 1,
+      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
+      "read_on": "2026-12",
+      "query_sha": "6b332649c9b6"
+    }
+  ]
+}

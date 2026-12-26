@@ -12,6 +12,9 @@
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
   python -m koc_review discover         reports, pages, measures -> output/discovery/
   python -m koc_review fetch --months 25 --end 2026-11   monthly KPI values -> output/fetch/
+  python -m koc_review checks add --kpi <key> --month YYYY-MM --value <n> --source "<page / card>"
+                                        save a hand reading off the Power BI report: the number shows ✓
+  python -m koc_review checks list      the saved hand readings and whether each still counts
 
 (`koc-review ...` works too where pip's .exe launchers aren't blocked.)
 """
@@ -260,6 +263,68 @@ def cmd_fetch(args: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
+def _our_value(key: str, period: str, fetch_dir: Path) -> tuple[float | None, str | None, str | None]:
+    """(our value, format, the fetch file) for the KPI and month in the newest fetch that has that month."""
+    files = sorted(fetch_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for f in files:
+        try:
+            r = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if period not in r.get("months", []):
+            continue
+        for d in r.get("departments", []):
+            for k in d.get("kpis", []):
+                if k.get("key") == key and k.get("values"):
+                    return k["values"][r["months"].index(period)], k.get("format"), str(f)
+    return None, None, None
+
+
+def cmd_checks(args) -> int:
+    import re
+    from .powerbi.fetch import compare, fmt_value
+    from .powerbi.readings import READINGS_FILE, add_reading, find_kpi, load_readings, query_sha
+    cfg = load_config()
+    path = Path(args.file) if getattr(args, "file", None) else READINGS_FILE
+    if args.action == "list":
+        for r in load_readings(path):
+            try:
+                d, k = find_kpi(cfg, r["kpi"])
+                state = "counts" if query_sha(k, d) == r.get("query_sha") else "QUERY CHANGED: read it again"
+            except ValueError:
+                state = "KPI no longer in kpis.yaml"
+            print(f"{r['kpi']:<42} {r['period']:<24} {r['value']!s:>14}  {r.get('read_on', ''):<10}  {state}")
+        return 0
+    if not re.match(r"^\d{4}-\d{2}$", args.month):
+        print("--month must be YYYY-MM", file=sys.stderr)
+        return 2
+    try:
+        d, k = find_kpi(cfg, args.kpi)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    ours, fmt, src = _our_value(k.key, args.month, OUTPUT_DIR / "fetch")
+    if ours is not None:
+        res = compare(ours, args.value, fmt or k.format, args.tolerance_pct or 0)
+        print(f"Ours for {args.month} ({src}): {fmt_value(ours, fmt or k.format)} · read: "
+              f"{fmt_value(args.value, fmt or k.format)} -> {res}")
+        if res.startswith("MISMATCH") and not args.force:
+            print("Not saved: the reading disagrees with our number. Check the page's filters and month, or "
+                  "save it anyway with --force (the number will still show ✓ only while the query is unchanged).",
+                  file=sys.stderr)
+            return 1
+    else:
+        print(f"No fetched value for {k.name} in {args.month} to compare with: saved as read.")
+    try:
+        r = add_reading(cfg, k.key, args.month, args.value, args.source, path=path, tolerance_pct=args.tolerance_pct)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    print(f"Saved to {path}: {r['name']} {args.month} = {args.value} ({args.source}), query {r['query_sha']}.")
+    print("It shows ✓ Matches Power BI from the next run (or `python -m koc_review render`).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):      # ₹ and → in KPI names on a cp1252 Windows console
         try:
@@ -303,6 +368,20 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--months", type=int, default=25, help="how many months, ending at --end (default 25)")
     f.add_argument("--end", help="last month, YYYY-MM (default: last full month)")
     f.set_defaults(fn=cmd_fetch)
+    ck = sub.add_parser("checks", help="hand readings off the Power BI report (what makes a number ✓)")
+    cks = ck.add_subparsers(dest="action", required=True)
+    ca = cks.add_parser("add", help="save a hand reading: --kpi KEY --month YYYY-MM --value N --source TEXT")
+    ca.add_argument("--kpi", required=True, help="the KPI key in kpis.yaml (e.g. store_orders)")
+    ca.add_argument("--month", required=True, help="the month the report page was set to, YYYY-MM")
+    ca.add_argument("--value", required=True, type=float, help="the number on the card (a % as a fraction: 0.672)")
+    ca.add_argument("--source", required=True, help='where it was read, e.g. "Over view / Orders (monthly table)"')
+    ca.add_argument("--tolerance-pct", type=float, default=0, help="the card is rounded: allow this %% gap")
+    ca.add_argument("--force", action="store_true", help="save even if it disagrees with our fetched number")
+    ca.add_argument("--file", help=argparse.SUPPRESS)
+    ca.set_defaults(fn=cmd_checks)
+    cl = cks.add_parser("list", help="the saved readings and whether each still counts")
+    cl.add_argument("--file", help=argparse.SUPPRESS)
+    cl.set_defaults(fn=cmd_checks)
     args = p.parse_args(argv)
     return args.fn(args)
 

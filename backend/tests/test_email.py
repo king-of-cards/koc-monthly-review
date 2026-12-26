@@ -59,7 +59,7 @@ def test_management_email_dry_run(data, settings, tmp_path):
     body = m.get_body(("html",)).get_content()
     assert ">Report for November 2026 (1–30 Nov)</h1>" in body and "Compared with October 2026" in body
     assert "Covers the last complete month" in body or "Covers an earlier month" in body
-    assert "numbers checked against Power BI" in body
+    assert "numbers match Power BI" in body
     assert "Mostly better" in body
     assert "HR &lt;&amp;&gt;" in body and "Summary &lt;b&gt;text&lt;/b&gt;" in body      # escaped
     assert "Better, nothing worse" in body                                             # HR's verdict
@@ -193,7 +193,7 @@ def test_headline_numbers_first_with_comparison_and_what_to_do(settings, tmp_pat
     assert "Highest since August 2026 · Rising for 3 months" in body
     assert "More than October (68)" in body                                       # neutral: grey, not judged
     assert "Other numbers" in body
-    assert "· 1 of 4 numbers checked against Power BI</p>" in body                     # hidden not counted
+    assert "· 1 of 4 numbers match Power BI</p>" in body                     # hidden not counted
     assert ("  * Falling: 12 – Worse. Lower than October (20). Lowest since August 2026. Falling for 3 months. "
             "What to do: Check the opening hours.") in text
     assert "  * Shipments: 73 – More than October (68). Highest since August 2026" in text

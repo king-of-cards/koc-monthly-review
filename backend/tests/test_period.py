@@ -273,8 +273,8 @@ def test_trust_counts_verified_kpis_only():
     res = analyze_period({"depts": [{"name": "D", "kpis": kpis}]}, 1, 1)
     t = res["depts"][0]["trust"]
     assert t == {"verified": 2, "kpis": 3} and res["trust"] == t
-    assert trust_text(t) == "2 of 3 numbers checked against Power BI"
-    assert trust_text({"verified": 1, "kpis": 1}) == "1 of 1 number checked against Power BI"
+    assert trust_text(t) == "2 of 3 numbers match Power BI"
+    assert trust_text({"verified": 1, "kpis": 1}) == "1 of 1 number matches Power BI"
 
 
 # ---- segments ------------------------------------------------------------------------------

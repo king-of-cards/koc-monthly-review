@@ -250,7 +250,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 if k.get("left_out"):
                     log.warning("Left out (not %s's value): %s / %s: %s", label, d["name"], k["name"], "; ".join(k["warnings"]))
         n_ok, n_all = data["checked"]
-        log.info("%d of %d numbers checked against Power BI", n_ok, n_all)
+        log.info("%d of %d numbers match Power BI (confirmed independently)", n_ok, n_all)
         rr.confirm_file = write_confirm_xlsx(data, out_dir, config)
         log.info("Numbers to confirm: %s", rr.confirm_file)
         sf = result.get("so_far")

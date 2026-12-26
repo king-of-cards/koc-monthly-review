@@ -13,16 +13,20 @@ from koc_review.powerbi.fetch import (
     _kpi_record, allowed_gap, check_status, compare, cross_checks, run_live_checks,
 )
 
-FIX = json.loads((Path(__file__).parent / "fixtures" / "power_bi_readings_2026-12-24.json").read_text(encoding="utf-8"))
+FIX = json.loads((Path(__file__).parent / "fixtures" / "power_bi_readings.json").read_text(encoding="utf-8"))
+CARDS = [r for r in FIX["readings"] if r["read_on"] == "2026-12-24"]          # the cards read on 24 Dec
+OURS_ON_26_DEC = {"store_orders": 539, "store_wa_sent": 74, "store_wa_delivered_pct": 0.6622}
 WS = "ws1"
 
 
 def test_every_hand_reading_now_has_a_live_check():
     pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
-    for r in FIX["readings"]:
+    assert len(CARDS) == 22
+    for r in CARDS:
         k = pos.kpi(r["kpi"])
-        c = next((c for c in k.checks if c["label"] == r["label"]), None)
-        assert c is not None, (r["kpi"], r["label"])
+        label = r["source"].split(" / ", 1)[1]
+        c = next((c for c in k.checks if c["label"] == label), None)
+        assert c is not None, (r["kpi"], label)
         assert any(c.get(x) for x in ("measure", "column", "dax")) and "values" not in c and "value" not in c
         assert (".." in r["period"]) == bool(c.get("from"))
     # nothing in kpis.yaml is typed in by hand any more
@@ -57,10 +61,10 @@ def test_drift_tolerance(ours, theirs, fmt, want):
 def test_the_24_dec_readings_against_our_26_dec_values():
     """Data moved between 24 and 26 Dec: within the drift allowance for the two counts, not for the %."""
     got = {}
-    for r in FIX["readings"]:
-        if r["period"] == "2026-11" and r["kpi"] in FIX["ours_on_26_dec"]:
+    for r in CARDS:
+        if r["period"] == "2026-11" and r["kpi"] in OURS_ON_26_DEC:
             fmt = "percent" if r["kpi"].endswith("_pct") else "number"
-            got[r["kpi"]] = compare(FIX["ours_on_26_dec"][r["kpi"]], r["value"], fmt)
+            got[r["kpi"]] = compare(OURS_ON_26_DEC[r["kpi"]], r["value"], fmt)
     assert got["store_orders"].startswith("info (") and "within" in got["store_orders"]
     assert got["store_wa_sent"].startswith("info (") and "within ±1" in got["store_wa_sent"]
     assert got["store_wa_delivered_pct"].startswith("MISMATCH")

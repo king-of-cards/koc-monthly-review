@@ -11,7 +11,8 @@
 // dropdowns recompute the page at once. Strictly one month: nothing after the selected month is read.
 // The written feedback is the one stored for the selected month (it always compares that month with
 // the month before); a month that was never run has none.
-// Every number has a ✓ Checked / ⚠ Not checked badge (matched against Power BI this run, see verify.md)
+// Every number has a ✓ Matches Power BI / ⚠ Not confirmed badge: ✓ only when confirmed independently (a saved
+// hand reading of the same query, a different measure that agrees, or a ratio of two ✓ numbers; see verify.md)
 // and an ⓘ "how this is counted" tooltip (hover on desktop, tap on mobile).
 // The current month so far (D.so_far, "December 2026 – so far") is a separate, numbers-only view:
 // compared with the same days of the month before, never judged, no written feedback.
@@ -168,12 +169,12 @@ export function miniBars(D, k, b, st, name) {
 
 // ---------- checked badge and "how this is counted" ----------
 export function badge(k) {
-  return k.checked ? '<span class="ck ok" title="Matched against Power BI this run">✓ Checked</span>'
-    : '<span class="ck no" title="No Power BI number to compare it with">⚠ Not checked</span>';
+  return k.checked ? '<span class="ck ok" title="Confirmed independently against the Power BI report">✓ Matches Power BI</span>'
+    : '<span class="ck no" title="Not confirmed against the Power BI report yet">⚠ Not confirmed</span>';
 }
 export function howTip(k) {
   const how = k.how || k.tip || k.name;
-  const st = k.checked ? `✓ Checked: ${k.basis || "matched against Power BI"}.` : `⚠ Not checked: ${k.why || "no Power BI number to compare"}.`;
+  const st = k.checked ? `✓ Matches Power BI: ${k.basis || "confirmed against the report"}.` : `⚠ Not confirmed: ${k.why || "nothing independent to compare with yet"}.`;
   return `<span class="hw" tabindex="0" role="button" aria-label="How ${esc(k.name)} is counted">ⓘ<span class="pop" role="tooltip"><b>How this is counted</b>${esc(how)}<span class="pst">${esc(st)}</span></span></span>`;
 }
 const marks = k => `<span class="mk">${badge(k)}${howTip(k)}</span>`;
@@ -371,7 +372,7 @@ export function generatedLine(D, M) {
   const cover = !D.last_complete || M.key === D.last_complete ? "Covers the last complete month" : "Covers an earlier month";
   return `${when} · ${cover}`;
 }
-// "40 of 87 numbers checked against Power BI" (the run's real counts)
+// "40 of 87 numbers match Power BI" (the run's real counts)
 export function checkedLine(D, R) {
   if (D.checked) return trustText({ verified: D.checked[0], kpis: D.checked[1] });
   return R && R.trust ? trustText(R.trust) : "";
@@ -472,7 +473,7 @@ export function renderPage(D, opts = {}) {
       <li>Each number is compared with ${esc(C.name)}. Whole company: ${esc(summaryText(sm))}.</li>
       <li><span class="pill good"><i></i>Better</span> <span class="pill same"><i></i>About the same</span> <span class="pill bad"><i></i>Worse</span> <span class="pill neu"><i></i>More / Less</span> grey for numbers that are not judged, like shipments.</li>
       <li>The small bars show the 6 months up to ${esc(M.month)}; the coloured bar is ${esc(M.month)}.</li>
-      <li><span class="ck ok">✓ Checked</span> = matched against a Power BI card or table this run. <span class="ck no">⚠ Not checked</span> = no Power BI number to compare it with. Tap or hover ⓘ to see how a number is counted.</li>
+      <li><span class="ck ok">✓ Matches Power BI</span> = confirmed against the Power BI report by a person or by a different measure. <span class="ck no">⚠ Not confirmed</span> = not confirmed yet (the ⓘ says why). Tap or hover ⓘ to see how a number is counted.</li>
     </ul>
   </header>
   <section class="card mt" id="feedback"><h2 class="ct">Written feedback <small>${esc(M.head)}</small></h2>${company}</section>

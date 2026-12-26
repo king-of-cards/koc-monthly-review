@@ -162,8 +162,8 @@ def add_trust(a: dict, b: dict) -> dict:
 
 
 def trust_text(t: dict) -> str:
-    """'5 of 8 numbers checked against Power BI'."""
-    return f"{t['verified']} of {t['kpis']} number{'' if t['kpis'] == 1 else 's'} checked against Power BI"
+    """'5 of 8 numbers match Power BI' (confirmed independently)."""
+    return f"{t['verified']} of {t['kpis']} number{'' if t['kpis'] == 1 else 's'} {'matches' if t['verified'] == 1 and t['kpis'] == 1 else 'match'} Power BI"
 
 
 def state(k: dict, pv: dict, base: float | None) -> str:

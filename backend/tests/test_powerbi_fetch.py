@@ -257,7 +257,7 @@ def test_verify_checklist_headline_kpis_and_alternative():
     assert "# Check against Power BI — Nov 2026" in md
     assert "| ☐ | POS report | Main | Store Sales | ₹4,00,000 |  | D[Date] = Nov 2026 (date column guessed) |" in md
     assert "| ☐ | POS report | Main | Store Sales (store orders) (alternative) | ₹3,90,000 |  |" in md
-    assert "| Bills | 532 |" in md and "AOV" not in md.split("## Checked this run")[0]
+    assert "| Bills | 532 |" in md and "AOV" not in md.split("## Matches Power BI")[0]
     assert "| Walk-ins | no data |" in md                    # missing stays "no data", never 0
     assert '| Broken | error |  | D[Date] = Nov 2026; T[x] = "y" |' in md
     assert "Sales by branch: Nakoda | ₹63,35,253 |" in md and "Sales by branch: HSR" in md and "Small" not in md
@@ -430,7 +430,7 @@ def test_verify_lists_the_orders_cross_check_and_the_staff_rate_check(seg_fetche
     sc = [c for c in segment_checks(seg_fetched) if c["month"] == "2026-11"]
     assert sc[0]["rows"] == 3 and sc[0]["mismatches"] == 0 and sc[0]["result"] == "match"
     md = to_verify_markdown(seg_fetched)
-    assert "| Store report | Over view | Orders | Orders (monthly table) | Nov 2026 | 532 | 538 | MISMATCH" in md
+    assert "| Store report | Over view | Orders | Orders (monthly table) | independent | Nov 2026 | 532 | 538 | MISMATCH" in md
     assert "Executive conv %" not in md or "Asha" not in md
     assert "Asha" not in md and "Ravi" not in md                 # people tables never list names here
 

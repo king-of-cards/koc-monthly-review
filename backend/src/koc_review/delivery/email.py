@@ -176,7 +176,7 @@ def generated_line(data: dict, b: int) -> str:
 
 
 def checked_line(data: dict, res: dict) -> str:
-    """'32 of 45 numbers checked against Power BI' (the run's real counts)."""
+    """'32 of 45 numbers match Power BI' (the run's real counts)."""
     if data.get("checked"):
         n, m = data["checked"]
         return trust_text({"verified": n, "kpis": m})
