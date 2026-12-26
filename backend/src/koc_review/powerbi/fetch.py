@@ -639,7 +639,7 @@ def notices(result: dict) -> list[dict]:
             v = k["values"][-1]
             if v:
                 text = k["notice"].replace("{n}", fmt_value(v, k["format"])) \
-                    .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%b"))
+                    .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%B"))
                 out.append({"dept": d["name"], "key": k["key"], "value": v, "text": text})
     return out
 

@@ -237,13 +237,13 @@ def test_few_judged_kpis_are_flagged():
 # ---- momentum and trust --------------------------------------------------------------------
 
 @pytest.mark.parametrize("values,direction,expected", [
-    ([1, 2, 3, 4], "higher", {"dir": "improving", "moves": "up", "months": 3}),
-    ([4, 3, 2, 1], "higher", {"dir": "worsening", "moves": "down", "months": 3}),
-    ([4, 3, 2, 1], "lower", {"dir": "improving", "moves": "down", "months": 3}),
-    ([1, 5, 3, 2], "higher", {"dir": "worsening", "moves": "down", "months": 2}),
+    ([1, 2, 3, 4], "higher", {"dir": "improving", "moves": "up", "months": 3, "since": 0}),
+    ([4, 3, 2, 1], "higher", {"dir": "worsening", "moves": "down", "months": 3, "since": 0}),
+    ([4, 3, 2, 1], "lower", {"dir": "improving", "moves": "down", "months": 3, "since": 0}),
+    ([1, 5, 3, 2], "higher", {"dir": "worsening", "moves": "down", "months": 2, "since": 1}),
     ([1, 2, 1, 2], "higher", None),
     ([1, 2, 2, 3], "higher", None),
-    ([1, 2, None, 3, 4], "higher", {"dir": "improving", "moves": "up", "months": 3}),
+    ([1, 2, None, 3, 4], "higher", {"dir": "improving", "moves": "up", "months": 3, "since": 0}),
     ([1, 2, 3, None], "higher", None),
     ([1, 2, 3, 4], "neutral", None),
 ])
@@ -255,14 +255,14 @@ def test_momentum_skips_info_hidden_housekeeping_and_unsettled_months():
     assert momentum(kpi(values=[1, 2, 3], info=True), 2) is None
     assert momentum(kpi(values=[1, 2, 3], hidden=True), 2) is None
     assert momentum(kpi(values=[1, 2, 3], housekeeping=True), 2) is None
-    assert momentum(kpi(values=[1, 2, 3, 0.5], settled_to=2), 3) == {"dir": "improving", "moves": "up", "months": 2}
+    assert momentum(kpi(values=[1, 2, 3, 0.5], settled_to=2), 3) == {"dir": "improving", "moves": "up", "months": 2, "since": 0}
 
 
 def test_momentum_is_an_indicator_beside_the_trend():
     data = {"depts": [{"name": "D", "kpis": [kpi(values=[10, 10, 10, 10, 8, 6, 5.2])]}]}
     res = analyze_period(data, 6, 6)
     r = res["depts"][0]["kpis"][0]
-    assert r["state"] == "worse" and r["momentum"] == {"dir": "worsening", "moves": "down", "months": 3}
+    assert r["state"] == "worse" and r["momentum"] == {"dir": "worsening", "moves": "down", "months": 3, "since": 3}
     assert res["depts"][0]["momentum"] == {"improving": 0, "worsening": 1}
 
 

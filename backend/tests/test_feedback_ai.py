@@ -40,16 +40,22 @@ def data():
 
 def answer(**over):
     fb = {
-        "in_30_seconds": ["Store Sales fell to ₹83.9 lakh, lower than October (₹1.24 crore).",
-                          "Staff leaving % improved to 8.1% from 9.0%."],
-        "went_well": ["HR · Staff leaving % is 8.1%, lower than October (9.0%)."],
-        "needs_work": [{"text": "Shop · Delivered % is 46.2%, down from 60.0% in October.",
+        "in_30_seconds": ["Our stores sold less: ₹83.9 L in November, down from ₹1.24 Cr in October.",
+                          "Fewer staff left: 8.1% of the team, down from 9% in October."],
+        "went_well": ["HR · Fewer staff left: 8.1% of the team in November, down from 9% in October."],
+        "needs_work": [{"text": "Shop · Fewer orders were delivered: 46 out of every 100, down from 60 in October.",
                         "action": "Find out why fewer orders were delivered."},
-                       {"text": "Shop · Store sales fell to ₹83.9 lakh.", "action": "Ask why fewer people bought."}],
+                       {"text": "Shop · Our stores sold less: ₹83.9 L.", "action": "Ask why fewer people bought."}],
         "sections": {
-            "Shop": {"went_well": [], "needs_work": [{"text": "Delivered % 46%.", "action": "Check the courier."},
-                                                     {"text": "Sales ₹83.9 lakh.", "action": "Check footfall."}]},
-            "HR": {"went_well": ["Staff leaving % 8.1%, better than October."], "needs_work": []},
+            "Shop": {"went_well": [], "needs_work": [{"text": "Fewer orders were delivered: 46 out of every 100.",
+                                                      "action": "Check the courier."},
+                                                     {"text": "Our stores sold less: ₹83.9 L.", "action": "Check footfall."}]},
+            "HR": {"went_well": ["Fewer staff left: 8.1% of the team."], "needs_work": []},
+        },
+        "this_month_only": {
+            "in_30_seconds": ["Our stores sold ₹83.9 L in November.", "8.1% of the team left in November."],
+            "sections": {"Shop": {"this_month": ["Our stores sold ₹83.9 L in November."]},
+                         "HR": {"this_month": ["8.1% of the team left in November."]}},
         },
     }
     fb.update(over)
@@ -71,11 +77,14 @@ def run(data, raw=None, exc=None, provider="claude"):
 def test_valid_ai_output_is_used(data):
     fb, seen = run(data, answer())
     assert fb["source"] == "claude (claude-opus-5-5)" and "fallback_reason" not in fb
-    assert fb["format"] == 3 and fb["period"] == "November 2026" and fb["compared_with"] == "October 2026"
+    assert fb["format"] == 4 and fb["period"] == "November 2026" and fb["compared_with"] == "October 2026"
     for key in ("in_30_seconds", "went_well", "needs_work"):
         assert fb[key] == answer()[key], key
     # data to fix is a fact list, not judgement: it always comes from the rules
-    assert fb["data_to_fix"] == rules_fb(data)["data_to_fix"] == ["Shop · Returns: 5 – to confirm against Power BI."]
+    assert fb["data_to_fix"] == rules_fb(data)["data_to_fix"] == [
+        "Shop · Returns is 5, but this new number still has to be checked against Power BI."]
+    assert fb["this_month_only"]["in_30_seconds"] == answer()["this_month_only"]["in_30_seconds"]
+    assert fb["this_month_only"]["sections"]["HR"]["this_month"] == ["8.1% of the team left in November."]
     assert fb["sections"]["Shop"]["data_to_fix"] == rules_fb(data)["sections"]["Shop"]["data_to_fix"]
     assert fb["ai_fixes"] == []
     assert fb["overall_summary"] == " ".join(answer()["in_30_seconds"])
@@ -83,8 +92,8 @@ def test_valid_ai_output_is_used(data):
     assert "Use only the numbers in the input" in seen["system"]
     # data housekeeping is a fact list, not judgement: it always comes from the rules
     assert [g["key"] for g in fb["housekeeping"]] == ["confirm"]
-    assert fb["housekeeping"][0]["items"] == ["Shop · Returns: 5"]
-    assert fb["sections"]["Shop"]["housekeeping"][0]["items"] == ["Returns: 5"]
+    assert fb["housekeeping"][0]["items"] == ["Shop · Returns is 5, but this new number still has to be checked against Power BI."]
+    assert fb["sections"]["Shop"]["housekeeping"][0]["items"] == ["Returns is 5, but this new number still has to be checked against Power BI."]
     assert fb["sections"]["HR"]["housekeeping"] == []
     assert fb["sections"]["Shop"]["needs_work"] == answer()["sections"]["Shop"]["needs_work"]
 
@@ -150,11 +159,15 @@ def test_input_is_the_computed_summary_without_people_or_targets(data):
     assert shop["summary"] == "0 better · 0 about the same · 2 worse"
     assert shop["verdict"] == "Worse, nothing better"
     sales = shop["kpis"][0]
-    assert sales["value"] == "₹83,94,938" and sales["comparison_month_value"] == "₹1,24,00,000"
-    assert sales["change"] == "-32.3%" and sales["trend"] == "Worse"
+    assert sales["value"] == "₹83.9 L" and sales["comparison_month_value"] == "₹1.24 Cr"     # as the card shows it
+    assert sales["change"] == "-32%" and sales["trend"] == "Worse"
     assert sales["what_it_means"] == "What Store Sales means."
-    assert sales["highest_in_last_6_months"] == "₹1,24,00,000 (October 2026)"
-    assert sales["lowest_in_last_6_months"] == "₹83,94,938 (November 2026)"
+    assert sales["highest_in_last_6_months"] == "₹1.24 Cr (October 2026)"
+    assert sales["lowest_in_last_6_months"] == "₹83.9 L (November 2026)"
+    assert sales["plain_sentence"] == ("Store Sales went down to ₹83.9 L in November, from ₹1.24 Cr in October. "
+                                       "That's the lowest since September.")
+    assert sales["this_month_sentence"] == "In November, store Sales came to ₹83.9 L. That's the lowest since September."
+    assert shop["kpis"][1]["out_of_every_100"] == "46" and shop["kpis"][1]["value"] == "46%"
     assert "six_months" not in sales and "flags" not in sales          # under 6 months of data: no "6-month low"
     assert sales["high_low_since"].startswith("lowest since ")
     assert "same_month_last_year" not in sales                                 # no data a year ago
@@ -162,7 +175,7 @@ def test_input_is_the_computed_summary_without_people_or_targets(data):
     assert ret["not_judged_because"] == "To confirm"
     hr = inp["departments"][1]
     assert hr["trust"] == "0 of 1 number match Power BI"
-    assert hr["kpis"][0]["rising_or_falling"] == "falling for 2 months"     # 10% -> 9% -> 8.1%, lower is better
+    assert hr["kpis"][0]["rising_or_falling"] == "falling for 2 months (every month since September)"   # 10% -> 9% -> 8.1%
     assert hr["kpis"][0]["trend"] == "Better"
     assert "rising_or_falling" not in shop["kpis"][0]                         # Store Sales went up then down
     assert inp["period"] == "November 2026" and inp["compared_with"] == "October 2026"
@@ -188,8 +201,8 @@ def test_store_insights_go_in_as_aggregates_only(data):
     res = analyze_period(data, 2, 2, "prev")
     inp = ai.build_input(data, res)
     store = inp["departments"][0]["store_insights"]
-    assert store["staff"] == ("Staff: 3 executives attended 1+ customers; the top executive converts 50.0%, "
-                              "the median 25.0%, the lowest 20.0%.")
+    assert store["staff"] == ("Among store executives with enough customers, the best turned 50 out of every 100 "
+                              "visitors into buyers. The middle one turned 25 and the lowest 20.")
     text = json.dumps(inp, ensure_ascii=False)
     assert "Meena" not in text and "Ravi" not in text and "Asha" not in text
 
@@ -279,7 +292,7 @@ def test_missing_lists_are_taken_from_the_rules(data):
 
 
 def test_no_item_limit_a_number_the_ai_left_out_gets_the_rule_based_line(data):
-    a = answer(needs_work=[{"text": "Shop · Delivered % is 46.2%.", "action": "Check deliveries."}])
+    a = answer(needs_work=[{"text": "Shop · Fewer orders were delivered: 46 out of every 100.", "action": "Check deliveries."}])
     a["sections"]["Shop"]["needs_work"] = []
     fb, _ = run_seq(data, [a])
     rules = rules_fb(data)
@@ -289,20 +302,20 @@ def test_no_item_limit_a_number_the_ai_left_out_gets_the_rule_based_line(data):
     assert fb["ai_fixes"] == ["needs_work: 1 number(s) not mentioned by the AI, rule-based line(s) added",
                               "sections['Shop'].needs_work: 2 number(s) not mentioned by the AI, rule-based line(s) added"]
     # a number named another way but with its value as written counts as mentioned
-    a["needs_work"].append({"text": "Shop · Shop income fell to ₹83.9 lakh.", "action": "Check."})
+    a["needs_work"].append({"text": "Shop · Shop income fell to ₹83.9 L.", "action": "Check."})
     fb, _ = run_seq(data, [a])
     assert len(fb["needs_work"]) == 2
 
 
 def test_an_item_about_a_number_that_is_not_judged_is_dropped(data):
     data["depts"][0]["kpis"].append(kpi("Ad spend", [100_000, 107_742, 274_013], "neutral", fmt="currency"))
-    a = answer(needs_work=[{"text": "Shop · Ad spend rose to ₹2,74,013 from ₹1,07,742.", "action": "Review ad spend."},
-                           {"text": "Delivered % fell to 46.2% while Ad spend rose.", "action": "Check deliveries."},
+    a = answer(needs_work=[{"text": "Shop · Ad spend rose to ₹2.7 L from ₹1.1 L.", "action": "Review ad spend."},
+                           {"text": "Delivered % fell to 46% while Ad spend rose.", "action": "Check deliveries."},
                            {"text": "Store Sales fell.", "action": "Check."}])
-    a["sections"]["Shop"]["went_well"] = ["Ad spend rose to ₹2,74,013."]
+    a["sections"]["Shop"]["went_well"] = ["Ad spend rose to ₹2.7 L."]
     fb, _ = run_seq(data, [a])
     assert fb["source"].startswith("gemini")
-    assert [x["text"] for x in fb["needs_work"]] == ["Delivered % fell to 46.2% while Ad spend rose.", "Store Sales fell."]
+    assert [x["text"] for x in fb["needs_work"]] == ["Delivered % fell to 46% while Ad spend rose.", "Store Sales fell."]
     assert fb["sections"]["Shop"]["went_well"] == []
     assert fb["ai_fixes"] == ["needs_work[0]: Ad spend is not judged (more / less only): item dropped",
                               "sections['Shop'].went_well[0]: Ad spend is not judged (more / less only): item dropped"]
@@ -376,7 +389,11 @@ def test_gemini_is_asked_for_structured_json(data, monkeypatch):
     cfg = seen["body"]["generationConfig"]
     assert cfg["responseMimeType"] == "application/json"
     s = cfg["responseSchema"]
-    assert s["type"] == "OBJECT" and set(s["required"]) == {"in_30_seconds", "went_well", "needs_work", "sections"}
+    assert s["type"] == "OBJECT" and set(s["required"]) == {"in_30_seconds", "went_well", "needs_work", "sections",
+                                                             "this_month_only"}
+    only = s["properties"]["this_month_only"]
+    assert only["required"] == ["in_30_seconds", "sections"]
+    assert only["properties"]["sections"]["properties"]["HR"]["required"] == ["this_month"]
     shop = s["properties"]["sections"]["properties"]["Shop"]
     assert shop["required"] == ["went_well", "needs_work"]
     assert shop["properties"]["went_well"] == {"type": "ARRAY", "items": {"type": "STRING"}}
@@ -539,7 +556,7 @@ def test_a_trend_word_before_any_kpi_name_is_checked_against_that_departments_kp
 
 def wrong_trend(data):
     a = answer()
-    a["sections"]["Shop"]["needs_work"] = [{"text": "Store Sales has been getting worse 2 months in a row (-32.3%).",
+    a["sections"]["Shop"]["needs_work"] = [{"text": "Store Sales has been getting worse 2 months in a row.",
                                             "action": "Ask the Store manager."}]
     return a
 
@@ -547,7 +564,7 @@ def wrong_trend(data):
 def test_wrong_trend_is_retried_once_naming_the_sentence(data, tmp_path):
     fb, prompts = run_seq(data, [wrong_trend(data), answer()], tmp_path)
     assert fb["source"] == "gemini (gemini-3.5-flash-lite)" and fb["ai_attempts"] == 2
-    assert "Store Sales has been getting worse 2 months in a row (-32.3%)." in prompts[1]
+    assert "Store Sales has been getting worse 2 months in a row." in prompts[1]
     assert "only for numbers\nwhose input has a rising_or_falling value".replace("\n", " ") in prompts[1].replace("\n", " ")
     assert len(fb["ai_retry_reasons"]) == 1 and "Store Sales has no rising_or_falling" in fb["ai_retry_reasons"][0]
 
@@ -571,7 +588,7 @@ def test_wrong_trend_twice_falls_back_to_rules(data, tmp_path):
 def test_correct_trend_from_the_input_is_accepted(data):
     inp = ai.build_input(data, analyze_period(data, 2, 2, "prev"))
     att = next(k for d in inp["departments"] for k in d["kpis"] if k["kpi"] == "Staff leaving %")
-    assert att["rising_or_falling"] == "falling for 2 months"
+    assert att["rising_or_falling"] == "falling for 2 months (every month since September)"
     a = answer()
     a["sections"]["HR"]["went_well"] = ["Staff leaving % is 8.1%, improving 2 months in a row.",
                                         "Staff leaving % has been falling for 2 months."]
@@ -580,8 +597,8 @@ def test_correct_trend_from_the_input_is_accepted(data):
 
 
 def test_the_prompt_has_no_targets_and_reserves_trend_words():
-    assert "ONLY\n  about a number whose input has a rising_or_falling value" in ai.SYSTEM
-    assert "6-month high" in ai.SYSTEM and "There are no targets" in ai.SYSTEM
+    assert "ONLY about a number whose input has a rising_or_falling value" in " ".join(ai.SYSTEM.split())
+    assert "highest / lowest in N months" in ai.SYSTEM and "There are no targets" in ai.SYSTEM
     assert 'Never write "target", "goal", "on track", "off track" or "missed"' in " ".join(ai.SYSTEM.split())
     assert "never name staff" in ai.SYSTEM
 
@@ -687,3 +704,75 @@ def test_a_6_month_high_is_not_jargon_but_a_3_month_average_is():
     assert wording("Reach hit a 6-month high.") == []
     bad = wording("Leads fell, compared with the 3-month average, getting worse for 2 months.")
     assert any("use plain words" in b and "3-month" in b for b in bad)
+
+
+# ---------- the fallback model: still busy after every retry, then GEMINI_FALLBACK_MODEL, then the rules ----------
+def test_a_busy_provider_hands_over_to_the_fallback_model(data):
+    from koc_review.delivery.run import feedback_by
+    call, calls = busy_caller([503, 503, 503, 503, 0])
+    models, waits, log = [], [], []
+
+    def gemini(system, prompt, schema, env):
+        models.append(env.get("GEMINI_MODEL"))
+        return call(system, prompt, schema, env)
+    env = {"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "k", "GEMINI_MODEL": "main-model",
+           "GEMINI_FALLBACK_MODEL": "spare-model"}
+    fb = ai.build(data, env=env, callers={"gemini": gemini}, sleep=waits.append, log=log.append)
+    assert models == ["main-model"] * 4 + ["spare-model"] and waits == [30, 60, 120]
+    assert fb["source"] == "gemini (spare-model)" and fb["ai_model"] == "spare-model"
+    assert fb["ai_fallback_model"] == "spare-model"
+    assert any("trying the fallback model gemini (spare-model)" in x for x in log)
+    assert feedback_by(fb) == "gemini (spare-model), the fallback model (the main model was busy)"
+
+
+def test_a_busy_fallback_model_falls_back_to_the_rules(data):
+    from koc_review.delivery.run import feedback_by
+    call, calls = busy_caller([503] * 6)
+    env = {"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "k", "GEMINI_MODEL": "main-model",
+           "GEMINI_FALLBACK_MODEL": "spare-model"}
+    waits = []
+    fb = ai.build(data, env=env, callers={"gemini": call}, sleep=waits.append)
+    assert len(calls) == 6 and waits == [30, 60, 120, 30]          # the fallback gets one wait
+    assert fb["source"] == "rules" and fb["ai_model"] == "spare-model" and "503" in fb["fallback_reason"]
+    assert feedback_by(fb).startswith("the built-in rules (AI not used, last tried gemini (spare-model)")
+
+
+def test_without_a_fallback_model_a_busy_provider_goes_straight_to_the_rules(data):
+    call, calls = busy_caller([503] * 4)
+    env = {"FEEDBACK_PROVIDER": "gemini", "GEMINI_API_KEY": "k", "GEMINI_FALLBACK_MODEL": ""}
+    fb = ai.build(data, env=env, callers={"gemini": call}, sleep=lambda s: None)
+    assert len(calls) == 4 and fb["source"] == "rules" and "ai_fallback_model" not in fb
+
+
+def test_the_fallback_model_is_listed_in_env_example():
+    from koc_review.paths import REPO_DIR
+    import re
+    assert re.search(r"^GEMINI_FALLBACK_MODEL=[ \t]*(#.*)?$", (REPO_DIR / ".env.example").read_text(encoding="utf-8"), re.M)
+
+
+# ---------- the wording check: plain sentences ----------
+def test_semicolons_long_sentences_and_jargon_are_rejected():
+    assert any("semicolon" in b for b in wording("Sales fell; leads rose."))
+    long = " ".join(["word"] * 31) + "."
+    assert any("words" in b for b in wording(long))
+    assert wording(" ".join(["word"] * 30) + ".") == []
+    for bad in ("This measure fell.", "The ratio rose.", "Momentum slowed.", "The KPI fell."):
+        assert any("use plain words" in b for b in wording(bad)), bad
+    assert wording("Parcels took 5.6 days on average from booking to delivery.") == []
+
+
+def test_the_this_month_only_version_must_not_compare():
+    fb = {"this_month_only": {"in_30_seconds": ["Our stores sold ₹83.9 L, down from ₹1.24 Cr in October."],
+                              "sections": {"Shop": {"this_month": ["Our stores sold ₹83.9 L in November."]}}}}
+    bad = ai.check_wording(fb, INP)
+    assert len(bad) == 1 and "this_month_only.in_30_seconds" in bad[0]
+
+
+def test_a_claim_without_the_numbers_name_is_checked_against_the_number_it_wrote(data):
+    inp = ai.build_input(data, analyze_period(data, 2, 2, "prev"))
+
+    def only(*lines):
+        return ai.check_wording({"this_month_only": {"in_30_seconds": [" ".join(lines)], "sections": {}}}, inp)
+    assert only("Our stores sold ₹83.9 L in November.", "That's the lowest since September.") == []
+    bad = only("Our stores sold ₹83.9 L in November.", "That's the highest in 6 months.")
+    assert len(bad) == 1 and "Store Sales" in bad[0] and "not a high" in bad[0]

@@ -123,7 +123,7 @@ MISMATCH there and in the run log.
 - Not judged: KPIs marked `confirm`, `info_only`, `hidden`, `unavailable`, `judged: false`, with a
   `source_error`, without data or history; months not settled yet (`settle_months`). Data
   housekeeping KPIs (Alert report items) are action items, never trends.
-- Feedback (format 3): "<Month> in 30 seconds", then ✅ What went well (Better, biggest change
+- Feedback (format 4): "<Month> in 30 seconds", then ✅ What went well (Better, biggest change
   first) · ⚠️ What needs work (Worse, each with an action) · 🧹 Data to fix (records, numbers to
   confirm, read errors, notes), for the company and per department. No item limits; a number is in
   one list only.
@@ -150,7 +150,7 @@ MISMATCH there and in the run log.
   the selected month in `output/history/<month>.json` when that month was run, else "No written
   feedback for <month>"; it always compares with the month before, which the page says when another
   comparison is picked), then one card per department: its three lists, 3-5 headline numbers
-  ("Lower than October (1,778) ▼ 36.3%", a 6-month mini chart, what to do when worse), and "See
+  (a plain sentence, a 6-month mini chart, what to do when worse), and "See
   details". The AI and the rules follow `PLAIN_RULES` (feedback/rules.py); the AI answer is rejected
   if it says "average" (outside a number's name), "usual level", "3-month", "baseline", "attrition",
   "momentum", "settled", "KPI", "Stw", "conv" or "db". Data to fix always comes from the rules; an AI
@@ -159,7 +159,28 @@ MISMATCH there and in the run log.
 - A new month-end calculation with no Power BI card to check it against (Production "Jobs in
   progress on 30 Nov") is marked "To confirm" and not judged until it is confirmed.
 - An AI provider answering HTTP 503 or 429 is retried after 30 s, 60 s and 120 s (each attempt
-  logged) before the rule-based feedback is used.
+  logged). If it is still busy and `GEMINI_FALLBACK_MODEL` is set, that Gemini model is tried (one
+  more wait) before the rule-based feedback is used. The run prints "Feedback written by: …".
+
+### Plain sentences (from `feature/plain-language`)
+
+- Every sentence starts with what happened, in plain words: "Fewer people visited our stores: 1,132 in
+  November, down from 1,778 in October. That's the lowest in 6 months." One idea per sentence, at most
+  ~20 words (the AI check rejects over 30), no semicolons, no numbers in brackets, no jargon.
+- Each KPI can have its own sentences in kpis.yaml: `say_up`, `say_down`, `say_same`, `say_only` (no
+  comparison) and `meaning` (the line always on the card). Placeholders: `{value} {base} {per100}
+  {base_per100} {num} {den} {month} {base_month} {name} {Name}` (`say_only`: no base ones; `per100` for %
+  numbers, `num` / `den` for ratios). Missing ones are made from the direction ("{Name} went up to
+  {value} in {month}, from {base} in {base_month}."). Every headline KPI has hand-written ones.
+- One number format for cards, sentences, email and the AI input (`analysis/say.py`, ported line by
+  line to `frontend/src/say.js`): whole %, 1 decimal under 10%; ₹ in full under ₹1 L, then ₹84.7 L /
+  ₹1.45 Cr; days to 1 decimal. Exact values only in tooltips. `tests/test_plain_language.py` checks that
+  every number in every sentence is a value the page shows for that month and comparison.
+- "Highest in N months" counts all months with figures (25 now); there is no "best ever".
+- **No comparison** (a quick button in the Compare with calendar): cards show only the number, its
+  meaning and the 6-month bars, with no colours, Better / Worse, ▲ / ▼ or counts; the written feedback
+  switches to the "this month only" version, which the AI writes in the same request (rules too).
+  Both versions are stored in history; older months (format 3) show their comparison version only.
 
 ### History schema 3
 

@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from .analysis.say import ONLY_PLACEHOLDERS, PLACEHOLDERS, TEMPLATE_KINDS
 from .paths import CONFIG_FILE
 
 FORMATS = {"number", "percent", "currency", "days", "hours", "minutes"}
@@ -127,6 +128,11 @@ class KPI:
     note: str = ""
     no_second_source: str = ""              # searched for a second source and found none: what was looked at
     read_at: str = ""                       # the visual / card to read on the report (reading list)
+    # --- plain sentences (analysis/say.py): templates; a missing one is made from the name ---
+    say: dict = field(default_factory=dict)  # {up, down, same, only}: from say_up / say_down / say_same / say_only
+    meaning: str = ""                       # the card's always-visible line (default: tip)
+    num_format: str = ""                    # a ratio's parts, for {num} / {den} (from the parts' formats)
+    den_format: str = ""
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -293,6 +299,22 @@ def _check_key(key: str, where: str) -> None:
         raise ValueError(f"{where}: key '{key}' must be snake_case (a-z, 0-9, _), starting with a letter")
 
 
+def _check_templates(kpi: KPI, where: str) -> None:
+    """Sentence templates: known placeholders only (say_only has no comparison month), no semicolons."""
+    for kind, tpl in kpi.say.items():
+        allowed = ONLY_PLACEHOLDERS if kind == "only" else PLACEHOLDERS
+        bad = [p for p in re.findall(r"\{(\w+)\}", tpl) if p not in allowed]
+        if bad:
+            raise ValueError(f"{where}: say_{kind} uses unknown placeholder(s) {', '.join(sorted(set(bad)))} "
+                             f"(use {', '.join(allowed)})")
+        if ";" in tpl:
+            raise ValueError(f"{where}: say_{kind} has a semicolon: write two sentences")
+        if ("{per100}" in tpl or "{base_per100}" in tpl) and kpi.format != "percent":
+            raise ValueError(f"{where}: say_{kind} uses {{per100}}, which is for % numbers only")
+        if ("{num}" in tpl or "{den}" in tpl) and not kpi.ratio:
+            raise ValueError(f"{where}: say_{kind} uses {{num}} / {{den}}, which are for ratio numbers only")
+
+
 def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
     where = f"{dept['name']} / {k.get('name')}"
     old = [f for f in REMOVED_FIELDS if f in k]
@@ -332,7 +354,10 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         notice=str(k.get("notice") or ""),
         checks=_checks(k.get("check")),
         no_second_source=str(k.get("no_second_source") or ""), read_at=str(k.get("read_at") or ""),
+        say={kind: str(k[f"say_{kind}"]).strip() for kind in TEMPLATE_KINDS if k.get(f"say_{kind}")},
+        meaning=str(k.get("meaning") or "").strip(),
     )
+    _check_templates(kpi, where)
     _check_key(kpi.key, where)
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)
@@ -575,6 +600,7 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                             raise ValueError(f"{d['name']} / {k.name}: ratio of a ratio ('{ref}') isn't supported")
                         refs.append(by_ref[ref].key)
                     setattr(k.ratio, part, refs)          # always keys from here on
+                    setattr(k, "num_format" if part == "numerator" else "den_format", by_ref[refs[0]].format)
             for c in k.checks:
                 if c.get("kpi"):
                     refs = c["kpi"] if isinstance(c["kpi"], list) else [c["kpi"]]

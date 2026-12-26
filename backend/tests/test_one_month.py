@@ -114,14 +114,14 @@ def test_range_and_info_checks():
 
 # ---------- notes from hidden helpers ----------
 def test_notice_shown_only_when_above_zero():
-    text = "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted ({month}: {n})"
+    text = "Banjara Hills Hyderabad is not in the KOC branch group. Its {n} missing orders from {month} are not counted."
     rec = _rec("banjara", [1, 4], hidden=True, notice=text)
     result = {"months": ["2026-10", "2026-11"], "end": "2026-11", "departments": [{
         "name": "Store Sales (POS)", "report": "POS", "breakdowns": [], "segments": [], "error": None,
         "kpis": [rec]}]}
     (n,) = notices(result)
-    assert n["text"].endswith("are not counted (Nov: 4)") and n["dept"] == "Store Sales (POS)"
-    assert "## Notes" in to_verify_markdown(result) and "(Nov: 4)" in to_verify_markdown(result)
+    assert n["text"].endswith("Its 4 missing orders from November are not counted.") and n["dept"] == "Store Sales (POS)"
+    assert "## Notes" in to_verify_markdown(result) and "Its 4 missing orders from November" in to_verify_markdown(result)
     rec["values"] = [1, 0]
     assert notices(result) == [] and "(Nov:" not in to_verify_markdown(result)
 

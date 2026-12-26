@@ -121,6 +121,13 @@
      "name": "Amazon orders",
      "key": "amazon_orders",
      "tip": "Orders received on Amazon in the month.",
+     "meaning": "Orders customers placed with us on Amazon.",
+     "say": {
+      "up": "We got more orders on Amazon: {value} in {month}, up from {base} in {base_month}.",
+      "down": "We got fewer orders on Amazon: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Amazon orders held steady: {value} in {month}, close to {base} in {base_month}.",
+      "only": "We got {value} orders on Amazon in {month}."
+     },
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "number",
@@ -183,6 +190,13 @@
      "name": "Orders delivered %",
      "key": "amazon_delivered_pct",
      "tip": "Share of the month's Amazon orders that have been delivered.",
+     "meaning": "Out of every 100 Amazon orders, how many have reached the customer.",
+     "say": {
+      "up": "More Amazon orders reached customers: {per100} out of every 100 were delivered, up from {base_per100} in {base_month}.",
+      "down": "Fewer Amazon orders reached customers: {per100} out of every 100 were delivered, down from {base_per100} in {base_month}.",
+      "same": "About the same share of Amazon orders was delivered: {per100} out of every 100, close to {base_per100} in {base_month}.",
+      "only": "{num} of the {den} Amazon orders from {month} have been delivered. That is {per100} out of every 100."
+     },
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "percent",
@@ -293,12 +307,21 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Cancelled orders",
      "key": "amazon_cancelled_orders",
      "tip": "Amazon orders cancelled in the month.",
+     "meaning": "Amazon orders that were cancelled by the customer or by Amazon.",
+     "say": {
+      "up": "More Amazon orders were cancelled: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer Amazon orders were cancelled: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Amazon cancellations held steady at {value}, close to {base} in {base_month}.",
+      "only": "{value} Amazon orders were cancelled in {month}."
+     },
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "number",
@@ -361,6 +384,8 @@
      "name": "Orders returned undelivered",
      "key": "amazon_rto",
      "tip": "Amazon orders that came back to us undelivered.",
+     "meaning": null,
+     "say": null,
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "number",
@@ -423,6 +448,13 @@
      "name": "Delivered order value",
      "key": "amazon_delivered_value",
      "tip": "Value of the month's Amazon orders that have been delivered.",
+     "meaning": "The value of Amazon orders that have reached customers.",
+     "say": {
+      "up": "Delivered Amazon orders brought in more money: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Delivered Amazon orders brought in less money: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Money from delivered Amazon orders held steady at {value}, close to {base} in {base_month}.",
+      "only": "Delivered Amazon orders from {month} are worth {value} so far."
+     },
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "currency",
@@ -507,6 +539,13 @@
      "name": "Shipments",
      "key": "logistics_shipments",
      "tip": "Parcels booked with couriers in the month (domestic and international).",
+     "meaning": "Parcels booked with couriers, in India and abroad.",
+     "say": {
+      "up": "We booked more parcels: {value} in {month}, up from {base} in {base_month}.",
+      "down": "We booked fewer parcels: {value} in {month}, down from {base} in {base_month}.",
+      "same": "We booked about as many parcels: {value} in {month}, close to {base} in {base_month}.",
+      "only": "We booked {value} parcels with couriers in {month}."
+     },
      "page": "Page 1",
      "block": "Page 1",
      "format": "number",
@@ -569,6 +608,13 @@
      "name": "Average delivery time",
      "key": "logistics_delivery_days",
      "tip": "Average days from booking to delivery.",
+     "meaning": "Days from booking a parcel to the customer receiving it.",
+     "say": {
+      "up": "Parcels took longer to reach customers: {value} on average from booking to delivery, up from {base} in {base_month}.",
+      "down": "Parcels reached customers faster: {value} on average from booking to delivery, down from {base} in {base_month}.",
+      "same": "Parcels took about as long to arrive: {value} on average, close to {base} in {base_month}.",
+      "only": "Parcels took {value} on average to go from booking to delivery in {month}."
+     },
      "page": "Page 1",
      "block": "Page 1",
      "format": "days",
@@ -631,6 +677,8 @@
      "name": "Shipments returned %",
      "key": "logistics_rto_pct",
      "tip": "Share of shipments that came back undelivered.",
+     "meaning": null,
+     "say": null,
      "page": "Page 1",
      "block": "Page 1",
      "format": "percent",
@@ -741,12 +789,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Shipping cost per shipment",
      "key": "logistics_cost_per_shipment",
      "tip": "Courier charges divided by shipments, domestic and international together.",
+     "meaning": null,
+     "say": null,
      "page": "Page 1",
      "block": "Page 1",
      "format": "currency",
@@ -857,12 +909,21 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "currency",
+     "den_format": "number"
     },
     {
      "name": "Shipping cost per shipment (domestic)",
      "key": "logistics_cost_per_shipment_domestic",
      "tip": "Courier charges per domestic shipment.",
+     "meaning": "What couriers charged us for each parcel sent within India.",
+     "say": {
+      "up": "Each domestic parcel cost us more to send: {value}, up from {base} in {base_month}. Comparing courier rates could bring this down.",
+      "down": "Each domestic parcel cost us less to send: {value}, down from {base} in {base_month}.",
+      "same": "Each domestic parcel cost about the same to send: {value}, close to {base} in {base_month}.",
+      "only": "Each domestic parcel cost us {value} to send in {month}."
+     },
      "page": "Page 1",
      "block": "Page 1",
      "format": "currency",
@@ -973,12 +1034,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "currency",
+     "den_format": "number"
     },
     {
      "name": "Shipping cost per shipment (international)",
      "key": "logistics_cost_per_shipment_international",
      "tip": "Courier charges per international shipment (only a few a month, so it swings a lot).",
+     "meaning": null,
+     "say": null,
      "page": "Page 1",
      "block": "Page 1",
      "format": "currency",
@@ -1089,12 +1154,21 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "currency",
+     "den_format": "number"
     },
     {
      "name": "Logistics profit",
      "key": "logistics_profit",
      "tip": "What customers paid for shipping minus what the couriers charged.",
+     "meaning": "What customers paid for shipping, minus what couriers charged us.",
+     "say": {
+      "up": "Shipping earned us more: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Shipping earned us less: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Shipping earned about the same: {value} in {month}, close to {base} in {base_month}.",
+      "only": "Shipping earned us {value} in {month}."
+     },
      "page": "Page 1",
      "block": "Page 1",
      "format": "currency",
@@ -1657,6 +1731,13 @@
      "name": "Orders received",
      "key": "production_orders",
      "tip": "Orders that entered production in the month.",
+     "meaning": "Orders that entered production.",
+     "say": {
+      "up": "More orders reached production: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer orders reached production: {value} in {month}, down from {base} in {base_month}.",
+      "same": "About as many orders reached production: {value}, close to {base} in {base_month}.",
+      "only": "{value} orders reached production in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1719,6 +1800,13 @@
      "name": "Jobs completed",
      "key": "production_jobs_completed",
      "tip": "Production jobs (one per item ordered) from the month's orders that were finished by the month's end.",
+     "meaning": "Jobs from the month's orders finished by the month's end. One job per item ordered.",
+     "say": {
+      "up": "Production finished more jobs: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Production finished fewer jobs: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Production finished about as many jobs: {value}, close to {base} in {base_month}.",
+      "only": "Production finished {value} jobs from {month}'s orders by the end of the month."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1784,6 +1872,8 @@
      "name": "Jobs in progress at month end",
      "key": "production_jobs_in_progress",
      "tip": "Jobs from the month's orders that were still being worked on at the month's end.",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1846,6 +1936,13 @@
      "name": "Jobs cancelled",
      "key": "production_jobs_cancelled",
      "tip": "Jobs from the month's orders that were cancelled by the month's end.",
+     "meaning": "Jobs from the month's orders that were cancelled.",
+     "say": {
+      "up": "More production jobs were cancelled: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer production jobs were cancelled: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Cancelled jobs held steady at {value}, close to {base} in {base_month}.",
+      "only": "{value} production jobs from {month}'s orders were cancelled."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1911,6 +2008,13 @@
      "name": "Average turnaround time",
      "key": "production_turnaround_days",
      "tip": "Average days from an order being created to each production step, for steps done in the month.",
+     "meaning": "Days from an order coming in to each production step being done.",
+     "say": {
+      "up": "Orders moved through production more slowly: {value} on average per step, up from {base} in {base_month}.",
+      "down": "Orders moved through production faster: {value} on average per step, down from {base} in {base_month}.",
+      "same": "Orders moved through production at about the same pace: {value} per step, close to {base} in {base_month}.",
+      "only": "Each production step was done {value} after the order came in, on average, in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "days",
@@ -1975,6 +2079,8 @@
      "name": "Average delay in placing orders",
      "key": "production_order_delay_days",
      "tip": "Average days between the order date and when it was entered for production.",
+     "meaning": null,
+     "say": null,
      "page": "Delay in order placed",
      "block": "Delay in order placed",
      "format": "days",
@@ -2037,6 +2143,8 @@
      "name": "Card text awaiting approval",
      "key": "production_matter_pending",
      "tip": "Printing jobs waiting for the customer to approve the card text. Recorded only when the review runs in the first 3 days after the month ends.",
+     "meaning": null,
+     "say": null,
      "page": "Matter approval ",
      "block": "Matter approval ",
      "format": "number",
@@ -2192,6 +2300,13 @@
      "name": "Walk-ins",
      "key": "store_walkins",
      "tip": "Customers who came into a store (each customer counted once).",
+     "meaning": "People who came into a store. Each person is counted once.",
+     "say": {
+      "up": "More people visited our stores: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer people visited our stores: {value} in {month}, down from {base} in {base_month}.",
+      "same": "About as many people visited our stores: {value} in {month}, close to {base} in {base_month}.",
+      "only": "{value} people visited our stores in {month}."
+     },
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "number",
@@ -2254,6 +2369,8 @@
      "name": "Customers who ordered",
      "key": "store_customers_ordered",
      "tip": "Walk-ins who placed at least one order.",
+     "meaning": null,
+     "say": null,
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "number",
@@ -2316,6 +2433,13 @@
      "name": "Conversion rate",
      "key": "store_conversion_rate",
      "tip": "Out of every 100 walk-ins, how many placed an order.",
+     "meaning": "Out of every 100 people who walk in, how many place an order.",
+     "say": {
+      "up": "More visitors bought something: {per100} out of every 100, up from {base_per100} in {base_month}.",
+      "down": "Fewer visitors bought something: {per100} out of every 100, down from {base_per100} in {base_month}.",
+      "same": "About as many visitors bought something: {per100} out of every 100, close to {base_per100} in {base_month}.",
+      "only": "{num} of the {den} people who visited bought something. That is {per100} out of every 100."
+     },
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "percent",
@@ -2426,12 +2550,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Orders",
      "key": "store_orders",
      "tip": "Orders placed in the stores (one customer can place more than one).",
+     "meaning": null,
+     "say": null,
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "number",
@@ -2494,6 +2622,8 @@
      "name": "Walk-ins who didn't order",
      "key": "store_walkins_not_ordered",
      "tip": "Walk-ins who were attended but placed no order.",
+     "meaning": null,
+     "say": null,
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "number",
@@ -2556,6 +2686,8 @@
      "name": "Walk-ins not attended",
      "key": "store_walkins_not_attended",
      "tip": "Walk-ins with no staff interaction recorded.",
+     "meaning": null,
+     "say": null,
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "number",
@@ -2618,6 +2750,13 @@
      "name": "Store sales (₹)",
      "key": "store_sales",
      "tip": "Total value of the orders placed in the stores.",
+     "meaning": "The total value of orders placed in our stores.",
+     "say": {
+      "up": "Our stores sold more: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Our stores sold less: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Our stores sold about the same: {value} in {month}, close to {base} in {base_month}.",
+      "only": "Our stores sold {value} in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2680,6 +2819,13 @@
      "name": "Average order value",
      "key": "store_aov",
      "tip": "Average amount each customer who ordered spent.",
+     "meaning": "What each customer who placed an order spent, on average.",
+     "say": {
+      "up": "Each buying customer spent more: {value} on average, up from {base} in {base_month}.",
+      "down": "Each buying customer spent less: {value} on average, down from {base} in {base_month}.",
+      "same": "Each buying customer spent about the same: {value} on average, close to {base} in {base_month}.",
+      "only": "Each customer who bought spent {value} on average in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2790,12 +2936,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "currency",
+     "den_format": "number"
     },
     {
      "name": "Printing sales",
      "key": "store_printing_sales",
      "tip": "Store sales of orders with printing.",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2858,6 +3008,8 @@
      "name": "Other sales",
      "key": "store_other_sales",
      "tip": "Store sales of orders without printing (printing + other = store sales).",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2920,6 +3072,8 @@
      "name": "Customer budget",
      "key": "store_customer_budget",
      "tip": "What walk-ins said they would spend on cards (their full potential budget).",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2982,6 +3136,8 @@
      "name": "Budget won",
      "key": "store_budget_won",
      "tip": "The budget of the walk-ins who ordered.",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -3044,6 +3200,13 @@
      "name": "Budget captured %",
      "key": "store_budget_captured",
      "tip": "Out of what customers said they would spend, the share we actually sold.",
+     "meaning": "Out of every ₹100 customers planned to spend, how much we turned into orders.",
+     "say": {
+      "up": "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, up from {base_per100} in {base_month}.",
+      "down": "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, down from {base_per100} in {base_month}.",
+      "same": "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, close to {base_per100} in {base_month}.",
+      "only": "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100."
+     },
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "percent",
@@ -3154,12 +3317,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "currency",
+     "den_format": "currency"
     },
     {
      "name": "Cards ordered",
      "key": "store_cards_ordered",
      "tip": "Number of cards the customers who ordered bought.",
+     "meaning": null,
+     "say": null,
      "page": "Over view ",
      "block": "Sales value",
      "format": "number",
@@ -3222,6 +3389,8 @@
      "name": "Google profile count",
      "key": "store_gmb_profile_count",
      "tip": "How often people found the stores on Google (Google listing views and actions).",
+     "meaning": null,
+     "say": null,
      "page": "GMB",
      "block": "Google listing",
      "format": "number",
@@ -3284,6 +3453,8 @@
      "name": "Google listing walk-ins",
      "key": "store_gmb_walkins",
      "tip": "Walk-ins counted alongside the Google listing figures.",
+     "meaning": null,
+     "say": null,
      "page": "GMB",
      "block": "Google listing",
      "format": "number",
@@ -3346,6 +3517,8 @@
      "name": "Google listing → walk-in %",
      "key": "store_gmb_walkin_pct",
      "tip": "Out of every 100 Google listing views, how many became walk-ins.",
+     "meaning": null,
+     "say": null,
      "page": "GMB",
      "block": "Google listing",
      "format": "percent",
@@ -3456,12 +3629,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Abandoned online carts",
      "key": "store_carts",
      "tip": "Website carts left without paying, by the date the cart was created.",
+     "meaning": null,
+     "say": null,
      "page": "Abandoned Cart Analysis",
      "block": "Follow-ups",
      "format": "number",
@@ -3524,6 +3701,8 @@
      "name": "Carts awaiting reply",
      "key": "store_carts_awaiting",
      "tip": "Abandoned carts with no final outcome yet (awaiting a response).",
+     "meaning": null,
+     "say": null,
      "page": "Abandoned Cart Analysis",
      "block": "Follow-ups",
      "format": "number",
@@ -3586,6 +3765,8 @@
      "name": "Carts – not interested",
      "key": "store_carts_not_interested",
      "tip": "Abandoned carts where the customer said they are not interested.",
+     "meaning": null,
+     "say": null,
      "page": "Abandoned Cart Analysis",
      "block": "Follow-ups",
      "format": "number",
@@ -3648,6 +3829,8 @@
      "name": "Carts converted",
      "key": "store_carts_converted",
      "tip": "Abandoned carts that turned into an order after follow-up.",
+     "meaning": null,
+     "say": null,
      "page": "Abandoned Cart Analysis",
      "block": "Follow-ups",
      "format": "number",
@@ -3710,6 +3893,8 @@
      "name": "Carts to be contacted",
      "key": "store_carts_to_contact",
      "tip": "Abandoned carts nobody has contacted yet.",
+     "meaning": null,
+     "say": null,
      "page": "Abandoned Cart Analysis",
      "block": "Follow-ups",
      "format": "number",
@@ -3772,6 +3957,8 @@
      "name": "WhatsApp messages sent",
      "key": "store_wa_sent",
      "tip": "WhatsApp campaign messages sent to customers who are in the store records, by campaign date.",
+     "meaning": null,
+     "say": null,
      "page": "Kwik Engage Analytics",
      "block": "Follow-ups",
      "format": "number",
@@ -3838,6 +4025,8 @@
      "name": "WhatsApp messages delivered %",
      "key": "store_wa_delivered_pct",
      "tip": "Share of campaign messages that reached the customer's phone.",
+     "meaning": null,
+     "say": null,
      "page": "Kwik Engage Analytics",
      "block": "Follow-ups",
      "format": "percent",
@@ -3904,6 +4093,8 @@
      "name": "Customers who bought after a message",
      "key": "store_wa_buyers",
      "tip": "Campaign contacts who placed an order afterwards.",
+     "meaning": null,
+     "say": null,
      "page": "Kwik Engage Analytics",
      "block": "Follow-ups",
      "format": "number",
@@ -3970,6 +4161,8 @@
      "name": "Sales from WhatsApp campaigns",
      "key": "store_wa_sales",
      "tip": "Order value from customers who bought after a campaign message.",
+     "meaning": null,
+     "say": null,
      "page": "Kwik Engage Analytics",
      "block": "Follow-ups",
      "format": "currency",
@@ -4036,6 +4229,8 @@
      "name": "Photographer referrals",
      "key": "store_photo_referrals",
      "tip": "Customers referred by partner photographers.",
+     "meaning": null,
+     "say": null,
      "page": "Photographer's details",
      "block": "Follow-ups",
      "format": "number",
@@ -4098,6 +4293,8 @@
      "name": "Photographer referral meetings held",
      "key": "store_photo_meetings",
      "tip": "Referred customers we met (status \"Meeting done\").",
+     "meaning": null,
+     "say": null,
      "page": "Photographer's details",
      "block": "Follow-ups",
      "format": "number",
@@ -4162,6 +4359,8 @@
      "name": "Photographer referrals converted",
      "key": "store_photo_converted",
      "tip": "Referred customers who placed an order.",
+     "meaning": null,
+     "say": null,
      "page": "Photographer's details",
      "block": "Follow-ups",
      "format": "number",
@@ -4224,6 +4423,8 @@
      "name": "Bitespeed enquiries",
      "key": "store_bitespeed_enquiries",
      "tip": "WhatsApp enquiries received through Bitespeed (our WhatsApp chat tool).",
+     "meaning": null,
+     "say": null,
      "page": "Bite speed Analytics",
      "block": "Follow-ups",
      "format": "number",
@@ -4286,6 +4487,13 @@
      "name": "Orders missing in POS",
      "key": "store_orders_missing_in_pos",
      "tip": "Orders in the order system that have no entry in the store billing system (POS).",
+     "meaning": null,
+     "say": {
+      "up": "More store orders are missing from the billing system: {value}, up from {base} in {base_month}.",
+      "down": "Fewer store orders are missing from the billing system: {value}, down from {base} in {base_month}.",
+      "same": "About as many store orders are missing from the billing system: {value}, close to {base} in {base_month}.",
+      "only": "{value} store orders are missing from the billing system."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4350,6 +4558,13 @@
      "name": "Missing orders with reason given",
      "key": "store_missing_with_reason",
      "tip": "Missing orders where the store has written a reason.",
+     "meaning": null,
+     "say": {
+      "up": "More missing orders have a reason written down: {value}, up from {base} in {base_month}.",
+      "down": "Fewer missing orders have a reason written down: {value}, down from {base} in {base_month}.",
+      "same": "About as many missing orders have a reason written down: {value}, close to {base} in {base_month}.",
+      "only": "{value} missing orders have a reason written down."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4414,6 +4629,13 @@
      "name": "Missing orders awaiting reason",
      "key": "store_missing_awaiting_reason",
      "tip": "Missing orders with no reason written yet.",
+     "meaning": null,
+     "say": {
+      "up": "More missing orders still have no reason written down: {value}, up from {base} in {base_month}.",
+      "down": "Fewer missing orders still have no reason written down: {value}, down from {base} in {base_month}.",
+      "same": "About as many missing orders still have no reason written down: {value}, close to {base} in {base_month}.",
+      "only": "{value} missing orders still have no reason written down."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4478,6 +4700,13 @@
      "name": "Orders still to be added",
      "key": "store_orders_to_add",
      "tip": "Missing orders that still have to be entered in the store billing system.",
+     "meaning": null,
+     "say": {
+      "up": "More missing orders still have to be entered in the billing system: {value}, up from {base} in {base_month}.",
+      "down": "Fewer missing orders still have to be entered in the billing system: {value}, down from {base} in {base_month}.",
+      "same": "About as many missing orders still have to be entered: {value}, close to {base} in {base_month}.",
+      "only": "{value} missing orders still have to be entered in the billing system."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4542,6 +4771,13 @@
      "name": "Cancelled orders",
      "key": "store_cancelled_orders",
      "tip": "Store entries marked cancelled, for orders created in the month.",
+     "meaning": null,
+     "say": {
+      "up": "More store orders were marked cancelled: {value}, up from {base} in {base_month}.",
+      "down": "Fewer store orders were marked cancelled: {value}, down from {base} in {base_month}.",
+      "same": "About as many store orders were marked cancelled: {value}, close to {base} in {base_month}.",
+      "only": "{value} store orders were marked cancelled."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4604,6 +4840,8 @@
      "name": "Orders with wrong order ID",
      "key": "store_wrong_order_ids",
      "tip": "Order numbers typed into the store billing system that don't exist in the order system.",
+     "meaning": null,
+     "say": null,
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4666,6 +4904,13 @@
      "name": "Walk-ins with lead source missing (%)",
      "key": "store_lead_source_missing",
      "tip": "Share of walk-ins where \"how did you hear about us\" is blank or NA.",
+     "meaning": null,
+     "say": {
+      "up": "More walk-ins have no lead source written down: {value}, up from {base} in {base_month}.",
+      "down": "Fewer walk-ins have no lead source written down: {value}, down from {base} in {base_month}.",
+      "same": "About as many walk-ins have no lead source written down: {value}, close to {base} in {base_month}.",
+      "only": "{value} of walk-ins have no lead source written down."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "percent",
@@ -4776,12 +5021,21 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Walk-ins with budget band blank (%)",
      "key": "store_budget_band_blank",
      "tip": "Share of walk-ins with no budget per card recorded.",
+     "meaning": null,
+     "say": {
+      "up": "More walk-ins have no budget recorded: {value}, up from {base} in {base_month}.",
+      "down": "Fewer walk-ins have no budget recorded: {value}, down from {base} in {base_month}.",
+      "same": "About as many walk-ins have no budget recorded: {value}, close to {base} in {base_month}.",
+      "only": "{value} of walk-ins have no budget recorded."
+     },
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "percent",
@@ -4892,7 +5146,9 @@
       "filters": [],
       "date_column": null,
       "date_guessed": true
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     }
    ],
    "breakdowns": [],
@@ -10737,6 +10993,13 @@
      "name": "Chats answered",
      "key": "support_chats",
      "tip": "Customer chats the support team answered.",
+     "meaning": "Customer chats the support team answered.",
+     "say": {
+      "up": "Support answered more chats: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Support answered fewer chats: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Support answered about as many chats: {value}, close to {base} in {base_month}.",
+      "only": "Support answered {value} chats in {month}."
+     },
      "page": "Online",
      "block": "Online",
      "format": "number",
@@ -10799,6 +11062,13 @@
      "name": "Average reply time",
      "key": "support_reply_minutes",
      "tip": "Average minutes before a customer's chat got a reply.",
+     "meaning": "Minutes a customer waited for the first reply to a chat.",
+     "say": {
+      "up": "Customers waited longer for a reply: {value} on average, up from {base} in {base_month}.",
+      "down": "Customers got replies faster: {value} on average, down from {base} in {base_month}.",
+      "same": "Customers waited about as long for a reply: {value}, close to {base} in {base_month}.",
+      "only": "Customers waited {value} on average for a first reply in {month}."
+     },
      "page": "Online",
      "block": "Online",
      "format": "minutes",
@@ -10861,6 +11131,13 @@
      "name": "Chats that became orders %",
      "key": "support_chat_conversion",
      "tip": "Share of chats that ended in an order.",
+     "meaning": "Out of every 100 chats, how many ended in an order.",
+     "say": {
+      "up": "More chats turned into orders: {value} of chats, up from {base} in {base_month}.",
+      "down": "Fewer chats turned into orders: {value} of chats, down from {base} in {base_month}.",
+      "same": "About as many chats turned into orders: {value}, close to {base} in {base_month}.",
+      "only": "{value} of chats turned into an order in {month}."
+     },
      "page": "Online",
      "block": "Online",
      "format": "percent",
@@ -10923,6 +11200,13 @@
      "name": "Website sales (net)",
      "key": "support_website_sales",
      "tip": "Website order value after cancellations.",
+     "meaning": "Website order value after cancellations.",
+     "say": {
+      "up": "The website sold more: {value} in {month} after cancellations, up from {base} in {base_month}.",
+      "down": "The website sold less: {value} in {month} after cancellations, down from {base} in {base_month}.",
+      "same": "The website sold about the same: {value}, close to {base} in {base_month}.",
+      "only": "The website sold {value} in {month} after cancellations."
+     },
      "page": "Website",
      "block": "Website",
      "format": "currency",
@@ -10985,6 +11269,8 @@
      "name": "Website cancellations (₹)",
      "key": "support_website_cancelled",
      "tip": "Value of website orders that were cancelled.",
+     "meaning": null,
+     "say": null,
      "page": "Website",
      "block": "Website",
      "format": "currency",
@@ -11047,6 +11333,8 @@
      "name": "Website payments pending (₹)",
      "key": "support_website_pending",
      "tip": "Value of website orders still waiting for payment.",
+     "meaning": null,
+     "say": null,
      "page": "Website",
      "block": "Website",
      "format": "currency",
@@ -11148,6 +11436,13 @@
      "name": "Calls",
      "key": "calls_total",
      "tip": "Voice calls made and received.",
+     "meaning": "Voice calls the sales team made and received.",
+     "say": {
+      "up": "The sales team handled more calls: {value} in {month}, up from {base} in {base_month}.",
+      "down": "The sales team handled fewer calls: {value} in {month}, down from {base} in {base_month}.",
+      "same": "The sales team handled about as many calls: {value}, close to {base} in {base_month}.",
+      "only": "The sales team made and took {value} calls in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -11210,6 +11505,13 @@
      "name": "Calls answered %",
      "key": "calls_answered_pct",
      "tip": "Share of calls that connected (incoming answered + outgoing answered).",
+     "meaning": "Out of every 100 calls, how many connected.",
+     "say": {
+      "up": "More calls got through: {per100} out of every 100, up from {base_per100} in {base_month}.",
+      "down": "Fewer calls got through: {per100} out of every 100, down from {base_per100} in {base_month}.",
+      "same": "About as many calls got through: {per100} out of every 100, close to {base_per100} in {base_month}.",
+      "only": "{num} of the {den} calls got through in {month}. That is {per100} out of every 100."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -11320,12 +11622,21 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "number",
+     "den_format": "number"
     },
     {
      "name": "Missed calls",
      "key": "calls_missed",
      "tip": "Incoming calls nobody answered (each number counted once).",
+     "meaning": "Incoming calls nobody answered. Each caller is counted once.",
+     "say": {
+      "up": "More callers went unanswered: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer callers went unanswered: {value} in {month}, down from {base} in {base_month}.",
+      "same": "About as many callers went unanswered: {value}, close to {base} in {base_month}.",
+      "only": "{value} callers rang and nobody answered in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -11388,6 +11699,8 @@
      "name": "Average call length",
      "key": "calls_avg_minutes",
      "tip": "Average minutes per call.",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "minutes",
@@ -11450,6 +11763,8 @@
      "name": "Calls from new numbers",
      "key": "calls_new_numbers",
      "tip": "Different phone numbers not saved as contacts that called.",
+     "meaning": null,
+     "say": null,
      "page": "Unknown numbers analytics",
      "block": "Unknown numbers analytics",
      "format": "number",
@@ -11512,6 +11827,8 @@
      "name": "New callers who ordered",
      "key": "calls_new_callers_ordered",
      "tip": "New callers found in the POS with an order.",
+     "meaning": null,
+     "say": null,
      "page": "Unknown numbers analytics",
      "block": "Unknown numbers analytics",
      "format": "number",
@@ -11574,6 +11891,13 @@
      "name": "Sales from new callers",
      "key": "calls_new_callers_sales",
      "tip": "POS order value from new callers.",
+     "meaning": "Store sales to people who called us for the first time.",
+     "say": {
+      "up": "New callers bought more: {value} in {month}, up from {base} in {base_month}.",
+      "down": "New callers bought less: {value} in {month}, down from {base} in {base_month}.",
+      "same": "New callers bought about the same: {value}, close to {base} in {base_month}.",
+      "only": "People who called us for the first time bought {value} in {month}."
+     },
      "page": "Unknown numbers analytics",
      "block": "Unknown numbers analytics",
      "format": "currency",
@@ -11636,6 +11960,8 @@
      "name": "Missed calls called back %",
      "key": "calls_callback_pct",
      "tip": "Share of missed calls we called back.",
+     "meaning": null,
+     "say": null,
      "page": "Missed call analytics",
      "block": "Missed call analytics",
      "format": "percent",
@@ -11792,6 +12118,13 @@
      "name": "Ad spend",
      "key": "social_ad_spend",
      "tip": "Money spent on social media ads.",
+     "meaning": "Money spent on social media ads.",
+     "say": {
+      "up": "We spent more on social media ads: {value} in {month}, up from {base} in {base_month}.",
+      "down": "We spent less on social media ads: {value} in {month}, down from {base} in {base_month}.",
+      "same": "We spent about the same on social media ads: {value}, close to {base} in {base_month}.",
+      "only": "We spent {value} on social media ads in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "currency",
@@ -11854,6 +12187,13 @@
      "name": "Leads (messages)",
      "key": "social_leads",
      "tip": "Enquiries (messages) received from the ads.",
+     "meaning": "Messages people sent us after seeing our ads.",
+     "say": {
+      "up": "Our ads brought more enquiries: {value} messages in {month}, up from {base} in {base_month}.",
+      "down": "Our ads brought fewer enquiries: {value} messages in {month}, down from {base} in {base_month}.",
+      "same": "Our ads brought about as many enquiries: {value}, close to {base} in {base_month}.",
+      "only": "Our ads brought {value} enquiries in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -11916,6 +12256,13 @@
      "name": "Cost per lead",
      "key": "social_cost_per_lead",
      "tip": "Ad spend divided by the enquiries the ads brought.",
+     "meaning": "Ad spend for each enquiry the ads brought in.",
+     "say": {
+      "up": "Each enquiry from ads cost more: {value}, up from {base} in {base_month}.",
+      "down": "Each enquiry from ads cost less: {value}, down from {base} in {base_month}.",
+      "same": "Each enquiry from ads cost about the same: {value}, close to {base} in {base_month}.",
+      "only": "Each enquiry from our ads cost {value} in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "currency",
@@ -12026,12 +12373,16 @@
       "filters": [],
       "date_column": null,
       "date_guessed": false
-     }
+     },
+     "num_format": "currency",
+     "den_format": "number"
     },
     {
      "name": "Ad click rate",
      "key": "social_ctr",
      "tip": "Out of every 100 people who saw an ad, how many clicked it.",
+     "meaning": null,
+     "say": null,
      "page": "Analytics",
      "block": "Analytics",
      "format": "percent",
@@ -12094,6 +12445,8 @@
      "name": "Engagement rate",
      "key": "social_engagement",
      "tip": "Likes, comments and shares as a share of people reached.",
+     "meaning": null,
+     "say": null,
      "page": "Analytics",
      "block": "Analytics",
      "format": "percent",
@@ -12156,6 +12509,8 @@
      "name": "Profile visit rate",
      "key": "social_profile_visit_rate",
      "tip": "Share of people reached who opened our profile.",
+     "meaning": null,
+     "say": null,
      "page": "Analytics",
      "block": "Analytics",
      "format": "percent",
@@ -12218,6 +12573,13 @@
      "name": "People reached by ads",
      "key": "social_paid_reach",
      "tip": "People who saw our paid ads (paid reach).",
+     "meaning": "People who saw our paid ads.",
+     "say": {
+      "up": "Our ads reached more people: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Our ads reached fewer people: {value} in {month}, down from {base} in {base_month}.",
+      "same": "Our ads reached about as many people: {value}, close to {base} in {base_month}.",
+      "only": "Our ads reached {value} people in {month}."
+     },
      "page": "Reach vs Ads Spend",
      "block": "Reach vs Ads Spend",
      "format": "number",
@@ -12280,6 +12642,8 @@
      "name": "People reached without ads",
      "key": "social_organic_reach",
      "tip": "People who saw our posts without ads (organic reach).",
+     "meaning": null,
+     "say": null,
      "page": "Reach vs Ads Spend",
      "block": "Reach vs Ads Spend",
      "format": "number",
@@ -12342,6 +12706,8 @@
      "name": "Influencer spend",
      "key": "social_influencer_spend",
      "tip": "Money paid to influencers.",
+     "meaning": null,
+     "say": null,
      "page": "Influencer's data",
      "block": "Influencer's data",
      "format": "currency",
@@ -12437,6 +12803,13 @@
      "name": "Active employees",
      "key": "hr_headcount",
      "tip": "Employees on the rolls in the month (their status in that month's staff record).",
+     "meaning": "Employees on the rolls in the month.",
+     "say": {
+      "up": "We had more people on the team: {value} in {month}, up from {base} in {base_month}.",
+      "down": "We had fewer people on the team: {value} in {month}, down from {base} in {base_month}.",
+      "same": "The team stayed about the same size: {value} people, close to {base} in {base_month}.",
+      "only": "We had {value} people on the team in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -12501,6 +12874,13 @@
      "name": "Staff leaving %",
      "key": "hr_attrition",
      "tip": "Share of staff who left in the month.",
+     "meaning": "Out of every 100 staff, how many left in the month.",
+     "say": {
+      "up": "More staff left: {value} of the team in {month}, up from {base} in {base_month}.",
+      "down": "Fewer staff left: {value} of the team in {month}, down from {base} in {base_month}.",
+      "same": "About as many staff left: {value} of the team, close to {base} in {base_month}.",
+      "only": "{value} of the team left in {month}."
+     },
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -12563,6 +12943,8 @@
      "name": "Attendance %",
      "key": "hr_attendance",
      "tip": "Share of working days staff were present.",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -12599,6 +12981,8 @@
      "name": "Staff staying %",
      "key": "hr_retention",
      "tip": "Share of staff who stayed (100% minus staff leaving).",
+     "meaning": null,
+     "say": null,
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -12661,6 +13045,13 @@
      "name": "New joiners",
      "key": "hr_new_joiners",
      "tip": "People who joined in the month.",
+     "meaning": "People who joined in the month.",
+     "say": {
+      "up": "More people joined: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer people joined: {value} in {month}, down from {base} in {base_month}.",
+      "same": "About as many people joined: {value}, close to {base} in {base_month}.",
+      "only": "{value} people joined in {month}."
+     },
      "page": "Risk & Hiring Intelligence",
      "block": "Risk & Hiring Intelligence",
      "format": "number",
@@ -12723,6 +13114,13 @@
      "name": "Early resignations",
      "key": "hr_early_resignations",
      "tip": "People who resigned soon after joining.",
+     "meaning": "People who resigned soon after joining.",
+     "say": {
+      "up": "More new joiners resigned early: {value} in {month}, up from {base} in {base_month}.",
+      "down": "Fewer new joiners resigned early: {value} in {month}, down from {base} in {base_month}.",
+      "same": "About as many new joiners resigned early: {value}, close to {base} in {base_month}.",
+      "only": "{value} new joiners resigned soon after joining in {month}."
+     },
      "page": "Risk & Hiring Intelligence",
      "block": "Risk & Hiring Intelligence",
      "format": "number",
@@ -12785,6 +13183,8 @@
      "name": "Staff on notice",
      "key": "hr_on_notice",
      "tip": "People serving their notice period.",
+     "meaning": null,
+     "say": null,
      "page": "Risk & Hiring Intelligence",
      "block": "Risk & Hiring Intelligence",
      "format": "number",
@@ -14566,96 +14966,96 @@
   "Customer Support / More numbers"
  ],
  "fb": {
-  "format": 3,
+  "format": 4,
   "source": "rules",
   "period": "November 2026",
   "compared_with": "October 2026",
   "in_30_seconds": [
-   "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse).",
-   "More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh).",
-   "Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October.",
-   "Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October.",
-   "138 store orders are missing from the billing system; 1 of them still have no reason written."
+   "Compared with October 2026, 17 numbers got better, 10 stayed about the same and 10 got worse.",
+   "More people visited our stores: 4,266 in November, up from 2,993 in October. Fewer visitors bought something: 60 out of every 100, down from 76 in October. So the stores turned fewer visitors into buyers.",
+   "Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October.",
+   "We spent about the same on social media ads: ₹2.7 L, close to ₹2.8 L in October. Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
+   "138 store orders are missing from the billing system. 1 of them still have no reason written down."
   ],
-  "overall_summary": "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse). More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh). Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October. Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October. 138 store orders are missing from the billing system; 1 of them still have no reason written.",
+  "overall_summary": "Compared with October 2026, 17 numbers got better, 10 stayed about the same and 10 got worse. More people visited our stores: 4,266 in November, up from 2,993 in October. Fewer visitors bought something: 60 out of every 100, down from 76 in October. So the stores turned fewer visitors into buyers. Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October. We spent about the same on social media ads: ₹2.7 L, close to ₹2.8 L in October. Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October. 138 store orders are missing from the billing system. 1 of them still have no reason written down.",
   "went_well": [
-   "Store Sales (POS) · Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
-   "Customer Support · Average reply time: 28.1 min, lower than October (35.7 min).",
-   "Social Media Ads · Ad click rate: 54.9%, higher than October (45.5%).",
-   "Store Sales (POS) · Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
-   "Store Sales (POS) · Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
-   "Social Media Ads · Leads (messages): 13,463, higher than October (11,440).",
-   "Production Workflow · Jobs cancelled: 106, lower than October (125); lowest in 6 months.",
-   "Social Media Ads · Cost per lead: ₹49, lower than October (₹56).",
-   "Store Sales (POS) · Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
-   "Store Sales (POS) · Google listing → walk-in %: 63.6%, higher than October (56.6%).",
-   "Store Sales (POS) · Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
-   "Store Sales (POS) · Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
-   "Store Sales (POS) · Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
-   "Social Media Ads · People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months.",
-   "Logistics · Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
-   "Logistics · Logistics profit: ₹68,575, higher than October (₹63,443).",
-   "Store Sales (POS) · Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
+   "Store Sales (POS) · More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months.",
+   "Customer Support · Customers got replies faster: 28.1 min on average, down from 35.7 min in October.",
+   "Social Media Ads · Ad click rate went up to 55% in November, from 46% in October.",
+   "Store Sales (POS) · Google profile count went up to 10,052 in November, from 8,429 in October. That's the highest in 7 months. It has improved every month since September.",
+   "Store Sales (POS) · Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October.",
+   "Social Media Ads · Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
+   "Production Workflow · Fewer production jobs were cancelled: 106 in November, down from 125 in October. That's the lowest in 6 months.",
+   "Social Media Ads · Each enquiry from ads cost less: ₹49, down from ₹56 in October.",
+   "Store Sales (POS) · Printing sales went up to ₹35.0 L in November, from ₹31.1 L in October.",
+   "Store Sales (POS) · Google listing → walk-in went up to 64% in November, from 57% in October.",
+   "Store Sales (POS) · Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
+   "Store Sales (POS) · Other sales went up to ₹26.6 L in November, from ₹24.2 L in October.",
+   "Store Sales (POS) · Customer budget went up to ₹1.38 Cr in November, from ₹1.25 Cr in October. It has improved every month since September.",
+   "Social Media Ads · People reached without ads went up to 58.0 L in November, from 52.9 L in October. That's the highest in 25 months. It has improved every month since September.",
+   "Logistics · Each domestic parcel cost us less to send: ₹231, down from ₹255 in October. That's the lowest in 6 months.",
+   "Logistics · Shipping earned us more: ₹68,575 in November, up from ₹63,443 in October.",
+   "Store Sales (POS) · Google listing walk-ins went up to 978 in November, from 905 in October. That's the highest in 6 months. It has improved every month since September."
   ],
   "needs_work": [
    {
-    "text": "Store Sales (POS) · Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+    "text": "Store Sales (POS) · Fewer visitors bought something: 60 out of every 100, down from 76 in October. That's the lowest in 7 months. It has got worse every month since September.",
     "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
    },
    {
-    "text": "Production Workflow · Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+    "text": "Production Workflow · Orders moved through production more slowly: 6.1 days on average per step, up from 5.1 days in October. That's the highest in 7 months.",
     "action": "Customers wait longer for their orders. Find the slowest production step."
    },
    {
-    "text": "HR · Staff leaving %: 30.6%, higher than October (25.9%).",
+    "text": "HR · More staff left: 31% of the team in November, up from 26% in October.",
     "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
    },
    {
-    "text": "Store Sales (POS) · Cards ordered: 4,56,007, lower than October (5,18,040).",
+    "text": "Store Sales (POS) · Cards ordered went down to 4.6 L in November, from 5.2 L in October.",
     "action": "Ask the Store manager what changed since October."
    },
    {
-    "text": "Store Sales (POS) · WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+    "text": "Store Sales (POS) · WhatsApp messages delivered went down to 61% in November, from 69% in October. It has got worse every month since September.",
     "action": "Ask the Store manager what changed since October."
    },
    {
-    "text": "Customer Support · Chats that became orders %: 49.1%, lower than October (55.4%); lowest since July 2026; falling for 2 months.",
+    "text": "Customer Support · Fewer chats turned into orders: 49% of chats, down from 55% in October. That's the lowest since July. It has got worse every month since September.",
     "action": "Fewer chats are turning into orders. Review how chats are followed up."
    },
    {
-    "text": "Logistics · Average delivery time: 16.8 days, higher than October (15.2 days).",
+    "text": "Logistics · Parcels took longer to reach customers: 16.8 days on average from booking to delivery, up from 15.2 days in October.",
     "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
    },
    {
-    "text": "Social Media Ads · People reached by ads: 65,12,616, lower than October (72,06,529).",
+    "text": "Social Media Ads · Our ads reached fewer people: 65.1 L in November, down from 72.1 L in October.",
     "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
    },
    {
-    "text": "Store Sales (POS) · Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+    "text": "Store Sales (POS) · Customers who ordered went down to 664 in November, from 730 in October. That's the lowest in 7 months.",
     "action": "Ask the Store manager what changed since October."
    },
    {
-    "text": "Store Sales (POS) · Orders: 1,236, lower than October (1,312); falling for 2 months.",
+    "text": "Store Sales (POS) · Orders went down to 1,236 in November, from 1,312 in October. It has got worse every month since September.",
     "action": "Check whether it is fewer visitors or fewer of them buying."
    }
   ],
   "data_to_fix": [
-   "Store Sales (POS) · Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
-   "Store Sales (POS) · Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
-   "Store Sales (POS) · Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
-   "Store Sales (POS) · Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
-   "Store Sales (POS) · Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
-   "Store Sales (POS) · Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
-   "Store Sales (POS) · Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
-   "Store Sales (POS) · Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+   "Store Sales (POS) · Fewer store orders are missing from the billing system: 138, down from 139 in October. Fix this in the store records.",
+   "Store Sales (POS) · More missing orders have a reason written down: 46, up from 39 in October. Fix this in the store records.",
+   "Store Sales (POS) · About as many missing orders still have no reason written down: 1, close to 1 in October. Fix this in the store records.",
+   "Store Sales (POS) · Fewer missing orders still have to be entered in the billing system: 107, down from 126 in October. Fix this in the store records.",
+   "Store Sales (POS) · Fewer store orders were marked cancelled: 23, down from 24 in October. Fix this in the store records.",
+   "Store Sales (POS) · Orders with wrong order ID stayed about the same at 3, close to 3 in October. Fix this in the store records.",
+   "Store Sales (POS) · Fewer walk-ins have no lead source written down: 30%, down from 33% in October. Fix this in the store records.",
+   "Store Sales (POS) · Fewer walk-ins have no budget recorded: 13%, down from 15% in October. Fix this in the store records.",
    "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-   "Production Workflow · Jobs completed: 1,236 – to confirm against Power BI.",
-   "Production Workflow · Jobs in progress at month end: 674 – to confirm against Power BI.",
-   "Production Workflow · Average delay in placing orders: 325.1 days – to confirm against Power BI.",
-   "Production Workflow · Card text awaiting approval – to confirm against Power BI.",
-   "Store Sales (POS) · Bitespeed enquiries: 4,890 – to confirm against Power BI.",
-   "Sales Calls · Missed calls called back %: 55.7% – to confirm against Power BI.",
-   "Social Media Ads · Engagement rate – to confirm against Power BI."
+   "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+   "Production Workflow · Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+   "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+   "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
+   "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
+   "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
+   "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
   ],
   "sections": {
    "Amazon": {
@@ -14669,7 +15069,7 @@
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Orders returned undelivered: no data for October"
+       "There is no October 2026 figure for orders returned undelivered to compare with."
       ]
      },
      {
@@ -14678,20 +15078,20 @@
       "owner": "FYI",
       "count": 2,
       "items": [
-       "Orders delivered %: this month's figures are still coming in",
-       "Delivered order value: this month's figures are still coming in"
+       "November's figures for orders delivered are still coming in.",
+       "November's figures for delivered order value are still coming in."
       ]
      }
     ]
    },
    "Logistics": {
     "went_well": [
-     "Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
-     "Logistics profit: ₹68,575, higher than October (₹63,443)."
+     "Each domestic parcel cost us less to send: ₹231, down from ₹255 in October. That's the lowest in 6 months.",
+     "Shipping earned us more: ₹68,575 in November, up from ₹63,443 in October."
     ],
     "needs_work": [
      {
-      "text": "Average delivery time: 16.8 days, higher than October (15.2 days).",
+      "text": "Parcels took longer to reach customers: 16.8 days on average from booking to delivery, up from 15.2 days in October.",
       "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
      }
     ],
@@ -14703,26 +15103,26 @@
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Shipments returned %: no data for October"
+       "There is no October 2026 figure for shipments returned to compare with."
       ]
      }
     ]
    },
    "Production Workflow": {
     "went_well": [
-     "Jobs cancelled: 106, lower than October (125); lowest in 6 months."
+     "Fewer production jobs were cancelled: 106 in November, down from 125 in October. That's the lowest in 6 months."
     ],
     "needs_work": [
      {
-      "text": "Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+      "text": "Orders moved through production more slowly: 6.1 days on average per step, up from 5.1 days in October. That's the highest in 7 months.",
       "action": "Customers wait longer for their orders. Find the slowest production step."
      }
     ],
     "data_to_fix": [
-     "Jobs completed: 1,236 – to confirm against Power BI.",
-     "Jobs in progress at month end: 674 – to confirm against Power BI.",
-     "Average delay in placing orders: 325.1 days – to confirm against Power BI.",
-     "Card text awaiting approval – to confirm against Power BI."
+     "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+     "Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+     "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+     "Card text awaiting approval is a new number that still has to be checked against Power BI."
     ],
     "housekeeping": [
      {
@@ -14731,59 +15131,59 @@
       "owner": "report owner",
       "count": 4,
       "items": [
-       "Jobs completed: 1,236",
-       "Jobs in progress at month end: 674",
-       "Average delay in placing orders: 325.1 days",
-       "Card text awaiting approval"
+       "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+       "Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+       "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+       "Card text awaiting approval is a new number that still has to be checked against Power BI."
       ]
      }
     ]
    },
    "Store Sales (POS)": {
     "went_well": [
-     "Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
-     "Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
-     "Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
-     "Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
-     "Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
-     "Google listing → walk-in %: 63.6%, higher than October (56.6%).",
-     "Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
-     "Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
-     "Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
+     "More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months.",
+     "Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October.",
+     "Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
+     "Google profile count went up to 10,052 in November, from 8,429 in October. That's the highest in 7 months. It has improved every month since September.",
+     "Printing sales went up to ₹35.0 L in November, from ₹31.1 L in October.",
+     "Google listing → walk-in went up to 64% in November, from 57% in October.",
+     "Other sales went up to ₹26.6 L in November, from ₹24.2 L in October.",
+     "Customer budget went up to ₹1.38 Cr in November, from ₹1.25 Cr in October. It has improved every month since September.",
+     "Google listing walk-ins went up to 978 in November, from 905 in October. That's the highest in 6 months. It has improved every month since September."
     ],
     "needs_work": [
      {
-      "text": "Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+      "text": "Fewer visitors bought something: 60 out of every 100, down from 76 in October. That's the lowest in 7 months. It has got worse every month since September.",
       "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
      },
      {
-      "text": "Cards ordered: 4,56,007, lower than October (5,18,040).",
+      "text": "Cards ordered went down to 4.6 L in November, from 5.2 L in October.",
       "action": "Ask the Store manager what changed since October."
      },
      {
-      "text": "WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+      "text": "WhatsApp messages delivered went down to 61% in November, from 69% in October. It has got worse every month since September.",
       "action": "Ask the Store manager what changed since October."
      },
      {
-      "text": "Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+      "text": "Customers who ordered went down to 664 in November, from 730 in October. That's the lowest in 7 months.",
       "action": "Ask the Store manager what changed since October."
      },
      {
-      "text": "Orders: 1,236, lower than October (1,312); falling for 2 months.",
+      "text": "Orders went down to 1,236 in November, from 1,312 in October. It has got worse every month since September.",
       "action": "Check whether it is fewer visitors or fewer of them buying."
      }
     ],
     "data_to_fix": [
-     "Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
-     "Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
-     "Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
-     "Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
-     "Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
-     "Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
-     "Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
-     "Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+     "Fewer store orders are missing from the billing system: 138, down from 139 in October. Fix this in the store records.",
+     "More missing orders have a reason written down: 46, up from 39 in October. Fix this in the store records.",
+     "About as many missing orders still have no reason written down: 1, close to 1 in October. Fix this in the store records.",
+     "Fewer missing orders still have to be entered in the billing system: 107, down from 126 in October. Fix this in the store records.",
+     "Fewer store orders were marked cancelled: 23, down from 24 in October. Fix this in the store records.",
+     "Orders with wrong order ID stayed about the same at 3, close to 3 in October. Fix this in the store records.",
+     "Fewer walk-ins have no lead source written down: 30%, down from 33% in October. Fix this in the store records.",
+     "Fewer walk-ins have no budget recorded: 13%, down from 15% in October. Fix this in the store records.",
      "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-     "Bitespeed enquiries: 4,890 – to confirm against Power BI."
+     "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
     ],
     "housekeeping": [
      {
@@ -14792,14 +15192,14 @@
       "owner": "Store manager",
       "count": 8,
       "items": [
-       "Orders missing in POS: 138 (down 0.7% from October's 139)",
-       "Missing orders with reason given: 46 (up 17.9% from October's 39)",
-       "Missing orders awaiting reason: 1 (unchanged from October's 1)",
-       "Orders still to be added: 107 (down 15.1% from October's 126)",
-       "Cancelled orders: 23 (down 4.2% from October's 24)",
-       "Orders with wrong order ID: 3 (unchanged from October's 3)",
-       "Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%)",
-       "Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%)"
+       "Fewer store orders are missing from the billing system: 138, down from 139 in October.",
+       "More missing orders have a reason written down: 46, up from 39 in October.",
+       "About as many missing orders still have no reason written down: 1, close to 1 in October.",
+       "Fewer missing orders still have to be entered in the billing system: 107, down from 126 in October.",
+       "Fewer store orders were marked cancelled: 23, down from 24 in October.",
+       "Orders with wrong order ID stayed about the same at 3, close to 3 in October.",
+       "Fewer walk-ins have no lead source written down: 30%, down from 33% in October.",
+       "Fewer walk-ins have no budget recorded: 13%, down from 15% in October."
       ]
      },
      {
@@ -14817,7 +15217,7 @@
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Bitespeed enquiries: 4,890"
+       "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
       ]
      },
      {
@@ -14826,8 +15226,8 @@
       "owner": "FYI",
       "count": 2,
       "items": [
-       "Customers who bought after a message: this month's figures are still coming in",
-       "Sales from WhatsApp campaigns: this month's figures are still coming in"
+       "November's figures for customers who bought after a message are still coming in.",
+       "November's figures for sales from WhatsApp campaigns are still coming in."
       ]
      },
      {
@@ -14836,34 +15236,33 @@
       "owner": "FYI",
       "count": 8,
       "items": [
-       "Abandoned online carts",
-       "Carts awaiting reply",
-       "Carts – not interested",
-       "Carts converted",
-       "Carts to be contacted",
-       "Photographer referrals",
-       "Photographer referral meetings held",
-       "Photographer referrals converted"
+       "There is no November 2026 figure for abandoned online carts.",
+       "There is no November 2026 figure for carts awaiting reply.",
+       "There is no November 2026 figure for carts – not interested.",
+       "There is no November 2026 figure for carts converted.",
+       "There is no November 2026 figure for carts to be contacted.",
+       "There is no November 2026 figure for photographer referrals.",
+       "There is no November 2026 figure for photographer referral meetings held.",
+       "There is no November 2026 figure for photographer referrals converted."
       ]
      }
     ],
     "notes": [
-     "More visitors, but fewer of them bought compared with October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: look at selling, not at bringing people in.",
-     "Budget captured 68.1%, up from 61.3% in October (budget won ÷ the budget walk-ins gave).",
-     "Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
-     "Biggest branch move in store sales compared with October: Chamrajpet ₹18.2 lakh (down 23.5% from ₹23.9 lakh).",
-     "Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
-     "Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
-     "Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend."
+     "More people came into the stores than in October, but fewer of them bought. Look at selling, not at bringing people in.",
+     "Among branches with enough visitors, Sahakar Nagar turned the most into buyers: 61 out of every 100. HSR Layout turned the fewest: 17 out of every 100.",
+     "Chamrajpet saw the biggest change in sales: ₹18.2 L, down from ₹23.9 L in October.",
+     "Visitors who came through Other answers bought most often: 67 out of every 100. Those from Instagram/Facebook bought least often: 15 out of every 100.",
+     "Among store executives with enough customers, the best turned 72 out of every 100 visitors into buyers. The middle one turned 53 and the lowest 17.",
+     "30% of walk-ins have no lead source and 13% of walk-ins have no budget band. That hides where customers come from and what they want to spend."
     ]
    },
    "Customer Support": {
     "went_well": [
-     "Average reply time: 28.1 min, lower than October (35.7 min)."
+     "Customers got replies faster: 28.1 min on average, down from 35.7 min in October."
     ],
     "needs_work": [
      {
-      "text": "Chats that became orders %: 49.1%, lower than October (55.4%); lowest since July 2026; falling for 2 months.",
+      "text": "Fewer chats turned into orders: 49% of chats, down from 55% in October. That's the lowest since July. It has got worse every month since September.",
       "action": "Fewer chats are turning into orders. Review how chats are followed up."
      }
     ],
@@ -14875,8 +15274,8 @@
       "owner": "FYI",
       "count": 2,
       "items": [
-       "Website cancellations (₹)",
-       "Website payments pending (₹)"
+       "There is no November 2026 figure for website cancellations.",
+       "There is no November 2026 figure for website payments pending."
       ]
      }
     ]
@@ -14885,7 +15284,7 @@
     "went_well": [],
     "needs_work": [],
     "data_to_fix": [
-     "Missed calls called back %: 55.7% – to confirm against Power BI."
+     "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
     ],
     "housekeeping": [
      {
@@ -14894,7 +15293,7 @@
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Missed calls called back %: 55.7%"
+       "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
       ]
      },
      {
@@ -14903,32 +15302,32 @@
       "owner": "FYI",
       "count": 7,
       "items": [
-       "Calls: no data for October",
-       "Calls answered %: no data for October",
-       "Missed calls: no data for October",
-       "Average call length: no data for October",
-       "Calls from new numbers: no data for October",
-       "New callers who ordered: no data for October",
-       "Sales from new callers: no data for October"
+       "There is no October 2026 figure for calls to compare with.",
+       "There is no October 2026 figure for calls answered to compare with.",
+       "There is no October 2026 figure for missed calls to compare with.",
+       "There is no October 2026 figure for average call length to compare with.",
+       "There is no October 2026 figure for calls from new numbers to compare with.",
+       "There is no October 2026 figure for new callers who ordered to compare with.",
+       "There is no October 2026 figure for sales from new callers to compare with."
       ]
      }
     ]
    },
    "Social Media Ads": {
     "went_well": [
-     "Leads (messages): 13,463, higher than October (11,440).",
-     "Cost per lead: ₹49, lower than October (₹56).",
-     "Ad click rate: 54.9%, higher than October (45.5%).",
-     "People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months."
+     "Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
+     "Each enquiry from ads cost less: ₹49, down from ₹56 in October.",
+     "Ad click rate went up to 55% in November, from 46% in October.",
+     "People reached without ads went up to 58.0 L in November, from 52.9 L in October. That's the highest in 25 months. It has improved every month since September."
     ],
     "needs_work": [
      {
-      "text": "People reached by ads: 65,12,616, lower than October (72,06,529).",
+      "text": "Our ads reached fewer people: 65.1 L in November, down from 72.1 L in October.",
       "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
      }
     ],
     "data_to_fix": [
-     "Engagement rate – to confirm against Power BI."
+     "Engagement rate is a new number that still has to be checked against Power BI."
     ],
     "housekeeping": [
      {
@@ -14937,7 +15336,7 @@
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Engagement rate"
+       "Engagement rate is a new number that still has to be checked against Power BI."
       ]
      },
      {
@@ -14946,7 +15345,7 @@
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Influencer spend"
+       "There is no November 2026 figure for influencer spend."
       ]
      }
     ]
@@ -14955,7 +15354,7 @@
     "went_well": [],
     "needs_work": [
      {
-      "text": "Staff leaving %: 30.6%, higher than October (25.9%).",
+      "text": "More staff left: 31% of the team in November, up from 26% in October.",
       "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
      }
     ],
@@ -14967,7 +15366,7 @@
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Attendance %"
+       "There is no data source yet for attendance."
       ]
      }
     ]
@@ -14980,14 +15379,14 @@
     "owner": "Store manager",
     "count": 8,
     "items": [
-     "Store Sales (POS) · Orders missing in POS: 138 (down 0.7% from October's 139)",
-     "Store Sales (POS) · Missing orders with reason given: 46 (up 17.9% from October's 39)",
-     "Store Sales (POS) · Missing orders awaiting reason: 1 (unchanged from October's 1)",
-     "Store Sales (POS) · Orders still to be added: 107 (down 15.1% from October's 126)",
-     "Store Sales (POS) · Cancelled orders: 23 (down 4.2% from October's 24)",
-     "Store Sales (POS) · Orders with wrong order ID: 3 (unchanged from October's 3)",
-     "Store Sales (POS) · Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%)",
-     "Store Sales (POS) · Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%)"
+     "Store Sales (POS) · Fewer store orders are missing from the billing system: 138, down from 139 in October.",
+     "Store Sales (POS) · More missing orders have a reason written down: 46, up from 39 in October.",
+     "Store Sales (POS) · About as many missing orders still have no reason written down: 1, close to 1 in October.",
+     "Store Sales (POS) · Fewer missing orders still have to be entered in the billing system: 107, down from 126 in October.",
+     "Store Sales (POS) · Fewer store orders were marked cancelled: 23, down from 24 in October.",
+     "Store Sales (POS) · Orders with wrong order ID stayed about the same at 3, close to 3 in October.",
+     "Store Sales (POS) · Fewer walk-ins have no lead source written down: 30%, down from 33% in October.",
+     "Store Sales (POS) · Fewer walk-ins have no budget recorded: 13%, down from 15% in October."
     ]
    },
    {
@@ -15005,13 +15404,13 @@
     "owner": "report owner",
     "count": 7,
     "items": [
-     "Production Workflow · Jobs completed: 1,236",
-     "Production Workflow · Jobs in progress at month end: 674",
-     "Production Workflow · Average delay in placing orders: 325.1 days",
-     "Production Workflow · Card text awaiting approval",
-     "Store Sales (POS) · Bitespeed enquiries: 4,890",
-     "Sales Calls · Missed calls called back %: 55.7%",
-     "Social Media Ads · Engagement rate"
+     "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+     "Production Workflow · Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+     "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+     "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
+     "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
+     "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
+     "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
     ]
    },
    {
@@ -15020,15 +15419,15 @@
     "owner": "FYI",
     "count": 9,
     "items": [
-     "Amazon · Orders returned undelivered: no data for October",
-     "Logistics · Shipments returned %: no data for October",
-     "Sales Calls · Calls: no data for October",
-     "Sales Calls · Calls answered %: no data for October",
-     "Sales Calls · Missed calls: no data for October",
-     "Sales Calls · Average call length: no data for October",
-     "Sales Calls · Calls from new numbers: no data for October",
-     "Sales Calls · New callers who ordered: no data for October",
-     "Sales Calls · Sales from new callers: no data for October"
+     "Amazon · There is no October 2026 figure for orders returned undelivered to compare with.",
+     "Logistics · There is no October 2026 figure for shipments returned to compare with.",
+     "Sales Calls · There is no October 2026 figure for calls to compare with.",
+     "Sales Calls · There is no October 2026 figure for calls answered to compare with.",
+     "Sales Calls · There is no October 2026 figure for missed calls to compare with.",
+     "Sales Calls · There is no October 2026 figure for average call length to compare with.",
+     "Sales Calls · There is no October 2026 figure for calls from new numbers to compare with.",
+     "Sales Calls · There is no October 2026 figure for new callers who ordered to compare with.",
+     "Sales Calls · There is no October 2026 figure for sales from new callers to compare with."
     ]
    },
    {
@@ -15037,10 +15436,10 @@
     "owner": "FYI",
     "count": 4,
     "items": [
-     "Amazon · Orders delivered %: this month's figures are still coming in",
-     "Amazon · Delivered order value: this month's figures are still coming in",
-     "Store Sales (POS) · Customers who bought after a message: this month's figures are still coming in",
-     "Store Sales (POS) · Sales from WhatsApp campaigns: this month's figures are still coming in"
+     "Amazon · November's figures for orders delivered are still coming in.",
+     "Amazon · November's figures for delivered order value are still coming in.",
+     "Store Sales (POS) · November's figures for customers who bought after a message are still coming in.",
+     "Store Sales (POS) · November's figures for sales from WhatsApp campaigns are still coming in."
     ]
    },
    {
@@ -15049,17 +15448,17 @@
     "owner": "FYI",
     "count": 11,
     "items": [
-     "Store Sales (POS) · Abandoned online carts",
-     "Store Sales (POS) · Carts awaiting reply",
-     "Store Sales (POS) · Carts – not interested",
-     "Store Sales (POS) · Carts converted",
-     "Store Sales (POS) · Carts to be contacted",
-     "Store Sales (POS) · Photographer referrals",
-     "Store Sales (POS) · Photographer referral meetings held",
-     "Store Sales (POS) · Photographer referrals converted",
-     "Customer Support · Website cancellations (₹)",
-     "Customer Support · Website payments pending (₹)",
-     "Social Media Ads · Influencer spend"
+     "Store Sales (POS) · There is no November 2026 figure for abandoned online carts.",
+     "Store Sales (POS) · There is no November 2026 figure for carts awaiting reply.",
+     "Store Sales (POS) · There is no November 2026 figure for carts – not interested.",
+     "Store Sales (POS) · There is no November 2026 figure for carts converted.",
+     "Store Sales (POS) · There is no November 2026 figure for carts to be contacted.",
+     "Store Sales (POS) · There is no November 2026 figure for photographer referrals.",
+     "Store Sales (POS) · There is no November 2026 figure for photographer referral meetings held.",
+     "Store Sales (POS) · There is no November 2026 figure for photographer referrals converted.",
+     "Customer Support · There is no November 2026 figure for website cancellations.",
+     "Customer Support · There is no November 2026 figure for website payments pending.",
+     "Social Media Ads · There is no November 2026 figure for influencer spend."
     ]
    },
    {
@@ -15068,9 +15467,359 @@
     "owner": "FYI",
     "count": 1,
     "items": [
-     "HR · Attendance %"
+     "HR · There is no data source yet for attendance."
     ]
    }
-  ]
+  ],
+  "this_month_only": {
+   "in_30_seconds": [
+    "4,266 people visited our stores in November. 2,211 of the 3,656 people who visited bought something. That is 60 out of every 100.",
+    "Our stores sold ₹97.9 L in November.",
+    "We spent ₹2.7 L on social media ads in November. Our ads brought 13,463 enquiries in November.",
+    "We booked 70 parcels with couriers in November. That's the lowest in 12 months.",
+    "138 store orders are missing from the billing system. 1 of them still have no reason written down."
+   ],
+   "data_to_fix": [
+    "Store Sales (POS) · 138 store orders are missing from the billing system. Fix this in the store records.",
+    "Store Sales (POS) · 46 missing orders have a reason written down. Fix this in the store records.",
+    "Store Sales (POS) · 1 missing orders still have no reason written down. Fix this in the store records.",
+    "Store Sales (POS) · 107 missing orders still have to be entered in the billing system. Fix this in the store records.",
+    "Store Sales (POS) · 23 store orders were marked cancelled. Fix this in the store records.",
+    "Store Sales (POS) · In November, orders with wrong order ID came to 3. Fix this in the store records.",
+    "Store Sales (POS) · 30% of walk-ins have no lead source written down. Fix this in the store records.",
+    "Store Sales (POS) · 13% of walk-ins have no budget recorded. Fix this in the store records.",
+    "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+    "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+    "Production Workflow · Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+    "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+    "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
+    "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
+    "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
+    "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
+   ],
+   "housekeeping": [
+    {
+     "key": "action",
+     "title": "Fix in the store records (Alert report)",
+     "owner": "Store manager",
+     "count": 8,
+     "items": [
+      "Store Sales (POS) · 138 store orders are missing from the billing system.",
+      "Store Sales (POS) · 46 missing orders have a reason written down.",
+      "Store Sales (POS) · 1 missing orders still have no reason written down.",
+      "Store Sales (POS) · 107 missing orders still have to be entered in the billing system.",
+      "Store Sales (POS) · 23 store orders were marked cancelled.",
+      "Store Sales (POS) · In November, orders with wrong order ID came to 3.",
+      "Store Sales (POS) · 30% of walk-ins have no lead source written down.",
+      "Store Sales (POS) · 13% of walk-ins have no budget recorded."
+     ]
+    },
+    {
+     "key": "notes",
+     "title": "Good to know",
+     "owner": "FYI",
+     "count": 1,
+     "items": [
+      "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+     ]
+    },
+    {
+     "key": "confirm",
+     "title": "To confirm against Power BI",
+     "owner": "report owner",
+     "count": 7,
+     "items": [
+      "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+      "Production Workflow · Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+      "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+      "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
+      "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
+      "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
+      "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
+     ]
+    },
+    {
+     "key": "settle",
+     "title": "Too early to judge",
+     "owner": "FYI",
+     "count": 4,
+     "items": [
+      "Amazon · November's figures for orders delivered are still coming in.",
+      "Amazon · November's figures for delivered order value are still coming in.",
+      "Store Sales (POS) · November's figures for customers who bought after a message are still coming in.",
+      "Store Sales (POS) · November's figures for sales from WhatsApp campaigns are still coming in."
+     ]
+    },
+    {
+     "key": "no_data",
+     "title": "No data this month",
+     "owner": "FYI",
+     "count": 11,
+     "items": [
+      "Store Sales (POS) · There is no November 2026 figure for abandoned online carts.",
+      "Store Sales (POS) · There is no November 2026 figure for carts awaiting reply.",
+      "Store Sales (POS) · There is no November 2026 figure for carts – not interested.",
+      "Store Sales (POS) · There is no November 2026 figure for carts converted.",
+      "Store Sales (POS) · There is no November 2026 figure for carts to be contacted.",
+      "Store Sales (POS) · There is no November 2026 figure for photographer referrals.",
+      "Store Sales (POS) · There is no November 2026 figure for photographer referral meetings held.",
+      "Store Sales (POS) · There is no November 2026 figure for photographer referrals converted.",
+      "Customer Support · There is no November 2026 figure for website cancellations.",
+      "Customer Support · There is no November 2026 figure for website payments pending.",
+      "Social Media Ads · There is no November 2026 figure for influencer spend."
+     ]
+    },
+    {
+     "key": "no_source",
+     "title": "No data source yet",
+     "owner": "FYI",
+     "count": 1,
+     "items": [
+      "HR · There is no data source yet for attendance."
+     ]
+    }
+   ],
+   "sections": {
+    "Amazon": {
+     "this_month": [
+      "We got 8 orders on Amazon in November.",
+      "10 Amazon orders were cancelled in November."
+     ],
+     "data_to_fix": [],
+     "housekeeping": [
+      {
+       "key": "settle",
+       "title": "Too early to judge",
+       "owner": "FYI",
+       "count": 2,
+       "items": [
+        "November's figures for orders delivered are still coming in.",
+        "November's figures for delivered order value are still coming in."
+       ]
+      }
+     ]
+    },
+    "Logistics": {
+     "this_month": [
+      "We booked 70 parcels with couriers in November. That's the lowest in 12 months.",
+      "Parcels took 16.8 days on average to go from booking to delivery in November.",
+      "Each domestic parcel cost us ₹231 to send in November. That's the lowest in 6 months.",
+      "Shipping earned us ₹68,575 in November."
+     ],
+     "data_to_fix": [],
+     "housekeeping": []
+    },
+    "Production Workflow": {
+     "this_month": [
+      "1,501 orders reached production in November.",
+      "106 production jobs from November's orders were cancelled. That's the lowest in 6 months.",
+      "Each production step was done 6.1 days after the order came in, on average, in November. That's the highest in 7 months."
+     ],
+     "data_to_fix": [
+      "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+      "Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+      "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+      "Card text awaiting approval is a new number that still has to be checked against Power BI."
+     ],
+     "housekeeping": [
+      {
+       "key": "confirm",
+       "title": "To confirm against Power BI",
+       "owner": "report owner",
+       "count": 4,
+       "items": [
+        "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
+        "Jobs in progress at month end is 674, but this new number still has to be checked against Power BI.",
+        "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
+        "Card text awaiting approval is a new number that still has to be checked against Power BI."
+       ]
+      }
+     ]
+    },
+    "Store Sales (POS)": {
+     "this_month": [
+      "4,266 people visited our stores in November. That's the highest in 7 months.",
+      "2,211 of the 3,656 people who visited bought something. That is 60 out of every 100. That's the lowest in 7 months.",
+      "Our stores sold ₹97.9 L in November.",
+      "Each customer who bought spent ₹18,451 on average in November. That's the lowest in 7 months.",
+      "Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100. That's the highest in 7 months."
+     ],
+     "data_to_fix": [
+      "138 store orders are missing from the billing system. Fix this in the store records.",
+      "46 missing orders have a reason written down. Fix this in the store records.",
+      "1 missing orders still have no reason written down. Fix this in the store records.",
+      "107 missing orders still have to be entered in the billing system. Fix this in the store records.",
+      "23 store orders were marked cancelled. Fix this in the store records.",
+      "In November, orders with wrong order ID came to 3. Fix this in the store records.",
+      "30% of walk-ins have no lead source written down. Fix this in the store records.",
+      "13% of walk-ins have no budget recorded. Fix this in the store records.",
+      "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+      "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
+     ],
+     "housekeeping": [
+      {
+       "key": "action",
+       "title": "Fix in the store records (Alert report)",
+       "owner": "Store manager",
+       "count": 8,
+       "items": [
+        "138 store orders are missing from the billing system.",
+        "46 missing orders have a reason written down.",
+        "1 missing orders still have no reason written down.",
+        "107 missing orders still have to be entered in the billing system.",
+        "23 store orders were marked cancelled.",
+        "In November, orders with wrong order ID came to 3.",
+        "30% of walk-ins have no lead source written down.",
+        "13% of walk-ins have no budget recorded."
+       ]
+      },
+      {
+       "key": "notes",
+       "title": "Good to know",
+       "owner": "FYI",
+       "count": 1,
+       "items": [
+        "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+       ]
+      },
+      {
+       "key": "confirm",
+       "title": "To confirm against Power BI",
+       "owner": "report owner",
+       "count": 1,
+       "items": [
+        "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
+       ]
+      },
+      {
+       "key": "settle",
+       "title": "Too early to judge",
+       "owner": "FYI",
+       "count": 2,
+       "items": [
+        "November's figures for customers who bought after a message are still coming in.",
+        "November's figures for sales from WhatsApp campaigns are still coming in."
+       ]
+      },
+      {
+       "key": "no_data",
+       "title": "No data this month",
+       "owner": "FYI",
+       "count": 8,
+       "items": [
+        "There is no November 2026 figure for abandoned online carts.",
+        "There is no November 2026 figure for carts awaiting reply.",
+        "There is no November 2026 figure for carts – not interested.",
+        "There is no November 2026 figure for carts converted.",
+        "There is no November 2026 figure for carts to be contacted.",
+        "There is no November 2026 figure for photographer referrals.",
+        "There is no November 2026 figure for photographer referral meetings held.",
+        "There is no November 2026 figure for photographer referrals converted."
+       ]
+      }
+     ],
+     "notes": [
+      "Among branches with enough visitors, Sahakar Nagar turned the most into buyers: 61 out of every 100. HSR Layout turned the fewest: 17 out of every 100.",
+      "Visitors who came through Other answers bought most often: 67 out of every 100. Those from Instagram/Facebook bought least often: 15 out of every 100.",
+      "Among store executives with enough customers, the best turned 72 out of every 100 visitors into buyers. The middle one turned 53 and the lowest 17.",
+      "30% of walk-ins have no lead source and 13% of walk-ins have no budget band. That hides where customers come from and what they want to spend."
+     ]
+    },
+    "Customer Support": {
+     "this_month": [
+      "Support answered 14,935 chats in November. That's the highest since July.",
+      "Customers waited 28.1 min on average for a first reply in November.",
+      "49% of chats turned into an order in November. That's the lowest since July.",
+      "The website sold ₹51,688 in November after cancellations."
+     ],
+     "data_to_fix": [],
+     "housekeeping": [
+      {
+       "key": "no_data",
+       "title": "No data this month",
+       "owner": "FYI",
+       "count": 2,
+       "items": [
+        "There is no November 2026 figure for website cancellations.",
+        "There is no November 2026 figure for website payments pending."
+       ]
+      }
+     ]
+    },
+    "Sales Calls": {
+     "this_month": [
+      "The sales team made and took 3,602 calls in November. This is the first month we have figures for.",
+      "1,787 of the 4,859 calls got through in November. That is 37 out of every 100. This is the first month we have figures for.",
+      "10 callers rang and nobody answered in November. This is the first month we have figures for.",
+      "People who called us for the first time bought ₹7.2 L in November. This is the first month we have figures for."
+     ],
+     "data_to_fix": [
+      "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
+     ],
+     "housekeeping": [
+      {
+       "key": "confirm",
+       "title": "To confirm against Power BI",
+       "owner": "report owner",
+       "count": 1,
+       "items": [
+        "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
+       ]
+      }
+     ]
+    },
+    "Social Media Ads": {
+     "this_month": [
+      "We spent ₹2.7 L on social media ads in November.",
+      "Our ads brought 13,463 enquiries in November.",
+      "Each enquiry from our ads cost ₹49 in November.",
+      "Our ads reached 65.1 L people in November."
+     ],
+     "data_to_fix": [
+      "Engagement rate is a new number that still has to be checked against Power BI."
+     ],
+     "housekeeping": [
+      {
+       "key": "confirm",
+       "title": "To confirm against Power BI",
+       "owner": "report owner",
+       "count": 1,
+       "items": [
+        "Engagement rate is a new number that still has to be checked against Power BI."
+       ]
+      },
+      {
+       "key": "no_data",
+       "title": "No data this month",
+       "owner": "FYI",
+       "count": 1,
+       "items": [
+        "There is no November 2026 figure for influencer spend."
+       ]
+      }
+     ]
+    },
+    "HR": {
+     "this_month": [
+      "We had 76 people on the team in November.",
+      "31% of the team left in November.",
+      "45 people joined in November. That's the lowest in 6 months.",
+      "6 new joiners resigned soon after joining in November."
+     ],
+     "data_to_fix": [],
+     "housekeeping": [
+      {
+       "key": "no_source",
+       "title": "No data source yet",
+       "owner": "FYI",
+       "count": 1,
+       "items": [
+        "There is no data source yet for attendance."
+       ]
+      }
+     ]
+    }
+   }
+  }
  }
 }

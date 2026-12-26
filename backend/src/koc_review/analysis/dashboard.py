@@ -12,10 +12,11 @@ Shape (version 3):
   problems[]                          reports / KPIs that failed in a `run` (shown as a notice); optional
   depts[].error                       the whole report failed to fetch (its KPIs carry the error too)
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
-           kpis[]  name, key, tip, how (how this is counted), page, block, format, dir, combine, steady (%),
+           kpis[]  name, key, tip, meaning (the card's line), say {up, down, same, only} (sentence templates),
+                   how (how this is counted), page, block, format, dir, combine, steady (%),
                    judged, confirm, verified = checked (✓ matched against Power BI this run), basis / why,
                    priority, snapshot, info, housekeeping, settle (months), settled_to (last month index that
-                   is settled; null = all), unavailable, error, note, values[], num[]/den[] (ratios),
+                   is settled; null = all), unavailable, error, note, values[], num[]/den[] and num_format / den_format (ratios),
                    src {detail, filters, date_column, date_guessed}
            breakdowns[] name, page, format, combine, top, src, error, rows [[month, key, value]]
            segments[]   key, name, page, block, people, tip, note, confirm, columns [{key, name, format,
@@ -117,7 +118,10 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "settle": k.settle_months or None,
                 "settled_to": len(keys) - 1 - k.settle_months if k.settle_months else None,
                 "values": r.get("values"),
-                **({"num": r.get("numerator"), "den": r.get("denominator")} if k.ratio else {}),
+                **({"num": r.get("numerator"), "den": r.get("denominator"),
+                    "num_format": k.num_format or None, "den_format": k.den_format or None} if k.ratio else {}),
+                # plain sentences (analysis/say.py): the KPI's templates and its always-visible card line
+                "say": dict(k.say) or None, "meaning": k.meaning or None,
                 "src": {"detail": r.get("source") or "", "filters": r.get("filters") or [],
                         "date_column": k.date_column, "date_guessed": bool(r.get("date_guessed", k.date_guessed))},
             })

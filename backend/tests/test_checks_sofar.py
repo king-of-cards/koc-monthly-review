@@ -146,7 +146,7 @@ def test_so_far_view_shows_numbers_only(tmp_path, fetched):
     assert out["months"][0] == {"value": "sofar", "label": "December 2026 – so far", "sofar": True}
     assert out["months"][1]["value"] == 3                                    # the report month stays the default after it
     assert "December 2026 so far (1–25 Dec) – incomplete, not judged" in html
-    assert "vs same days of November (1–25 Nov)" in html
+    assert "in the same days of November, 1–25 Nov." in html
     assert 'class="pill' not in html and "chg good" not in html and "chg bad" not in html   # no colours
     assert "in 30 seconds" not in html and "What went well" not in html                       # no feedback
     assert "better ·" not in html and "Highest" not in html and "Lowest" not in html          # no counts, no high/low
@@ -192,10 +192,10 @@ def test_data_since_under_each_department(tmp_path, fetched):
     data = build_dashboard_data(result, write_cfg(tmp_path), with_feedback=False)
     html = render(tmp_path, data)["html"]
     assert '<div class="since">Data since August 2026 (4 months)</div>' in html
-    assert "Highest since August 2026" in html and "Highest in 6 months" not in html   # Orders: 4 months of data
+    assert "the highest since August." in html and "highest in 6 months" not in html   # Orders: 4 months of data
     one = render(tmp_path, data, {"month": 0})["html"]                                 # the first month
-    assert "Data since August 2026 (first month of data)" in one and "First month of data" in one
-    assert not re.search(r"(Highest|Lowest) in \d+ months", one)
+    assert "Data since August 2026 (first month of data)" in one and "This is the first month we have figures for." in one
+    assert not re.search(r"(highest|lowest) in \d+ months", one, re.I)
 
 
 def test_rising_streaks_only_count_months_with_data():

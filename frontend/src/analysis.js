@@ -99,11 +99,11 @@ export function momentum(k, i) {
   const st = k.settled_to;
   const end = st == null ? i : Math.min(i, st);
   if (end < 0 || periodValue(k, end, end).value == null) return null;
-  const vals = [];
-  for (let j = end; j >= 0; j--) { const v = periodValue(k, j, j).value; if (v != null) vals.push(v); }
+  const pts = [];
+  for (let j = end; j >= 0; j--) { const v = periodValue(k, j, j).value; if (v != null) pts.push([j, v]); }
   let run = 0, sign = 0;
-  for (let n = 0; n + 1 < vals.length; n++) {
-    const b = better(k.dir, pct(vals[n], vals[n + 1]));
+  for (let n = 0; n + 1 < pts.length; n++) {
+    const b = better(k.dir, pct(pts[n][1], pts[n + 1][1]));
     if (!b) break;
     const s = b > 0 ? 1 : -1;
     if (sign && s !== sign) break;
@@ -112,7 +112,16 @@ export function momentum(k, i) {
   if (run < MOMENTUM_MIN) return null;
   const improving = sign > 0;
   const up = improving === (k.dir === "higher");
-  return { dir: improving ? "improving" : "worsening", moves: up ? "up" : "down", months: run };
+  return { dir: improving ? "improving" : "worsening", moves: up ? "up" : "down", months: run, since: pts[run][0] };
+}
+
+// month b is the highest / lowest of every month with data up to b, over more than six months (period.py record)
+export function record(k, b) {
+  const pts = [];
+  for (let i = 0; i <= b; i++) { const v = periodValue(k, i, i).value; if (v != null) pts.push([i, v]); }
+  if (!pts.length || pts[pts.length - 1][0] !== b || b - pts[0][0] + 1 <= SIX) return null;
+  const cur = pts[pts.length - 1][1], others = pts.slice(0, -1).map(p => p[1]);
+  return { at_high: others.every(v => cur > v), at_low: others.every(v => cur < v), months: b - pts[0][0] + 1 };
 }
 
 export function trust(kpis) {
@@ -201,7 +210,7 @@ export function analyzeKpi(k, a, b, mode = "prev", custom = null) {
   return { name: k.name, key: k.key ?? null, value: pv.value, have: pv.have, n: pv.n,
     base, delta_pct: p, better: better(k.dir, p), ly,
     state: st, trend: TREND_STATES.includes(st) ? st : null,
-    six: sixMonths(k, b), momentum: momentum(k, b), first: firstMonth(k, b) };
+    six: sixMonths(k, b), momentum: momentum(k, b), first: firstMonth(k, b), record: record(k, b) };
 }
 
 const countStates = states => Object.fromEntries(Object.keys(STATE_LABELS).map(s => [s, states.filter(x => x === s).length]));

@@ -63,8 +63,8 @@ def test_rules_feedback(fetched, tmp_path):
     fb = build_dashboard_data(result, write_cfg(tmp_path))["fb"]
     assert fb["source"].startswith("rules")
     assert fb["period"] == "November 2026"
-    assert fb["format"] == 3 and fb["compared_with"] == "October 2026"
-    assert fb["in_30_seconds"][0].startswith("November 2026 compared with October 2026: 2 better, 1 about the same and 0 worse")
+    assert fb["format"] == 4 and fb["compared_with"] == "October 2026"
+    assert fb["in_30_seconds"][0] == "Compared with October 2026, 2 numbers got better and 1 stayed about the same."
     assert 1 <= len(fb["in_30_seconds"]) <= 5 and isinstance(fb["needs_work"], list)
     assert "target" not in json.dumps(fb).lower()
     assert set(fb["sections"]) == {"Shop", "Missing"}

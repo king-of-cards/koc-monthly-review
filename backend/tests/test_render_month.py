@@ -2,7 +2,8 @@
 values, must change nothing on the page; a block with no data for the month shows one line and is listed,
 the same list the run prints (analysis/dashboard.py hidden_blocks). The Month / Compare with calendars
 recompute the page from the embedded data; the written feedback is the stored one for the month; no
-average anywhere; numbers that are not judged say More / Less / Same in grey."""
+average anywhere ("on average" for a per-parcel figure is fine); numbers that are not judged say More / Less /
+Same in grey."""
 import copy
 import json
 import re
@@ -13,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from koc_review.analysis.dashboard import hidden_blocks
-from koc_review.analysis.period import analyze_period, summary_text
+from koc_review.analysis.period import analyze_period
+from koc_review.analysis.say import summary_sentence
 from koc_review.paths import REPO_DIR, SAMPLE_DATA_FILE
 
 NODE = shutil.which("node")
@@ -128,17 +130,17 @@ def test_the_pickers_recompute_the_page_from_the_embedded_data(sample, tmp_path)
     assert out["compare"] == sample["months_full"][j]
     assert f"compared with {sample['months_full'][j]}" in html
     res = analyze_period(sample, b, b, "custom", (j, j))
-    assert summary_text(res["summary"]) in html                    # the whole-company counts
+    assert summary_sentence(res["summary"], sample["months_full"][j]) in html      # the whole-company counts
     for rd in res["depts"]:
         if rd["summary"]["judged"]:
-            assert summary_text(rd["summary"]) in html, rd["name"]
+            assert summary_sentence(rd["summary"], sample["months_full"][j]) in html, rd["name"]
     assert html != render(tmp_path, sample)["html"]
     # an earlier month: the whole page switches, and nothing after it is read
     m = b - 2
     out = render(tmp_path, sample, m, "prev")
     assert out["label"].startswith(sample["months_full"][m]) and out["compare"] == sample["months_full"][m - 1]
     res = analyze_period(sample, m, m, "prev")
-    assert summary_text(res["summary"]) in out["html"]
+    assert summary_sentence(res["summary"], sample["months_full"][m - 1]) in out["html"]
     assert all(c["value"] != f"m:{m}" and c["value"] != f"m:{b}" for c in out["compares"])
     # last year without data is disabled and falls back to last month
     d = copy.deepcopy(sample)
@@ -180,12 +182,12 @@ def test_not_judged_numbers_say_more_less_or_same_in_grey(sample, tmp_path):
     tile = html[html.index('<span class="tn">Shipments</span>') - 200:]
     tile = tile[:tile.index("</svg>")]
     assert 'class="tile st-neu"' in tile and '<span class="pill neu"><i></i>More</span>' in tile
-    assert f"More than {sample['months_full'][b - 1].split()[0]} (68)" in tile and "Highest in 6 months" in tile
+    assert f"up from 68 in {sample['months_full'][b - 1].split()[0]}." in tile and "That&#39;s the highest in 6 months." in tile
     for word in ("Better", "Worse", "neither"):
         assert word not in tile, word
 
 
-WORDS = re.compile(r"average|usual|3-month|three-month|last 3 months|baseline|attrition|neither good nor bad", re.I)
+WORDS = re.compile(r"(?<!on )average|usual|3-month|three-month|last 3 months|baseline|attrition|neither good nor bad", re.I)
 
 
 def test_no_average_anywhere_on_the_page(sample, tmp_path):
@@ -194,11 +196,12 @@ def test_no_average_anywhere_on_the_page(sample, tmp_path):
                    | {c["name"] for dept in sample["depts"] for s in dept.get("segments") or [] for c in s["columns"]},
                    key=len, reverse=True)
     b = len(sample["month_keys"]) - 1
-    for month, cmp in ((None, None), (b, "ly"), (b, f"m:{b - 3}")):
+    for month, cmp in ((None, None), (b, "ly"), (b, f"m:{b - 3}"), (b, "none")):
         html = render(tmp_path, sample, month, cmp)["html"]
         for n in names:
             esc = n.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").replace("'", "&#39;")
-            html = html.replace(esc, " ").replace(n, " ")
+            low = n[:1].lower() + n[1:]          # the name inside a sentence
+            html = html.replace(esc, " ").replace(n, " ").replace(low, " ")
         text = re.sub(r"<[^>]+>", " ", html)
         m = WORDS.search(text)
         assert m is None, text[max(0, m.start() - 120):m.end() + 80] if m else ""
