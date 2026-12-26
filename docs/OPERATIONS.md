@@ -136,6 +136,27 @@ Start with what happened, one idea per sentence, no semicolons. `python -m koc_r
 unknown placeholder, a semicolon, `{per100}` on a number that is not a %, or `{num}` / `{den}` on one
 that is not a ratio. A KPI without its own sentences gets plain ones made from its direction.
 
+Records to fix (Alert report, `housekeeping: true`) also have `say_open`, what is still open without a
+full stop (`"{value} orders are still missing from POS"`), and `fix`, the specific fix (`"Add them in
+POS."`). Data to fix then says "46 orders are still missing from POS (62 in October). Add them in POS."
+
+## Grouping drops that have one cause
+
+A department's `follow_on` lists a root cause and the numbers that follow from it:
+
+```yaml
+follow_on:
+- cause: store_walkins
+  effects: [store_orders, store_sales, store_cards_ordered]
+  action: "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
+```
+
+When the cause got worse and some effects fell with it, the feedback has one item: the cause's
+sentence, "Because of that, orders (539) and store sales (₹84.7 L) also fell.", and one action (the
+group's `action`, else the cause's). Effects that did not fall with it stay on their own. A number with
+no `action` gets none: there is no general "ask what changed". `importance` (1 = first) orders the
+departments in the No comparison summary.
+
 ## A cross-check in verify.md says MISMATCH
 
 `backend/output/fetch/verify.md` (and the run log) compare:

@@ -268,7 +268,8 @@ def test_store_sales_blocks_segments_and_privacy():
     blocks = list(dict.fromkeys(k.block for k in pos.kpis if not k.hidden))
     for b in ("Footfall & conversion", "Sales value", "Google listing", "Follow-ups", "Data housekeeping"):
         assert b in blocks, b
-    assert all(k.housekeeping for k in pos.kpis if k.block == "Data housekeeping" and not k.hidden)
+    assert all(k.housekeeping or k.info_only for k in pos.kpis if k.block == "Data housekeeping" and not k.hidden)
+    assert pos.kpi("store_cancelled_orders").info_only        # information in the details, not Data to fix
     segs = {s.key: s for s in pos.segments}
     assert set(segs) == {"store_branches", "store_staff", "store_lead_sources", "store_budget_bands",
                          "store_gmb_branches", "store_bitespeed_reasons"}
@@ -438,3 +439,44 @@ def test_a_check_can_sum_several_kpis_and_each_must_exist(tmp_path):
     p.write_text(body.format(refs="[b, nope]"), encoding="utf-8")
     with pytest.raises(ValueError, match="unknown KPI 'nope'"):
         load_config(p)
+
+
+FOLLOW_KPIS = """\
+kpis:
+- {name: Walk-ins, key: walkins, page: P, measure: W}
+- {name: Orders, key: orders, page: P, measure: O}
+- {name: Sales, key: sales, page: P, measure: S, format: currency}
+"""
+
+
+def test_follow_on_groups_and_importance_are_read_as_keys(tmp_path):
+    d = cfg_from(tmp_path, FOLLOW_KPIS, "importance: 2\nfollow_on:\n- {cause: Walk-ins, effects: [orders, Sales], action: Do X.}\n")
+    assert d.importance == 2
+    assert d.follow_on == [{"cause": "walkins", "effects": ["orders", "sales"], "action": "Do X."}]
+
+
+@pytest.mark.parametrize("extra, err", [
+    ("follow_on:\n- {cause: walkins}\n", "needs a cause and effects"),
+    ("follow_on:\n- {cause: walkins, effects: [nope]}\n", "unknown KPI 'nope'"),
+    ("follow_on:\n- {cause: walkins, effects: [walkins]}\n", "listed twice"),
+    ("follow_on:\n- {cause: walkins, effects: [orders]}\n- {cause: sales, effects: [orders]}\n", "listed twice"),
+    ("importance: 0\n", "importance must be a whole number"),
+])
+def test_bad_follow_on_and_importance_are_refused(tmp_path, extra, err):
+    with pytest.raises(ValueError, match=re.escape(err)):
+        cfg_from(tmp_path, FOLLOW_KPIS, extra)
+
+
+def test_the_store_groups_walk_ins_with_what_follows_from_them():
+    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    g = pos.follow_on[0]
+    assert g["cause"] == "store_walkins" and pos.importance == 1
+    assert {"store_orders", "store_customers_ordered", "store_sales", "store_cards_ordered", "store_printing_sales",
+            "store_other_sales", "store_customer_budget", "store_budget_won"} <= set(g["effects"])
+    names = {k.key: k.name for k in pos.kpis}
+    assert names["store_gmb_walkin_pct"] == "Out of every 100 people who found us on Google, how many visited"
+    assert names["store_gmb_profile_count"] == "Times our Google listing was seen"
+    assert names["store_gmb_walkins"] == "Visits from Google"
+    assert names["store_customer_budget"] == "Budget customers planned to spend"
+    opens = [k for k in pos.kpis if k.housekeeping and not k.hidden]
+    assert opens and all(k.say_open and k.fix for k in opens)

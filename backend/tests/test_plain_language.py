@@ -163,7 +163,10 @@ def style_problems(text, names):
             bad.append(f"over {ai.MAX_WORDS} words: {s}")
         if any(re.match(re.escape(n) + r"\s*:", s.split(" · ")[-1]) for n in names):
             bad.append(f"starts with a name and a colon: {s}")
-        if re.search(r"\(\s*[-+▲▼]?\d", s):
+        # brackets only in the follow-on list ("Because of that, orders (539) ... also fell.") and for the
+        # comparison month in Data to fix ("46 orders are still missing from POS (62 in October).")
+        rest = re.sub(r"\((?:₹?[\d.,]+(?: L| Cr)?%?) in [A-Z][a-z]+(?: \d{4})?\)", "", s)
+        if re.search(r"\(\s*[-+▲▼]?\d", rest) and not re.match(r"(?:.* · )?(?:Because of that|So did)\b", s):
             bad.append(f"number in brackets: {s}")
     return bad
 

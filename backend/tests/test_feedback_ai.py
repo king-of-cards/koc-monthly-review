@@ -166,7 +166,8 @@ def test_input_is_the_computed_summary_without_people_or_targets(data):
     assert sales["lowest_in_last_6_months"] == "₹83.9 L (November 2026)"
     assert sales["plain_sentence"] == ("Store Sales went down to ₹83.9 L in November, from ₹1.24 Cr in October. "
                                        "That's the lowest since September.")
-    assert sales["this_month_sentence"] == "In November, store Sales came to ₹83.9 L. That's the lowest since September."
+    assert sales["this_month_sentence"] == "In November, store Sales came to ₹83.9 L."      # no highs or lows
+    assert sales["card_context"] == "That's the lowest since September."
     assert shop["kpis"][1]["out_of_every_100"] == "46" and shop["kpis"][1]["value"] == "46%"
     assert "six_months" not in sales and "flags" not in sales          # under 6 months of data: no "6-month low"
     assert sales["high_low_since"].startswith("lowest since ")
@@ -590,15 +591,14 @@ def test_correct_trend_from_the_input_is_accepted(data):
     att = next(k for d in inp["departments"] for k in d["kpis"] if k["kpi"] == "Staff leaving %")
     assert att["rising_or_falling"] == "falling for 2 months (every month since September)"
     a = answer()
-    a["sections"]["HR"]["went_well"] = ["Staff leaving % is 8.1%, improving 2 months in a row.",
-                                        "Staff leaving % has been falling for 2 months."]
+    a["sections"]["HR"]["went_well"] = [f"Fewer staff left: 8.1% of the team. {att['card_context']}"]
     fb, prompts = run_seq(data, [a])
     assert fb["source"].startswith("gemini") and len(prompts) == 1
 
 
 def test_the_prompt_has_no_targets_and_reserves_trend_words():
-    assert "ONLY about a number whose input has a rising_or_falling value" in " ".join(ai.SYSTEM.split())
-    assert "highest / lowest in N months" in ai.SYSTEM and "There are no targets" in ai.SYSTEM
+    assert "write them ONLY as the number's card_context says them, word for word" in " ".join(ai.SYSTEM.split())
+    assert "There are no targets" in ai.SYSTEM
     assert 'Never write "target", "goal", "on track", "off track" or "missed"' in " ".join(ai.SYSTEM.split())
     assert "never name staff" in ai.SYSTEM
 
@@ -771,8 +771,99 @@ def test_the_this_month_only_version_must_not_compare():
 def test_a_claim_without_the_numbers_name_is_checked_against_the_number_it_wrote(data):
     inp = ai.build_input(data, analyze_period(data, 2, 2, "prev"))
 
-    def only(*lines):
-        return ai.check_wording({"this_month_only": {"in_30_seconds": [" ".join(lines)], "sections": {}}}, inp)
-    assert only("Our stores sold ₹83.9 L in November.", "That's the lowest since September.") == []
-    bad = only("Our stores sold ₹83.9 L in November.", "That's the highest in 6 months.")
-    assert len(bad) == 1 and "Store Sales" in bad[0] and "not a high" in bad[0]
+    def quick(*lines):
+        return ai.check_wording({"in_30_seconds": [" ".join(lines)]}, inp)
+    assert quick("Our stores sold less: ₹83.9 L in November.", "That's the lowest since September.") == []
+    bad = quick("Our stores sold less: ₹83.9 L in November.", "That's the highest in 6 months.")
+    assert any("Store Sales" in b and "not a high" in b for b in bad)
+
+
+# ---------- feedback polish ----------
+CARD_INP = {"departments": [{"department": "Store Sales (POS)", "kpis": [
+    {"kpi": "Conversion rate", "better_when": "higher", "value": "44%", "out_of_every_100": "44",
+     "write_share_as": "44 out of every 100", "plain_sentence": "x",
+     "card_context": "That's the highest in 7 months. It has improved every month since June."},
+    {"kpi": "Budget captured %", "better_when": "higher", "value": "56%", "out_of_every_100": "56",
+     "write_share_as": "56 out of every ₹100", "plain_sentence": "x"}]}]}
+
+
+def card(*sentences, where="in_30_seconds"):
+    fb = {where: [" ".join(sentences)]} if "." not in where else \
+        {"this_month_only": {"in_30_seconds": [" ".join(sentences)], "sections": {}}}
+    return ai.card_problems(fb, CARD_INP)
+
+
+def test_highs_lows_and_runs_must_be_the_cards_words():
+    assert card("More visitors bought something: 44 out of every 100.",
+                "That's the highest in 7 months. It has improved every month since June.") == []
+    assert len(card("More visitors bought something.", "That's the highest in 6 months.")) == 1
+    assert len(card("Conversion has risen for 5 months.")) == 1
+    assert len(card("A 6-month high for conversion.")) == 1
+
+
+def test_the_this_month_only_version_has_no_highs_lows_or_runs():
+    bad = card("44 out of every 100 visitors bought.", "That's the highest in 7 months.", where="this_month_only.x")
+    assert len(bad) == 1 and "this-month-only" in bad[0]
+
+
+def test_a_money_share_is_out_of_every_rupee_100_and_no_general_action():
+    assert card("We turned 56 out of every ₹100 of the budget into orders.") == []
+    assert any("₹100" in b for b in card("We turned 56 out of every 100 of the budget into orders."))
+    fb = {"needs_work": [{"text": "Orders fell.", "action": "Ask the Store manager what changed since October."}]}
+    assert any("what changed" in b for b in ai.card_problems(fb, CARD_INP))
+
+
+def test_the_input_has_card_context_share_wording_and_follow_on(data):
+    data["depts"][0]["follow_on"] = [{"cause": "store_sales", "effects": ["delivered_%"], "action": "Look at footfall."}]
+    inp = ai.build_input(data, analyze_period(data, 2, 2, "prev"))
+    shop = next(d for d in inp["departments"] if d["department"] == "Shop")
+    delivered = next(k for k in shop["kpis"] if k["kpi"] == "Delivered %")
+    assert delivered["write_share_as"] == "46 out of every 100"
+    assert shop["follow_on"] == [{"cause": "Store Sales", "effects": ["Delivered %"], "action": "Look at footfall.",
+                                  "write_as": "Store Sales went down to ₹83.9 L in November, from ₹1.24 Cr in October. "
+                                              "That's the lowest since September. Because of that, delivered (46%) also fell."}]
+    assert "card_context" in ai.SYSTEM and "follow_on" in ai.SYSTEM
+
+
+def test_separate_ai_items_for_a_follow_on_group_are_put_back_together():
+    group = {"dept": "Shop", "list": "needs_work", "text": "Walk-ins fell to 1,132. Because of that, orders (539) also fell.",
+             "action": "Check footfall.", "cause": ("walk-ins", ["1,132"]), "effects": [("orders", ["539"])]}
+    fb = {"went_well": [], "needs_work": [{"text": "Shop · Walk-ins fell to 1,132.", "action": "A"},
+                                          {"text": "Shop · Sales fell.", "action": "B"},
+                                          {"text": "Shop · Orders fell to 539.", "action": "C"}],
+          "sections": {"Shop": {"went_well": [], "needs_work": [{"text": "Orders fell to 539.", "action": "C"}]}}}
+    notes = ai.regroup(fb, {"_mentions": {"groups": [group]}})
+    assert fb["needs_work"] == [{"text": "Shop · " + group["text"], "action": "Check footfall."},
+                                {"text": "Shop · Sales fell.", "action": "B"}]
+    assert fb["sections"]["Shop"]["needs_work"] == [{"text": group["text"], "action": "Check footfall."}]
+    assert len(notes) == 2
+    # an AI item that already groups them is kept
+    fb2 = {"needs_work": [{"text": "Walk-ins fell to 1,132. Because of that, orders (539) also fell.", "action": "X"}],
+           "sections": {}}
+    assert ai.regroup(fb2, {"_mentions": {"groups": [group]}}) == [] and fb2["needs_work"][0]["action"] == "X"
+
+
+def test_the_this_month_only_summary_is_put_in_order_of_importance():
+    inp = {"departments": [{"department": "Amazon", "importance": 8, "kpis": [{"kpi": "A", "value": "14"}]},
+                           {"department": "Store", "importance": 1, "kpis": [{"kpi": "W", "value": "1,132"}]},
+                           {"department": "Logistics", "importance": 4, "kpis": [{"kpi": "D", "value": "5.6 days"}]}]}
+    only = {"in_30_seconds": ["We got 14 orders on Amazon.", "Parcels took 5.6 days.", "1,132 people visited.",
+                              "Records are being fixed."]}
+    assert ai.order_by_importance(only, inp)
+    assert only["in_30_seconds"] == ["1,132 people visited.", "Parcels took 5.6 days.", "We got 14 orders on Amazon.",
+                                     "Records are being fixed."]
+
+
+def test_a_rule_line_already_written_word_for_word_is_not_added_again():
+    rules = {"went_well": [], "needs_work": [{"text": "D · Visits fell: 16 visited a store.", "action": ""}],
+             "sections": {}, "_mentions": {"went_well": [], "needs_work": [("odd name", ["16%"])]}}
+    fb = {"went_well": [], "needs_work": [{"text": "D · Visits fell: 16 visited a store.", "action": ""}], "sections": {}}
+    assert ai.add_missing(fb, rules, {"departments": []}) == [] and len(fb["needs_work"]) == 1
+
+
+def test_a_rule_line_whose_first_sentence_the_ai_wrote_is_not_added_again():
+    rules = {"went_well": [], "needs_work": [{"text": "D · Visits fell to 16 out of 100. That's the lowest in 7 months.",
+                                              "action": ""}],
+             "sections": {}, "_mentions": {"went_well": [], "needs_work": [("odd name", ["16%"])]}}
+    fb = {"went_well": [], "needs_work": [{"text": "D · Visits fell to 16 out of 100.", "action": ""}], "sections": {}}
+    assert ai.add_missing(fb, rules, {"departments": []}) == [] and len(fb["needs_work"]) == 1

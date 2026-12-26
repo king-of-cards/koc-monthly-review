@@ -64,7 +64,7 @@ Over view page.
 | AOV | Average order value | `store_aov` | Sales value |
 | Delivered % | WhatsApp messages delivered % | `store_wa_delivered_pct` | Follow-ups |
 | Net Total Converted Value | Sales from WhatsApp campaigns | `store_wa_sales` | Follow-ups |
-| POS to GMB conv% | Google listing → walk-in % | `store_gmb_walkin_pct` | Google listing |
+| POS to GMB conv% | Out of every 100 people who found us on Google, how many visited (was "Google listing → walk-in %" until Dec 2026) | `store_gmb_walkin_pct` | Google listing |
 | Photographer's conversion | Photographer referrals converted | `store_photo_converted` | Follow-ups |
 | Total Abandoned Carts | Abandoned online carts | `store_carts` | Follow-ups |
 
@@ -87,13 +87,13 @@ New in Store Sales:
 | Walk-ins not attended (measure `Non Interaction`) | `store_walkins_not_attended` | Footfall & conversion |
 | Printing sales | `store_printing_sales` | Sales value |
 | Other sales | `store_other_sales` | Sales value |
-| Customer budget | `store_customer_budget` | Sales value |
+| Budget customers planned to spend (was "Customer budget" until Dec 2026) | `store_customer_budget` | Sales value |
 | Budget won | `store_budget_won` | Sales value |
 | Budget captured % | `store_budget_captured` | Sales value |
 | Cards ordered (measure `Converted Quantity (Stw)`; was "Cards quantity ordered" from `Quantity db` until Dec 2026) | `store_cards_ordered` | Sales value |
 | Cards on POS orders *(part: Quantity db, for the verify.md check)* | `store_cards_quantity_db` | |
-| Google profile count | `store_gmb_profile_count` | Google listing |
-| Google listing walk-ins | `store_gmb_walkins` | Google listing |
+| Times our Google listing was seen (was "Google profile count" until Dec 2026) | `store_gmb_profile_count` | Google listing |
+| Visits from Google (was "Google listing walk-ins" until Dec 2026) | `store_gmb_walkins` | Google listing |
 | Carts awaiting reply | `store_carts_awaiting` | Follow-ups |
 | Carts – not interested | `store_carts_not_interested` | Follow-ups |
 | Carts converted | `store_carts_converted` | Follow-ups |
@@ -109,7 +109,7 @@ New in Store Sales:
 | Missing orders with reason given ("Reason updated") | `store_missing_with_reason` | Data housekeeping |
 | Missing orders awaiting reason ("Reason pending") | `store_missing_awaiting_reason` | Data housekeeping |
 | Orders still to be added ("orders to be added"; until Dec 2026 this key counted missing orders with a blank main reason) | `store_orders_to_add` | Data housekeeping |
-| Cancelled orders ("Count of Cancelled"; replaces "Cancellations without reason", `store_cancellations_no_reason`) | `store_cancelled_orders` | Data housekeeping |
+| Cancelled orders ("Count of Cancelled"; replaces "Cancellations without reason", `store_cancellations_no_reason`) | `store_cancelled_orders` | Data housekeeping (information since Dec 2026: shown in the details, not under Data to fix) |
 | Orders with wrong order ID | `store_wrong_order_ids` | Data housekeeping |
 | Walk-ins with lead source missing (%) | `store_lead_source_missing` | Data housekeeping |
 | Walk-ins with budget band blank (%) | `store_budget_band_blank` | Data housekeeping |

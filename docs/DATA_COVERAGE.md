@@ -18,7 +18,7 @@ What it changes on the dashboard:
 Notes:
 
 - *0 in every month before …*: a count that is 0 for months before its first real value. The source
-  probably did not record it yet (for example, Google listing walk-ins before May 2026).
+  probably did not record it yet (for example, visits from Google before May 2026).
 - *today's value only*: a snapshot (for example, Card text awaiting approval) is recorded only when
   the run is within 3 days of the month's end, so a later run has no month for it.
 - Sales Calls (Callyzer) starts in Nov 2026, so every Sales Calls number is in its first month of data.
