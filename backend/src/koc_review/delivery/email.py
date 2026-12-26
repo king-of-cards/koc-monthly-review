@@ -95,7 +95,13 @@ def run_words(m: dict | None) -> str:
 def kpi_rows(dept: dict, rd: dict) -> list[tuple[dict, dict]]:
     """The department's visible numbers with their results, headline numbers first."""
     pairs = [(k, r) for k, r in zip(dept["kpis"], rd["kpis"]) if not k.get("hidden")]
-    return sorted(pairs, key=lambda kr: not kr[0].get("headline"))
+    return sorted(pairs, key=lambda kr: not is_headline(*kr))
+
+
+def is_headline(k: dict, r: dict) -> bool:
+    """A headline number with a value for the month (with no data it is listed with the rest, like the
+    dashboard, which moves it to the details)."""
+    return bool(k.get("headline")) and r.get("value") is not None and not k.get("unavailable")
 
 
 def _val(k: dict, v: float | None) -> str:
@@ -218,7 +224,7 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
             word = _word(r)
             more = " · ".join(extras(r, b, data["months_full"], k.get("housekeeping")))
             ly = f"Same month last year: {_val(k, r['ly'])}" if r.get("ly") is not None else ""
-            if k.get("headline"):
+            if is_headline(k, r):
                 todo = (f"<br><span style=\"font-size:12px\"><b>What to do:</b> {_e(k['action'])}</span>"
                         if r["state"] == "worse" and k.get("action") else "")
                 tip = f"<br><span style=\"font-size:12px;color:#8a909c\">{_e(k['tip'])}</span>" if k.get("tip") else ""
@@ -304,10 +310,10 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         lines += ["", f"{d['name']}: {s['verdict']} ({summary_text(s)})"]
         for k, r in kpi_rows(d, rd):
             word = _word(r)
-            text = f"  {'*' if k.get('headline') else '-'} {k['name']}: {_val(k, r['value'])} – "
+            text = f"  {'*' if is_headline(k, r) else '-'} {k['name']}: {_val(k, r['value'])} – "
             text += f"{word}. " if word else ""
             text += compare_words(k, r, label)
-            if k.get("headline"):
+            if is_headline(k, r):
                 text += "".join(f". {x}" for x in extras(r, res["to"], data["months_full"], k.get("housekeeping")))
                 if r.get("ly") is not None:
                     text += f". Same month last year: {_val(k, r['ly'])}"

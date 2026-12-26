@@ -52,11 +52,20 @@
 #                 {kpi: <key> or [<key>, ...] (summed), label, note}  other fetched KPIs (last 3 months).
 #                 A gap of ±1 (counts) or ±0.5%, whichever is larger, is allowed (tolerance_pct widens it);
 #                 info: true = always shown as info, never flagged. A ratio is checked when both parts are.
+#                 A check with a different query from ours (another measure, or a count / sum on the raw
+#                 table) is a second source: when it agrees the number shows ✓; when it disagrees, ⚠.
+#   no_second_source: searched for a second source and found none: what was looked at (verify.md, reading list)
+#   read_at:      the visual / card to read on the report page (reading list for hand checks)
 # Segments (small tables cut by one column, e.g. per branch): key, name, page, block, by, columns
 #   [{key, name, measure | column | dax | ratio: [num key, den key], format, filter}], people (names:
 #   dashboard only, never sent to the AI), top + others (roll the rest up), sort_by, rank_by, rank_min,
 #   movers_by, blank_label, hide_until_filled (left off the dashboard while every `by` value is blank).
-# Department options: data_starts: YYYY-MM-DD (the source's first month is shown as partial), note
+#   adds_up_to [{column, kpi, rule: equal | at_most}]: the month's rows must add up to the KPI (a
+#   consistency check). Breakdowns: adds_up_to: <KPI key>.
+# Department options: data_starts: YYYY-MM-DD (the source's first month is shown as partial), note,
+#   totals: [{label, total: <KPI key> or a number (1 = 100%), parts: [keys], allow: [keys], note}]: consistency
+#   checks run every month (verify.md shows a failure at the top). allow = parts that may make up a gap. A number
+#   in a total that adds up exactly, where every other number is ✓, shows ✓ "confirmed by totals".
 #
 # Rules: never row-level data (HR and POS hold Aadhaar, salary, phone numbers): only aggregates.
 #        No measures that depend on today's date (Current/Previous Month/Week/Day, Growth %).
@@ -113,6 +122,11 @@ departments:
     measure: Total Cancelled Orders 1
     direction: lower
     steady_pct: 25
+    check:
+      label: "Raw rows: Main sheet with Status = Cancelled"
+      column: {table: Main sheet, agg: count_rows}
+      filter: [{column: "Main sheet[Status]", value: Cancelled}]
+      note: "A count of the order rows themselves, not the report's measure."
   - name: Orders returned undelivered
     key: amazon_rto
     tip: Amazon orders that came back to us undelivered.
@@ -120,6 +134,11 @@ departments:
     measure: RTO
     direction: lower
     steady_pct: 25
+    check:
+      label: "Raw rows: Status = Shipped - Returned / Returning to Seller"
+      column: {table: Main sheet, agg: count_rows}
+      filter: [{column: "Main sheet[Status]", op: in, value: [Shipped - Returned to Seller, Shipped - Returning to Seller]}]
+      note: "Returned to seller plus still returning (Nov 2026: 2 + 1)."
   - name: Delivered order value
     key: amazon_delivered_value
     headline: true
@@ -162,6 +181,10 @@ departments:
     format: days
     direction: lower
     combine: average
+    check:
+      label: "Recount: booking date to delivery date, delivered shipments"
+      dax: "AVERAGEX(FILTER(MASTER, NOT ISBLANK(MASTER[Delivery date])), DATEDIFF(MASTER[Booking date], MASTER[Delivery date], DAY))"
+      note: "Worked out from the two dates instead of the Delivery period column."
   - name: Shipments returned %
     key: logistics_rto_pct
     tip: Share of shipments that came back undelivered.
@@ -213,6 +236,8 @@ departments:
     column: {table: RTO shipment, agg: count_rows}
     date_column: "RTO shipment[Booking date]"
     hidden: true
+    no_second_source: "returns are only in the 'RTO shipment' table (MASTER and the courier tables have no return status)"
+    read_at: "a count of 'RTO shipment' rows (no card on Page 1)"
   - name: Shipping cost
     key: logistics_shipping_cost
     column: {table: MASTER, column: Amount, agg: sum}
@@ -245,6 +270,14 @@ departments:
     page: Page 1
     by: "MASTER[Courier name]"
     column: {table: MASTER, agg: count_rows}
+    adds_up_to: logistics_shipments
+  totals:
+  - label: Domestic + international shipments = shipments
+    total: logistics_shipments
+    parts: [logistics_shipments_domestic, logistics_shipments_international]
+  - label: Domestic + international shipping cost = shipping cost
+    total: logistics_shipping_cost
+    parts: [logistics_shipping_cost_domestic, logistics_shipping_cost_international]
 
 # ---------------------------------------------------------------- Production Workflow
 - name: Production Workflow
@@ -272,32 +305,49 @@ departments:
     filter:                                   # finished by the month's end (a job's last change is its completion)
     - {column: "wf_workflow_instances[status]", value: COMPLETED}
     - {column: "wf_workflow_instances[last_modified_date]", op: before_month_end}
-    confirm: true
-    note: "Counts jobs (one per line item), so it can be higher than orders received. Power BI's card counts today's status (Nov 2026: 794 on 24 Dec); this counts jobs finished by the month's end (570), so December work is not in November."
-  - name: Jobs in progress at month end
+    check:
+      label: "Step history: moved into an end step before the month's end"
+      dax: >-
+        COUNTROWS(FILTER(wf_workflow_instances, wf_workflow_instances[status] = "COMPLETED"
+        && CALCULATE(MAX(wf_step_movements[moved_at]), FILTER(ALL(wf_step_movements),
+        wf_step_movements[workflow_instance_id] = EARLIER(wf_workflow_instances[id])
+        && wf_step_movements[to_step_id] IN CALCULATETABLE(VALUES(wf_steps[id]), ALL(wf_steps), wf_steps[is_end_step] = "1"))) < __end))
+      note: "The step history (wf_step_movements) dates each job's move into a final step: Nov 2026 570 by 30 Nov and 228 in December, the same split as last_modified_date."
+    note: "Counts jobs (one per line item), so it can be higher than orders received. Power BI's card counts today's status (Nov 2026: 798 on 26 Dec); this counts jobs finished by the month's end (570), confirmed by the step history."
+  - name: Jobs still in progress
     key: production_jobs_in_progress
-    tip: Jobs from the month's orders that were still being worked on at the month's end.
+    tip: Jobs from the month's orders that are still being worked on today (the report's own definition).
+    how: "Jobs from orders created in {month_full} whose status is in progress, as of {today} (the report's own card)."
     page: Main Dashboard
-    # in progress today, plus the ones finished or cancelled only after the month ended
-    dax: >-
-      CALCULATE(COUNTROWS(wf_workflow_instances), wf_workflow_instances[status] = "IN_PROGRESS")
-      + CALCULATE(COUNTROWS(wf_workflow_instances), wf_workflow_instances[status] IN {"COMPLETED", "CANCELLED"},
-      wf_workflow_instances[last_modified_date] >= __end)
+    # The report's definition (today's status). A month-end count needs the date each job was cancelled,
+    # and the step history has none (a cancelled job gets no step move; only last_modified_date changes).
+    column: {table: wf_workflow_instances, agg: count_rows}
+    filter: [{column: "wf_workflow_instances[status]", value: IN_PROGRESS}]
     direction: lower
-    confirm: true
-    note: "Power BI's card counts today's status (Nov 2026: 42 on 24 Dec); this counts what was still open on the month's last day."
+    check:
+      label: "Line items' workflow status: in progress or assigned"
+      column: {table: line_item_workflow_mapping, agg: count_rows}
+      filter: [{column: "line_item_workflow_mapping[status]", op: in, value: [IN_PROGRESS, ASSIGNED]}]
+      note: "The status on line_item_workflow_mapping, a different table from wf_workflow_instances."
+    note: "Today's status, as on the report's card. It was 'in progress at the month's end' (279), but that needs the date each job was cancelled, and the step history doesn't record cancellations."
   - name: Jobs cancelled
     key: production_jobs_cancelled
     headline: true
     action: "Cancelled jobs are wasted work. Find out why they were cancelled."
-    tip: Jobs from the month's orders that were cancelled by the month's end.
+    tip: Jobs from the month's orders that have been cancelled (the report's own definition).
+    how: "Jobs from orders created in {month_full} whose status is cancelled, as of {today} (the report's own card)."
     page: Main Dashboard
+    # The report's definition (today's status): the step history has no cancellation date, so "cancelled by
+    # the month's end" (84 for Nov 2026) rested on last_modified_date alone.
     column: {table: wf_workflow_instances, agg: count_rows}
-    filter:
-    - {column: "wf_workflow_instances[status]", value: CANCELLED}
-    - {column: "wf_workflow_instances[last_modified_date]", op: before_month_end}
+    filter: [{column: "wf_workflow_instances[status]", value: CANCELLED}]
     direction: lower
-    note: "Power BI's card counts today's status (Nov 2026: 97 on 24 Dec); this counts cancellations made by the month's end (84)."
+    check:
+      label: "Line items' workflow status: cancelled"
+      column: {table: line_item_workflow_mapping, agg: count_rows}
+      filter: [{column: "line_item_workflow_mapping[status]", value: CANCELLED}]
+      note: "The status on line_item_workflow_mapping, a different table from wf_workflow_instances."
+    note: "Today's status, as on the report's card (Nov 2026: 97). 'Cancelled by the month's end' (84) needed a cancellation date, which the step history doesn't record."
   - name: Average turnaround time
     key: production_turnaround_days
     headline: true
@@ -309,17 +359,31 @@ departments:
     format: days
     direction: lower
     combine: average
+    confirm: true
+    check:
+      label: "Recount: step time minus the order's created time, same step moves"
+      dax: >-
+        AVERAGEX(FILTER(wf_step_movements, NOT ISBLANK(wf_step_movements[Order Created Time Difference (Days)])),
+        (wf_step_movements[moved_at] - MINX(FILTER(ALL(order_line_items), order_line_items[order_id] = EARLIER(wf_step_movements[orders])),
+        order_line_items[created_at])) * 1)
+      filter: [{column: "wf_step_movements[moved_at]", op: before_month_end}]
+      note: "Rebuilt from the timestamps for the same step moves; it doesn't match the column."
+    note: "The 'Order Created Time Difference (Days)' column is filled for only about 1 step move in 9 (767 of 7,093 for Nov 2026), and rebuilding it from the timestamps gives 2.3 days, not 1.9: ask how the column is worked out."
   - name: Average delay in placing orders
     key: production_order_delay_days
     tip: Average days between the order date and when it was entered for production.
     page: Delay in order placed
-    column: {table: order_line_items, column: Day Difference, agg: average}
+    # Not the report's [Day Difference]: that column is TODAY() - order date (the order's age), so the old
+    # value (40.3 days for Nov 2026) was the days from each order to the refresh (26-55), not a delay.
+    dax: "AVERAGEX(order_line_items, DATEDIFF(order_line_items[order_date], order_line_items[Created date only], DAY))"
     format: days
     direction: lower
     combine: average
     date_column: "order_line_items[order_date]"
-    date_guessed: true
+    date_guessed: false
     confirm: true
+    no_second_source: "the report's only figure, [Day Difference], is the order's age today, not this delay"
+    note: "Fixed: the report's Day Difference column is today minus the order date (Nov 2026: 26 to 55 days, median 41, 79% over 30 days, all from the order's age), not a delay. Now: order date to the day it was entered (0 days for Nov 2026; 56 of 5,515 line items since May differ). Confirm with Production that this is the delay they mean."
   - name: Card text awaiting approval
     key: production_matter_pending
     tip: Printing jobs waiting for the customer to approve the card text. Recorded only when the review runs in the first 3 days after the month ends.
@@ -405,9 +469,13 @@ departments:
     direction: lower
     steady_pct: 25
     check:
-      page: "Over view "
+    - page: "Over view "
       label: Non Interaction (Walkins over view table)
       measure: Non Interaction
+      date_column: "Date Dimension[Date]"
+    - label: "Raw rows: walk-ins with Interaction exist = No"
+      column: {table: spin_customer, agg: count_rows}
+      filter: [{column: "spin_customer[Interaction exist]", value: "No"}]
       date_column: "Date Dimension[Date]"
   # ---- Sales value (Main Dashboard)
   - name: Store sales (₹)
@@ -439,6 +507,12 @@ departments:
     block: Sales value
     column: {table: spin_interaction_outcome, column: Printing order value, agg: sum}
     format: currency
+    check:
+      label: "Order value of entries flagged Printing = Yes"
+      column: {table: spin_interaction_outcome, column: Order value from db, agg: sum}
+      filter: [{column: "spin_interaction_outcome[Printing]", value: "Yes"}]
+      date_column: "Date Dimension[Date]"
+      note: "Nov 2026: entries flagged Printing = Yes total 52,96,329, while the Printing order value column gives 51,98,679 (21,052 of it on entries flagged No). A third column, Printing value db, gives 21,75,588. Which one the store means by printing sales needs confirming."
   - name: Other sales
     key: store_other_sales
     tip: Store sales of orders without printing (printing + other = store sales).
@@ -446,6 +520,7 @@ departments:
     block: Sales value
     measure: Non printing orders
     format: currency
+    no_second_source: "[Non printing orders] is store sales minus the Printing order value column (equal to the rupee for Nov 2026), so it is only as right as printing sales"
   - name: Customer budget
     key: store_customer_budget
     tip: What walk-ins said they would spend on cards (their full potential budget).
@@ -454,9 +529,12 @@ departments:
     measure: Full Potential Budget
     format: currency
     check:
-      page: "Over view "
+    - page: "Over view "
       label: Full Potential Budget (Conversion over view table)
       measure: Full Potential Budget
+      date_column: "Date Dimension[Date]"
+    - label: "Raw sum: each walk-in's own budget (Full Potential Budget (indivual))"
+      column: {table: spin_customer, column: Full Potential Budget (indivual), agg: sum}
       date_column: "Date Dimension[Date]"
   - name: Budget won
     key: store_budget_won
@@ -466,9 +544,14 @@ departments:
     measure: Converted Budget
     format: currency
     check:
-      page: "Over view "
+    - page: "Over view "
       label: Converted Budget (Conversion over view table)
       measure: Converted Budget
+      date_column: "Date Dimension[Date]"
+    - label: "Raw sum: own budget of walk-ins with an order (converted = 1)"
+      dax: >-
+        SUMX(FILTER(spin_customer, CALCULATE(COUNTROWS(spin_interaction_outcome), spin_interaction_outcome[converted] = "1") > 0),
+        spin_customer[Full Potential Budget (indivual)])
       date_column: "Date Dimension[Date]"
   - name: Budget captured %
     key: store_budget_captured
@@ -512,6 +595,8 @@ departments:
     column: {table: GMB, column: Count, agg: sum}
     date_column: "GMB[Date]"
     date_guessed: false
+    no_second_source: "GMB[Count] is the only source (no measure; by GMB[Date] and by Date Dimension GMB it is the same rows)"
+    read_at: "the GMB page's profile count total"
   - name: Google listing walk-ins
     key: store_gmb_walkins
     tip: Walk-ins counted alongside the Google listing figures.
@@ -520,6 +605,18 @@ departments:
     measure: Netwalkin POS
     date_column: "GMB[Date]"
     date_guessed: false
+    no_second_source: "no other figure gives the same count: all walk-ins (Gross walkins) and the GMB table's 'Branch wise netwalkin' column differ (shown for information)"
+    read_at: "the GMB page's Netwalkin POS total"
+    check:
+    - label: "All walk-ins (Gross walkins, every branch)"
+      measure: Gross walkins
+      date_column: "Date Dimension[Date]"
+      info: true
+      note: "Includes walk-ins the GMB branch list doesn't cover, so a few more than the Google listing walk-ins."
+    - label: "GMB table's Branch wise netwalkin column"
+      column: {table: GMB, column: Branch wise netwalkin, agg: sum}
+      info: true
+      note: "A typed-in column of the GMB sheet; it doesn't match the POS count."
   - name: Google listing → walk-in %
     key: store_gmb_walkin_pct
     tip: Out of every 100 Google listing views, how many became walk-ins.
@@ -692,6 +789,12 @@ departments:
     date_guessed: false
     direction: neutral
     confirm: true
+    read_at: "the Bite speed Analytics page's enquiry total, with its date slicer on Submission Date"
+    check:
+      label: "All rows (submissions saved twice count twice)"
+      column: {table: Segregated, agg: count_rows}
+      info: true
+      note: "Nov 2026: 2,888 rows, 2,884 distinct submissions, 2,881 rows with a phone number, 2,880 distinct submission times. Which one the page's card shows can't be seen through the API: read it by hand."
     note: "Counts distinct submissions (time + pincode, event date, quantity, location, language, printing): Nov 2026 has 2,888 rows, 4 of them repeats. The table holds 9,661 rows in all (Jul–Dec 2026); its SL No runs only to 2,096 because it stops being filled in late Sep. Check against the Bite speed page."
   # ---- Data housekeeping (Alert report): action items, never trends
   # ---- Alert report (Backend created date = Order Summary Table[Created Date]; the page counts the
@@ -785,6 +888,7 @@ departments:
       NOT spin_interaction_outcome[additional_order_no_2] IN ALL(order_order[id])))
     direction: lower
     housekeeping: true
+    no_second_source: "no card or measure counts wrong order numbers; it compares the POS entries with the order system"
   - name: Walk-ins with lead source missing (%)
     key: store_lead_source_missing
     tip: Share of walk-ins where "how did you hear about us" is blank or NA.
@@ -815,11 +919,26 @@ departments:
     key: store_walkins_lead_missing
     dax: 'CALCULATE([Gross walkins], LEN(spin_customer[referral_source]) = 0 || spin_customer[referral_source] = "NA")'
     hidden: true
+    no_second_source: "the lead-source table's blank and NA rows are the same measure, so they can't confirm it"
   - name: Walk-ins with budget band blank
     key: store_walkins_budget_blank
     measure: Gross walkins
     filter: [{column: "spin_customer[estimated_budget_per_card]", op: blank}]
     hidden: true
+    no_second_source: "the budget-band table's blank row is the same measure, so it can't confirm it"
+  totals:
+  - label: Customers who ordered + walk-ins who didn't order = walk-ins
+    total: store_walkins
+    parts: [store_customers_ordered, store_walkins_not_ordered]
+    allow: [store_walkins_not_attended]
+    note: "Walk-ins not attended (no staff interaction) may make up the gap."
+  - label: Printing sales + other sales = store sales
+    total: store_sales
+    parts: [store_printing_sales, store_other_sales]
+    note: "Other sales ([Non printing orders]) is defined as store sales minus printing sales, so this always adds up; it confirms other sales once printing sales is confirmed."
+  - label: Reason given + awaiting reason + still to be added = orders missing in POS
+    total: store_orders_missing_in_pos
+    parts: [store_missing_with_reason, store_missing_awaiting_reason, store_orders_to_add]
   segments:
   - key: store_branches
     name: Branches
@@ -832,6 +951,10 @@ departments:
     rank_min: {column: walkins, min: 20}
     movers_by: store_sales
     tip: Each store's walk-ins, customers who ordered, conversion rate and sales.
+    adds_up_to:
+    - {column: walkins, kpi: store_walkins}
+    - {column: customers_ordered, kpi: store_customers_ordered}
+    - {column: store_sales, kpi: store_sales}
     columns:
     - {key: walkins, name: Walk-ins, measure: Gross walkins}
     - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
@@ -848,6 +971,9 @@ departments:
     rank_by: conversion_rate
     rank_min: {column: customers_attended, min: 10}
     tip: Per store executive. Conversion rate = customers who ordered ÷ customers attended (the report's "Executive conv %"; verify.md checks it against the two counts).
+    adds_up_to:                               # a customer helped by two executives counts for both
+    - {column: customers_attended, kpi: store_walkins, rule: at_most}
+    - {column: store_sales, kpi: store_sales}
     columns:
     - {key: customers_attended, name: Customers attended, column: {table: spin_customer_interaction, column: customer_id, agg: distinct_count}}
     - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
@@ -863,6 +989,9 @@ departments:
     rank_by: conversion_rate
     rank_min: {column: walkins, min: 20}
     tip: How walk-ins heard about us, and how many of each ordered. Free-text answers outside the top 8 are added up as "Other answers".
+    adds_up_to:
+    - {column: walkins, kpi: store_walkins}
+    - {column: customers_ordered, kpi: store_customers_ordered}
     columns:
     - {key: walkins, name: Walk-ins, measure: Gross walkins}
     - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
@@ -875,6 +1004,9 @@ departments:
     rank_by: conversion_rate
     rank_min: {column: walkins, min: 20}
     tip: Walk-ins by the budget per card they gave (₹), and how many of each ordered.
+    adds_up_to:
+    - {column: walkins, kpi: store_walkins}
+    - {column: customers_ordered, kpi: store_customers_ordered}
     columns:
     - {key: walkins, name: Walk-ins, measure: Gross walkins}
     - {key: customers_ordered, name: Customers who ordered, measure: Converted (customers)}
@@ -888,6 +1020,9 @@ departments:
     sort_by: profile_count
     rank_by: walkin_pct
     tip: "For each branch: Google listing views, walk-ins, and how many views became walk-ins."
+    adds_up_to:
+    - {column: profile_count, kpi: store_gmb_profile_count}
+    - {column: walkins, kpi: store_gmb_walkins}
     columns:
     - {key: profile_count, name: Google profile count, column: {table: GMB, column: Count, agg: sum}}
     - {key: walkins, name: Walk-ins, measure: Netwalkin POS}
@@ -902,8 +1037,14 @@ departments:
     hide_until_filled: true                   # every reason is blank so far (Dec 2026)
     confirm: true
     tip: Bitespeed enquiries by the outcome / reason recorded by the team.
-    columns:
-    - {key: enquiries, name: Enquiries, column: {table: Segregated, agg: count_rows}}
+    adds_up_to:
+    - {column: enquiries, kpi: store_bitespeed_enquiries}
+    columns:                                  # the same distinct-submission count as the KPI (rows saved twice count once)
+    - key: enquiries
+      name: Enquiries
+      dax: >-
+        COUNTROWS(SUMMARIZE(Segregated, Segregated[Submission Date & Time], Segregated[pincode], Segregated[Event Date],
+        Segregated[quantity], Segregated[Lat], Segregated[Long], Segregated[Langauge], Segregated[Printing]))
   page_notes:
   - page: Google sheet replica
     note: raw data, no KPI
@@ -1018,6 +1159,10 @@ departments:
     column: {table: Callyzer, column: Duration (mins), agg: average}
     format: minutes
     combine: average
+    check:
+      label: "Recount from the Duration (hrs) column"
+      dax: "AVERAGE(Callyzer[Duration (hrs)]) * 60"
+      note: "Missed and rejected calls count as 0 minutes in both."
   - name: Incoming calls answered
     key: calls_incoming_answered
     measure: Incoming Calls attended
@@ -1039,6 +1184,8 @@ departments:
     tip: New callers found in the POS with an order.
     page: Unknown numbers analytics
     measure: Converted Present in POS Count
+    no_second_source: "a recount needs the callers' phone numbers, which we never query (a one-off count in Dec 2026 found 21 numbers, not 26: to confirm)"
+    read_at: "the Unknown numbers analytics page's 'Converted present in POS' card"
   - name: Sales from new callers
     key: calls_new_callers_sales
     headline: true
@@ -1047,6 +1194,8 @@ departments:
     page: Unknown numbers analytics
     measure: Order Value from POS (Unknown)
     format: currency
+    no_second_source: "a recount needs the callers' phone numbers, which we never query (a one-off count in Dec 2026 found 6,45,395 counting each number once, not 7,09,940: to confirm)"
+    read_at: "the Unknown numbers analytics page's order value card"
   # Missed call analytics
   - name: Missed calls called back %
     key: calls_callback_pct
@@ -1107,6 +1256,11 @@ departments:
     measure: CTR %
     format: percent
     combine: average
+    check:
+      label: "Recount: link clicks ÷ reach (Master table)"
+      dax: "DIVIDE(SUM(Master[Link Clicks]), SUM(Master[Reach]))"
+      date_column: "Date Dim[Date]"
+      note: "Nov 2026: the organic rows have -2,835 link clicks (a negative number in the sheet), which pulls the rate down slightly; paid ads alone: 2.1%."
   - name: Engagement rate
     key: social_engagement
     tip: Likes, comments and shares as a share of people reached.
@@ -1123,6 +1277,10 @@ departments:
     measure: Profile Visit Rate
     format: percent
     combine: average
+    check:
+      label: "Recount: profile visits ÷ reach (Master table)"
+      dax: "DIVIDE(SUM(Master[Profile visit]), SUM(Master[Reach]))"
+      date_column: "Date Dim[Date]"
   # Reach vs Ads Spend
   - name: People reached by ads
     key: social_paid_reach
@@ -1132,12 +1290,20 @@ departments:
     page: Reach vs Ads Spend
     measure: Paid reach
     verified: true                            # Nov 2026: paid + organic = 17,472,592
+    check:
+      label: "Raw sum: Reach of the Paid rows (Master table)"
+      column: {table: Master, column: Reach, agg: sum}
+      filter: [{column: "Master[Source type]", value: Paid}]
   - name: People reached without ads
     key: social_organic_reach
     tip: People who saw our posts without ads (organic reach).
     page: Reach vs Ads Spend
     measure: Organic reach
     verified: true
+    check:
+      label: "Raw sum: Reach of the Organic rows (Master table)"
+      column: {table: Master, column: Reach, agg: sum}
+      filter: [{column: "Master[Source type]", value: Organic}]
   # Influencer's data
   - name: Influencer spend
     key: social_influencer_spend
@@ -1165,7 +1331,13 @@ departments:
     filter: [{column: "Employee Master Data[Status]", value: Active Employee}]
     direction: neutral
     combine: last
-    note: "Power BI's card filters on today's status (Nov 2026: 83 on 24 Dec, after 3 people left in December); this uses each month's own record (87)."
+    check:
+      label: "Rebuilt from joining and leaving dates (on the rolls on the month's last day)"
+      dax: >-
+        CALCULATE(DISTINCTCOUNT('Employee Master Data'[EmpID]), FILTER(ALL('Employee Master Data'),
+        'Employee Master Data'[JoinDate] < __end && (ISBLANK('Employee Master Data'[EndDate]) || 'Employee Master Data'[EndDate] >= __end)))
+      note: "Joined before the month ended and no end date, or an end date after it. Nov 2026: 87 from JoinDate / EndDate and 87 from Joining date / Last working date. Employee Current Status says 82 of the 87 are active today: 3 left in December, and 2 are marked Not Active with no leaving date (HR to fill in)."
+    note: "Power BI's card filters on today's status (82 on 26 Dec); this uses each month's own record (87), and joining / leaving dates give the same 87."
   - name: Staff leaving %
     key: hr_attrition
     headline: true
@@ -1214,6 +1386,17 @@ departments:
     measure: Early Resigned Employee Count
     direction: lower
     steady_pct: 25
+    no_second_source: "the measure's rule for 'early' isn't visible; people who left in the month within 90 days of joining are shown for information"
+    read_at: "the Risk & Hiring Intelligence page's Early Resigned card"
+    check:
+      label: "Left in the month within 90 days of joining (our guess at 'early')"
+      dax: >-
+        CALCULATE(DISTINCTCOUNT('Employee Master Data'[EmpID]), FILTER('Employee Master Data',
+        NOT ISBLANK('Employee Master Data'[Last working date]) && 'Employee Master Data'[Last working date] >= __start
+        && 'Employee Master Data'[Last working date] < __end
+        && 'Employee Master Data'[Last working date] - 'Employee Master Data'[Joining date] < 90))
+      info: true
+      note: "Nov 2026: 4 within 90 days, 6 within 180 days; the measure gives 1."
   - name: Staff on notice
     key: hr_on_notice
     tip: People serving their notice period.
@@ -1221,8 +1404,17 @@ departments:
     measure: On Notice Period Count
     direction: lower
     combine: last
+    check:
+      label: "That month's staff record: Exit status = On Notice Period"
+      column: {table: Employee Master Data, agg: count_rows}
+      filter: [{column: "Employee Master Data[ExitStatus]", value: On Notice Period}]
+      note: "The month's own record, as Active employees uses. Nov 2026: 2 people on notice in November's record; the measure now gives 0 (it was 1 on 24 Dec), so it seems to follow today's notice dates."
     verified: true                            # Nov 2026: 1
     steady_pct: 25
+  totals:
+  - label: Staff leaving % + staff staying % = 100%
+    total: 1
+    parts: [hr_attrition, hr_retention]
   breakdowns:
   - name: Headcount by department
     page: Workforce Composition
@@ -1230,6 +1422,7 @@ departments:
     column: {table: Employee Master Data, agg: count_rows}
     filter: [{column: "Employee Master Data[Status]", value: Active Employee}]     # that month's record
     combine: last
+    adds_up_to: hr_headcount
     top: 10
   - name: Headcount by branch
     page: Workforce Composition
@@ -1237,6 +1430,7 @@ departments:
     column: {table: Employee Master Data, agg: count_rows}
     filter: [{column: "Employee Master Data[Status]", value: Active Employee}]     # that month's record
     combine: last
+    adds_up_to: hr_headcount
     top: 10
   - name: Headcount by gender
     page: Workforce Composition
@@ -1244,3 +1438,4 @@ departments:
     column: {table: Employee Master Data, agg: count_rows}
     filter: [{column: "Employee Master Data[Status]", value: Active Employee}]     # that month's record
     combine: last
+    adds_up_to: hr_headcount

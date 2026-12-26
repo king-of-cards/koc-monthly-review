@@ -270,12 +270,17 @@ function fbNote(D, b, C, fb) {
   return `<div class="fbnote">Written feedback compares ${esc(monthName(D, b))} with ${esc(with_)}.</div>`;
 }
 
+// A headline number is shown as a headline only when it has a value for the month; with no data (or no
+// source yet) it moves to the details, where it says "No <month> data", and the card says why.
+export const isHeadline = o => !!o.k.headline && o.r.value != null && !o.k.unavailable;
+export const leftOutOfHeadlines = o => !!o.k.headline && !isHeadline(o);
+
 function details(D, d, di, a, M, C, sec, hidden) {
   const parts = [];
   if ((sec.notes || []).length)
     parts.push(`<div class="blk"><h4>Store notes <small>${esc(M.head)}</small></h4><ul class="hk">${sec.notes.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`);
   // blocks: the other numbers, tables and charts, in the department's order
-  const items = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] })).filter(o => !o.k.headline);
+  const items = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] })).filter(o => !isHeadline(o));
   const order = [];
   const add = (key, title, text) => { let g = order.find(x => x.key === key); if (!g) order.push(g = { key, title, text, kpis: [], segs: [], bds: [] }); return g; };
   const blockOf = name => BLOCK_INFO[name] ? add(name, ...BLOCK_INFO[name]) : add("__other", ...OTHER);
@@ -288,7 +293,7 @@ function details(D, d, di, a, M, C, sec, hidden) {
     const body = [];
     let any = false;
     if (g.kpis.length) {
-      const have = g.kpis.filter(o => o.r.value != null);
+      const have = g.kpis.filter(o => o.r.value != null || leftOutOfHeadlines(o));   // a moved headline always shows, with why
       if (have.length) { any = true; body.push(`<div class="nlist">${g.kpis.map(o => row(D, o.k, o.r, M, C)).join("")}</div>`); }
     }
     for (const s of g.segs) {
@@ -324,10 +329,12 @@ export function dataSince(D, a, b, d) {
 function deptCard(D, d, di, a, M, C, fb, hidden) {
   const sm = a.summary;
   const sec = fb ? ((fb.sections || {})[d.name] || {}) : {};
-  const heads = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] })).filter(o => o.k.headline);
+  const all = d.kpis.map((k, ki) => ({ k, r: a.kpis[ki] }));
+  const heads = all.filter(isHeadline), out = all.filter(leftOutOfHeadlines);
   const vc = !sm.judged ? "none" : sm.worse > sm.better ? "bad" : sm.better > sm.worse ? "good" : "same";
   const tiles = heads.length ? `<div class="tiles">${heads.map(o => tile(D, o.k, o.r, M, C, d.owner)).join("")}</div>`
-    : `<div class="nodata">No headline numbers set for this department.</div>`;
+    : `<div class="nodata">${out.length ? `No headline number has ${esc(M.name)} data.` : "No headline numbers set for this department."}</div>`;
+  const leftOut = out.length ? `<div class="muted small">Not in the headlines: ${out.map(o => `${esc(kname(o.k, M))} (${o.k.unavailable ? "no data source yet" : `no ${esc(M.name)} data`})`).join(", ")}. See details.</div>` : "";
   const lists = fb ? threeLists(sec, fb.compared_with) : `<div class="nofb">No written feedback for ${esc(M.name)}.</div>`;
   return `<section class="card dept" id="d${di}">
     <div class="dh"><div><h2>${esc(d.name)}</h2><div class="since">${esc(dataSince(D, a, M.b, d))}</div><div class="muted">${esc(M.head)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
@@ -336,6 +343,7 @@ function deptCard(D, d, di, a, M, C, fb, hidden) {
     ${lists}
     <h3 class="sub">Headline numbers <small>${esc(M.head)}</small></h3>
     ${tiles}
+    ${leftOut}
     ${details(D, d, di, a, M, C, sec, hidden)}
   </section>`;
 }

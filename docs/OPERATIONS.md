@@ -47,6 +47,18 @@ rebuild the files without emailing anyone, add `--no-email`.
   `python -m koc_review checks add --kpi <key> --month YYYY-MM --value <n> --source "<page / card>"`.
   It compares the value with our last fetch and refuses a mismatch (add `--force` to save anyway).
   `python -m koc_review checks list` shows every reading and whether it still counts. Commit the file.
+- **Consistency checks**: numbers that must add up are checked every run (kpis.yaml `totals:` and
+  `adds_up_to:`), for example printing + other sales = store sales, domestic + international = shipments,
+  the Alert report's three counts = missing orders, branch / lead-source / budget-band rows = the month's
+  walk-ins, and every ratio and percentage (between 0% and 100%). A failure is printed as
+  `CONSISTENCY FAILS` in the run log and shown at the top of `verify.md`. A number that adds up exactly
+  with numbers that are all ✓ shows ✓ "confirmed by totals".
+- **Second sources**: `verify.md` lists, for every number without a hand reading, a second way to get it
+  from the same dataset (another measure, or a count / sum on the raw table) and whether it agrees,
+  disagrees (both values) or there is none (`no_second_source:` says what was searched).
+- **Reading list**: `backend/output/confirm/<YYYY-MM>-reading-list.md`, every number still ⚠, grouped by
+  report and page: the key, our value, the visual to read and the exact slicers. One person can read them
+  page by page and save each with `checks add`. Numbers with no data that month are listed apart.
 - **Numbers to confirm**: `backend/output/confirm/<YYYY-MM>-numbers-to-confirm.xlsx`, one sheet per
   department with every ⚠ Not confirmed number, its key, value, how it is counted, why it is not
   confirmed, the columns used and the exact DAX. Send each sheet to the department head. They fill in

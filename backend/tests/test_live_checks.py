@@ -40,7 +40,7 @@ def test_the_new_live_checks_are_configured():
     want = {"store_customer_budget": "Full Potential Budget", "store_budget_won": "Converted Budget",
             "store_walkins_not_ordered": "Not Converted count", "store_walkins_not_attended": "Non Interaction"}
     for key, measure in want.items():
-        (c,) = pos.kpi(key).checks
+        c = pos.kpi(key).checks[0]
         assert c["measure"] == measure and c["page"] == "Over view " and c["date_column"] == "Date Dimension[Date]"
 
 

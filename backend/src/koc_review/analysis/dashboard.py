@@ -55,8 +55,10 @@ def hidden_blocks(data: dict, b: int) -> list[str]:
             t = BLOCK_TITLES.get(block, OTHER_TITLE)
             groups.setdefault(t, []).append(has)
         for k in d["kpis"]:
-            if not k.get("headline"):
-                put(k.get("block") or k.get("page"), period_value(k, b, b)["value"] is not None)
+            has = period_value(k, b, b)["value"] is not None
+            if not k.get("headline") or not has or k.get("unavailable"):   # a headline with no data is in the details
+                # the dashboard always lists a moved headline (with why), so its block is shown
+                put(k.get("block") or k.get("page"), (has and not k.get("unavailable")) or bool(k.get("headline")))
         for s in d.get("segments") or []:
             put(s.get("block") or s.get("page"), not s.get("error") and bool(segment_period(s, b, b)))
         for x in d.get("breakdowns") or []:

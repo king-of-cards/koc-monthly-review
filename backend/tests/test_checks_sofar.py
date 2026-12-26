@@ -217,7 +217,7 @@ def test_badge_counts_match_verify_md(tmp_path, fetched):
     ks = [k for d in data["depts"] for k in d["kpis"]]
     assert sum(k["checked"] for k in ks) == n and len(ks) == m
     flat = next(k for k in ks if k["name"] == "Flat")
-    assert flat["basis"] == 'a different Power BI measure agrees: "Flat card" (7)'
+    assert flat["basis"] == 'a second Power BI source agrees: "Flat card" (7)'
     late = next(k for k in ks if k["name"] == "Late")
     assert late["why"] == "no Nov 2026 value to compare"
     pct = next(k for k in ks if k["name"] == "Delivered %")
@@ -340,7 +340,9 @@ def test_real_config_workbook_lists_order_delay_with_its_dax():
     from koc_review.delivery.confirm import exact_dax
     cfg = load_config()
     q = exact_dax(cfg, "Production Workflow", "production_order_delay_days", "2026-11")
-    assert "AVERAGE('order_line_items'[Day Difference])" in q and "'order_line_items'[order_date] >= __start" in q
+    # fixed: the report's [Day Difference] is today minus the order date (the order's age), not a delay
+    assert "Day Difference" not in q and "DATEDIFF(order_line_items[order_date], order_line_items[Created date only], DAY)" in q
+    assert "'order_line_items'[order_date] >= __start" in q
     hr = next(d for d in cfg.departments if d.name == "HR")
     k = next(k for k in hr.kpis if k.key == "hr_headcount")
     assert how_text(k, hr, "2026-11", date(2026, 12, 26)).endswith("as of 30 Nov 2026.")

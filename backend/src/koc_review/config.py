@@ -125,6 +125,8 @@ class KPI:
     notice: str = ""                        # hidden helper: a note shown when its month value is above 0
     checks: list[dict] = field(default_factory=list)   # verify.md cross-checks (see `check` in kpis.yaml)
     note: str = ""
+    no_second_source: str = ""              # searched for a second source and found none: what was looked at
+    read_at: str = ""                       # the visual / card to read on the report (reading list)
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -158,6 +160,7 @@ class Breakdown:
     top: int = 5
     confirm: bool = False
     note: str = ""
+    adds_up_to: str = ""                    # KPI key the month's rows must add up to (consistency check)
 
 
 @dataclass
@@ -203,6 +206,8 @@ class Segment:
     note: str = ""
     confirm: bool = False
     hide_until_filled: bool = False         # left off the dashboard while every row's `by` value is blank
+    # consistency checks: [{column, kpi, rule: equal | at_most}]: the month's rows add up to the KPI
+    adds_up_to: list[dict] = field(default_factory=list)
 
     def col(self, key: str) -> SegmentColumn:
         return next(c for c in self.columns if c.key == key)
@@ -226,6 +231,8 @@ class Department:
     data_starts: str = ""                   # YYYY-MM-DD when the source's data begins (partial month)
     note: str = ""
     segments: list[Segment] = field(default_factory=list)
+    # consistency checks: [{label, total: <KPI key> or a number, parts: [keys], allow: [keys], note}]
+    totals: list[dict] = field(default_factory=list)
 
     def kpi(self, name_or_key: str) -> KPI:
         return next(k for k in self.kpis if name_or_key in (k.key, k.name))
@@ -324,6 +331,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         headline=bool(k.get("headline", False)), action=str(k.get("action") or ""),
         notice=str(k.get("notice") or ""),
         checks=_checks(k.get("check")),
+        no_second_source=str(k.get("no_second_source") or ""), read_at=str(k.get("read_at") or ""),
     )
     _check_key(kpi.key, where)
     _check_choice(kpi.format, FORMATS, "format", where)
@@ -413,7 +421,8 @@ def _breakdown(b: dict, dept: dict) -> Breakdown:
         date_column=b.get("date_column", dept.get("date_column")),
         date_guessed=bool(b.get("date_guessed", dept.get("date_guessed", False))),
         format=b.get("format", "number"), combine=b.get("combine", "sum"),
-        top=int(b.get("top", 5)), confirm=bool(b.get("confirm", False)), note=b.get("note", ""))
+        top=int(b.get("top", 5)), confirm=bool(b.get("confirm", False)), note=b.get("note", ""),
+        adds_up_to=str(b.get("adds_up_to") or ""))
     parse_colref(bd.by)
     if bool(bd.measure) == bool(bd.column):
         raise ValueError(f"{where}: needs exactly one of measure / column")
@@ -476,8 +485,12 @@ def _segment(s: dict, dept: dict) -> Segment:
         blank_label=str(s.get("blank_label") or "(not filled in)"),
         sort_by=s.get("sort_by") or cols[0].key, rank_by=s.get("rank_by") or "", rank_min=rank_min,
         movers_by=s.get("movers_by") or "", tip=str(s.get("tip") or ""), note=str(s.get("note") or ""),
-        confirm=bool(s.get("confirm", False)), hide_until_filled=bool(s.get("hide_until_filled", False)))
+        confirm=bool(s.get("confirm", False)), hide_until_filled=bool(s.get("hide_until_filled", False)),
+        adds_up_to=[dict(x) for x in _list(s.get("adds_up_to"))])
     _check_key(seg.key, where)
+    for x in seg.adds_up_to:
+        if x.get("column") not in keys or not x.get("kpi") or x.setdefault("rule", "equal") not in ("equal", "at_most"):
+            raise ValueError(f"{where}: adds_up_to needs a column of this segment, a kpi and rule equal | at_most")
     parse_colref(seg.by)
     if not seg.date_column:
         raise ValueError(f"{where}: needs a date_column")
@@ -488,6 +501,26 @@ def _segment(s: dict, dept: dict) -> Segment:
     if seg.others and not seg.top:
         raise ValueError(f"{where}: others needs top")
     return seg
+
+
+def _totals(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
+    """Consistency checks: total = the parts added up (allow: extra parts that may make up a gap)."""
+    out = []
+    for t in _list(raw):
+        where = f"{dept} / totals '{t.get('label')}'"
+        if not t.get("label") or not t.get("parts"):
+            raise ValueError(f"{where}: needs a label and parts")
+        total = t.get("total")
+        if isinstance(total, bool) or not isinstance(total, (str, int, float)):
+            raise ValueError(f"{where}: total is a KPI key or a number")
+        refs = ([total] if isinstance(total, str) else []) + _list(t["parts"]) + _list(t.get("allow"))
+        for ref in refs:
+            if ref not in by_ref:
+                raise ValueError(f"{where}: unknown KPI '{ref}'")
+        out.append({"label": t["label"], "total": by_ref[total].key if isinstance(total, str) else float(total),
+                    "parts": [by_ref[r].key for r in _list(t["parts"])],
+                    "allow": [by_ref[r].key for r in _list(t.get("allow"))], "note": str(t.get("note") or "")})
+    return out
 
 
 MAX_PRIORITY = 3   # key KPIs per department
@@ -554,12 +587,20 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
                 if k.alternative_to not in by_ref:
                     raise ValueError(f"{d['name']} / {k.name}: alternative_to unknown KPI '{k.alternative_to}'")
                 k.alternative_to = by_ref[k.alternative_to].key
+        breakdowns = [_breakdown(b, d) for b in d.get("breakdowns", []) or []]
+        for x in [s_ for seg in segments for s_ in seg.adds_up_to] + [{"kpi": b.adds_up_to} for b in breakdowns if b.adds_up_to]:
+            if x["kpi"] not in by_ref:
+                raise ValueError(f"{d['name']}: adds_up_to refers to unknown KPI '{x['kpi']}'")
+            x["kpi"] = by_ref[x["kpi"]].key
+        for b in breakdowns:
+            if b.adds_up_to:
+                b.adds_up_to = by_ref[b.adds_up_to].key
         depts.append(Department(
-            d["name"], d["report"], d.get("owner", ""), kpis,
-            [_breakdown(b, d) for b in d.get("breakdowns", []) or []],
+            d["name"], d["report"], d.get("owner", ""), kpis, breakdowns,
             [PageNote(p["page"], p.get("note", ""), bool(p.get("confirm", False)))
              for p in d.get("page_notes", []) or []],
             str(d.get("data_starts") or ""), d.get("note", ""), segments,
+            _totals(d.get("totals"), d["name"], by_ref),
         ))
         if depts[-1].data_starts and not _DAY.match(depts[-1].data_starts):
             raise ValueError(f"{d['name']}: data_starts must be YYYY-MM-DD")

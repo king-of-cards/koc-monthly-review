@@ -282,6 +282,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
         "query_sha": _query_sha(k, d) if d else None,       # matched against the hand readings
+        "no_second_source": k.no_second_source, "read_at": k.read_at, "tip": k.tip,
     }
 
 
@@ -342,6 +343,7 @@ def fetch_segment(client: PowerBIClient, ws: str, dataset_id: str, dataset_name:
     rec = {"key": s.key, "name": s.name, "page": s.page, "by": s.by, "people": s.people,
            "same_as": {c.key: list(c.same_as) for c in s.columns if c.same_as},
            "source": _segment_source(s), "date_column": s.date_column, "date_guessed": s.date_guessed,
+           "adds_up_to": [dict(x) for x in s.adds_up_to], "formats": {c.key: c.format for c in s.columns},
            "rows": None, "error": None, "warnings": []}
     _, by_col = parse_colref(s.by)
     try:
@@ -464,7 +466,7 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
         rec = {"name": b.name, "page": b.page, "by": b.by, "format": b.format, "combine": b.combine,
                "top": b.top, "source": describe_source(b.measure, b.column, b.filters),
                "date_column": b.date_column, "date_guessed": b.date_guessed, "confirm": b.confirm,
-               "note": b.note, "rows": None, "error": None, "warnings": []}
+               "note": b.note, "adds_up_to": b.adds_up_to, "rows": None, "error": None, "warnings": []}
         _, by_col = parse_colref(b.by)
         try:
             rows = client.execute_query(ws, dataset_id, breakdown_query(b, months), dataset_name)
@@ -518,6 +520,7 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
         dep: dict[str, Any] = {"name": d.name, "report": d.report, "owner": d.owner, "dataset_id": None,
                                "error": None, "kpis": [], "breakdowns": [], "segments": [],
                                "data_starts": d.data_starts, "note": d.note,
+                               "totals": [dict(t) for t in d.totals],
                                "page_notes": [{"page": n.page, "note": n.note, "confirm": n.confirm}
                                               for n in d.page_notes]}
         result["departments"].append(dep)
@@ -802,8 +805,14 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
     """Checklist for the end month: a headline KPI or two per page, with an empty Power BI column."""
     months = result["months"]
     month = month_label(months[-1])
-    out = [f"# Check against Power BI — {month}", "",
-           f"For each row, open the report page in Power BI, set the date filter to **{month}** "
+    cons = consistency_checks(result)
+    fails = [c for c in cons if c["ok"] is False and c["month"] == months[-1]]
+    out = [f"# Check against Power BI — {month}", ""]
+    if fails:
+        out += [f"> **⚠ {len(fails)} consistency check{'s' if len(fails) > 1 else ''} FAIL{'' if len(fails) > 1 else 'S'} "
+                f"for {month}** (numbers that must add up don't): see \"Consistency checks\" below.", ""]
+        out += [f"> - {_cell(c['dept'])}: {_cell(c['label'])}: {_cell(c['result'])}" for c in fails] + [""]
+    out += [f"For each row, open the report page in Power BI, set the date filter to **{month}** "
            "(as in the last column) and write down the value Power BI shows. ☑ = already verified.", "",
            "| ✓ | Report | Page | KPI | Our value | Power BI value | How we filter |",
            "|---|---|---|---|---:|---:|---|"]
@@ -838,6 +847,7 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                     if not latest:
                         out.append(f"| ☐ | {_cell(d['report'])} | {_cell(page)} | {_cell(b['name'])} | "
                                    f"{'error' if b['error'] else 'no data'} |  |  |")
+    out += consistency_markdown(cons, months)
     checks = cross_checks(result)
     out += ["", "## Cross-checks with Power BI (queried live this run)", "",
             "Each check queries the report's own card or table (its measure with the page's filters) at run time. "
@@ -869,6 +879,7 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
         rep, name = names[key]
         out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Matches Power BI' if st['checked'] else '⚠ Not confirmed'} | "
                    f"{_cell(st['basis'] or st['why'])} |")
+    out += second_source_markdown(result, status, checks)
     gone = [(d["report"], k["name"], k.get("note") or "") for d in result["departments"] for k in d["kpis"]
             if k.get("hidden") and k.get("unavailable")]
     if gone:
@@ -883,6 +894,69 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
         out += [f"| {_cell(c['report'])} | {_cell(c['segment'])} | {_cell(c['column'])} | {month_label(c['month'])} | "
                 f"{c['rows']} | {c['result']} |" for c in sc]
     return "\n".join(out) + "\n"
+
+
+def consistency_markdown(cons: list[dict], months: list[str]) -> list[str]:
+    """verify.md: every consistency check, for the last CHECK_MONTHS months (newest first)."""
+    ms = months[-CHECK_MONTHS:][::-1]
+    out = ["", "## Consistency checks (numbers that must add up)", "",
+           "Run every month on this fetch: totals = their parts, table rows = the month's total, every ratio = its "
+           "parts recomputed, every percentage between 0% and 100%. A number that adds up exactly with numbers that "
+           "match Power BI shows ✓ (\"confirmed by totals\"). **FAILS** = something in it is wrong.", ""]
+    if not cons:
+        return out + ["- none configured (kpis.yaml `totals:` / `adds_up_to:`)"]
+    out += ["| Report | Check | " + " | ".join(month_label(m) for m in ms) + " |",
+            "|---|---|" + "---|" * len(ms)]
+    seen: dict[tuple, dict] = {}
+    for c in cons:
+        seen.setdefault((c["report"], c["kind"] if c["kind"] in ("ratio", "range") else c["label"]), {})[c["month"]] = c
+    for (rep, _), by_m in seen.items():
+        label = next(iter(by_m.values()))["label"]
+        cells = []
+        for m in ms:
+            c = by_m.get(m)
+            cells.append("" if not c else f"**{_cell(c['result'])}**" if c["ok"] is False else _cell(c["result"]))
+        out.append(f"| {_cell(rep)} | {_cell(label)} | " + " | ".join(cells) + " |")
+    notes = list(dict.fromkeys(f"- {_cell(c['label'])}: {_cell(c['note'])}" for c in cons if c.get("note")))
+    return out + ([""] + notes if notes else [])
+
+
+def second_source_markdown(result: dict, status: dict, checks: list[dict]) -> list[str]:
+    """verify.md: for every number not confirmed by a hand reading, its second source in Power BI:
+    agrees / disagrees (both values) / none (and what was searched)."""
+    month = result["months"][-1]
+    out = ["", f"## Second source for every number — {month_label(month)}", "",
+           "Another way to get the same figure from the same Power BI dataset (a different measure, or a count / sum "
+           "on the raw table with the page's filters), compared this run. Numbers with a saved hand reading are left out.", "",
+           "| Report | KPI | Second source | Result |", "|---|---|---|---|"]
+    for d in result["departments"]:
+        for k in d["kpis"]:
+            key = k.get("key") or k["name"]
+            st = status.get((d["name"], key))
+            if not st or (st["basis"] or "").startswith("hand reading"):
+                continue
+            mine = [c for c in checks if c["dept"] == d["name"] and c["kpi"] == k["name"] and c["month"] == month
+                    and (c.get("independent") or c["result"].startswith("info"))]
+            if mine:
+                for c in mine:
+                    res = c["result"]
+                    word = ("agrees" if _good(res) else "**disagrees**" if res.startswith("MISMATCH") else
+                            "shown for information" if res.startswith("info") else res)
+                    out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | {_cell(c['label'])} | {word}: ours "
+                               f"{c['ours_text']}, second source {c['theirs_text']} |")
+            elif k.get("ratio"):
+                out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | its parts | "
+                           f"{_cell(st['basis'] or st['why'])} |")
+            elif (st["basis"] or "").startswith("confirmed by totals"):
+                out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | totals | {_cell(st['basis'])} |")
+            elif k.get("unavailable"):
+                out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | – | no data source yet |")
+            elif k.get("error") or not k.get("values") or k["values"][-1] is None:
+                out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | – | no {month_label(month)} data: nothing to compare |")
+            else:
+                out.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | none | "
+                           f"{_cell(k.get('no_second_source') or 'not searched yet')} |")
+    return out
 
 
 def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> list[str]:
@@ -942,6 +1016,146 @@ def segment_checks(result: dict, config_segments: dict | None = None) -> list[di
     return out
 
 
+# ---------- consistency checks: numbers that must add up, run every month ----------
+def _eps(total: float) -> float:
+    """Sums from the same fetch must agree up to rounding."""
+    return max(0.01, abs(total) * 1e-6) if abs(total) > 2 else 1e-4
+
+
+def _month_values(d: dict, months: list[str]) -> dict[str, dict[str, float | None]]:
+    """{KPI key: {month: value}} for the department's KPIs (hidden helpers too)."""
+    out = {}
+    for k in d["kpis"]:
+        vals = k.get("values") if not k.get("error") else None
+        out[k.get("key") or k["name"]] = {m: (vals[i] if vals and i < len(vals) else None) for i, m in enumerate(months)}
+    return out
+
+
+def consistency_checks(result: dict) -> list[dict]:
+    """Numbers that must agree with each other, for the last CHECK_MONTHS months (a failure is shown loudly
+    in verify.md and the run log):
+      totals     kpis.yaml `totals`: a total = its parts added up (`allow`: parts that may make up a gap)
+      rows       a segment column / breakdown's rows add up to a KPI (`adds_up_to`)
+      ratio      every ratio KPI = its numerator ÷ denominator, recomputed from the parts
+      range      every percentage (KPIs and segment rates) is between 0% and 100%
+    Each row: {dept, report, kind, label, month, ok, result, terms (totals: the KPI keys that add up exactly,
+    for "confirmed by totals"), note}. People segments never list names."""
+    months = result["months"]
+    ms = months[-CHECK_MONTHS:]
+    out = []
+    for d in result["departments"]:
+        vals = _month_values(d, months)
+        by_key = {k.get("key") or k["name"]: k for k in d["kpis"]}
+        name = lambda key: by_key[key]["name"] if key in by_key else key   # noqa: E731
+
+        def row(kind: str, label: str, m: str, ok: bool | None, res: str, terms=None, note: str = "") -> None:
+            out.append({"dept": d["name"], "report": d["report"], "kind": kind, "label": label, "month": m,
+                        "ok": ok, "result": res, "terms": terms or [], "note": note})
+        for t in d.get("totals") or []:
+            fmt = by_key[t["parts"][0]]["format"] if t["parts"][0] in by_key else "number"
+            for m in ms:
+                tv = t["total"] if not isinstance(t["total"], str) else vals.get(t["total"], {}).get(m)
+                pv = [vals.get(p, {}).get(m) for p in t["parts"]]
+                av = [vals.get(p, {}).get(m) for p in t["allow"]]
+                if tv is None or any(v is None for v in pv) or any(v is None for v in av):
+                    row("totals", t["label"], m, None, "no value", note=t["note"])
+                    continue
+                total_text = fmt_value(tv, fmt) if isinstance(t["total"], str) else fmt_value(tv, "percent" if tv == 1 else fmt)
+                parts_sum, extra = sum(pv), sum(av)
+                eps = _eps(tv)
+                gap = tv - parts_sum
+                shown = " + ".join(fmt_value(v, fmt) for v in pv)
+                if abs(gap) <= eps:
+                    row("totals", t["label"], m, True, f"adds up: {total_text} = {shown}",
+                        ([t["total"]] if isinstance(t["total"], str) else []) + t["parts"], t["note"])
+                elif t["allow"] and -eps <= gap <= extra + eps:
+                    exact = abs(gap - extra) <= eps
+                    allow_text = " + ".join(f"{fmt_value(v, fmt)} {name(a).lower()}" for a, v in zip(t["allow"], av))
+                    row("totals", t["label"], m, True,
+                        f"adds up: {total_text} = {shown}" + (f" + {allow_text}" if exact else
+                                                               f" (gap {fmt_value(gap, fmt)}, within {allow_text})"),
+                        (([t["total"]] if isinstance(t["total"], str) else []) + t["parts"] + t["allow"]) if exact else [],
+                        t["note"])
+                else:
+                    row("totals", t["label"], m, False,
+                        f"FAILS: {total_text} but the parts add up to {fmt_value(parts_sum, fmt)} "
+                        f"(gap {fmt_value(gap, fmt)})", note=t["note"])
+        for sg in d.get("segments") or []:
+            for x in sg.get("adds_up_to") or []:
+                k = by_key.get(x["kpi"])
+                label = f"{sg['name']}: the rows' {x['column'].replace('_', ' ')} {'add up to' if x['rule'] == 'equal' else 'are at most'} {name(x['kpi']).lower()}"
+                for m in ms:
+                    rows = [r for r in sg.get("rows") or [] if r["month"] == m]
+                    tv = vals.get(x["kpi"], {}).get(m)
+                    if sg.get("error") or not rows or tv is None:
+                        row("rows", label, m, None, "no value")
+                        continue
+                    total = sum(r["values"].get(x["column"]) or 0 for r in rows)
+                    fmt = k["format"] if k else "number"
+                    ok = abs(total - tv) <= _eps(tv) if x["rule"] == "equal" else total <= tv + _eps(tv)
+                    row("rows", label, m, ok,
+                        (f"adds up: {len(rows)} rows = {fmt_value(total, fmt)}" if ok and x["rule"] == "equal" else
+                         f"ok: {len(rows)} rows = {fmt_value(total, fmt)} ≤ {fmt_value(tv, fmt)}" if ok else
+                         f"FAILS: {len(rows)} rows add up to {fmt_value(total, fmt)}, the total is {fmt_value(tv, fmt)}"))
+        for b in d.get("breakdowns") or []:
+            if not b.get("adds_up_to"):
+                continue
+            label = f"{b['name']}: the rows add up to {name(b['adds_up_to']).lower()}"
+            for m in ms:
+                rows = [r for r in b.get("rows") or [] if r["month"] == m]
+                tv = vals.get(b["adds_up_to"], {}).get(m)
+                if b.get("error") or not rows or tv is None:
+                    row("rows", label, m, None, "no value")
+                    continue
+                total = sum(r["value"] or 0 for r in rows)
+                ok = abs(total - tv) <= _eps(tv)
+                row("rows", label, m, ok, f"adds up: {len(rows)} rows = {fmt_value(total, 'number')}" if ok else
+                    f"FAILS: {len(rows)} rows add up to {fmt_value(total, 'number')}, the total is {fmt_value(tv, 'number')}")
+        for m in ms:
+            # every ratio = its parts recomputed
+            ratios = [k for k in d["kpis"] if k.get("ratio") and not k.get("unavailable")]
+            bad, n = [], 0
+            for k in ratios:
+                v = vals[k["key"]].get(m)
+                num = [vals.get(p, {}).get(m) for p in k["ratio"]["numerator"]]
+                den = [vals.get(p, {}).get(m) for p in k["ratio"]["denominator"]]
+                if v is None or any(x is None for x in num + den) or not sum(den):
+                    continue
+                n += 1
+                again = sum(num) / sum(den)
+                if abs(v - again) > max(1e-9, abs(again) * 1e-6):
+                    bad.append(f"{k['name']} {fmt_value(v, k['format'])} but {fmt_value(again, k['format'])} from its parts")
+            if n:
+                row("ratio", f"{n} ratio{'s' if n > 1 else ''} = numerator ÷ denominator", m, not bad,
+                    "all equal their parts recomputed" if not bad else "FAILS: " + "; ".join(bad))
+            # every percentage between 0% and 100%
+            pct, out_of = 0, []
+            for k in d["kpis"]:
+                v = vals[k.get("key") or k["name"]].get(m)
+                if k.get("format") == "percent" and v is not None:
+                    pct += 1
+                    if not -1e-9 <= v <= 1 + 1e-9:
+                        out_of.append(f"{k['name']} {fmt_value(v, 'percent')}")
+            for sg in d.get("segments") or []:
+                fmts = {c: f for c, f in (sg.get("formats") or {}).items()}
+                pcols = set(sg.get("same_as") or {}) | {c for c, f in fmts.items() if f == "percent"}
+                for r in sg.get("rows") or []:
+                    if r["month"] != m:
+                        continue
+                    for c in pcols:
+                        v = r["values"].get(c)
+                        if v is not None:
+                            pct += 1
+                            if not -1e-9 <= v <= 1 + 1e-9:
+                                who = "a person" if sg.get("people") else str(r["key"])
+                                out_of.append(f"{sg['name']} {c.replace('_', ' ')} for {who} {fmt_value(v, 'percent')}")
+            if pct:
+                row("range", f"{pct} percentage{'s' if pct > 1 else ''} between 0% and 100%", m, not out_of,
+                    "all between 0% and 100%" if not out_of else "FAILS: " + "; ".join(out_of[:6])
+                    + (f" and {len(out_of) - 6} more" if len(out_of) > 6 else ""))
+    return out
+
+
 def _good(res: str) -> bool:
     """A cross-check result that counts as checked: equal, or within the check's tolerance."""
     return res.startswith("match") or (res.startswith("info (") and "within" in res)
@@ -963,6 +1177,7 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
         readings = result["readings"] if "readings" in result else load_readings()
     month = result["months"][-1]
     checks = [c for c in cross_checks(result) if c["month"] == month]
+    consistency = [c for c in consistency_checks(result) if c["month"] == month]
     out = {}
     for d in result["departments"]:
         raw: dict[str, dict] = {}                 # every KPI, hidden ratio parts too
@@ -972,7 +1187,7 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
             indep = [c for c in mine if c.get("independent")]
             good = [c for c in indep if _good(c["result"])]
             bad = [c for c in indep if c["result"].startswith("MISMATCH")]
-            tech = [c for c in mine if not c.get("independent")]
+            tech = [c for c in mine if c.get("kind") == "technical check"]
             mine_r = [r for r in readings if r.get("kpi") == key and r.get("dept", d["name"]) == d["name"]]
             fresh = [r for r in mine_r if k.get("query_sha") and r.get("query_sha") == k["query_sha"]]
             v = None if k.get("error") or not k.get("values") else k["values"][-1]
@@ -982,31 +1197,65 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
                         "checked": ok and bool(fresh or good)}
         by_key = {key: x["k"] for key, x in raw.items()}
         for key, x in raw.items():
+            if not x["checked"]:
+                continue
+            k = x["k"]
+            if x["fresh"]:
+                r = x["fresh"][-1]
+                x["basis"] = (f"hand reading on the Power BI report ({r.get('source') or 'report'}, read "
+                              f"{r.get('read_on') or 'earlier'}): {fmt_value(r['value'], k['format'])} for {period_label(r['period'])}")
+            else:
+                g = x["good"][0]
+                x["basis"] = f"a second Power BI source agrees: \"{g['label']}\" ({g['theirs_text']})"
+        # then, until nothing changes: a ratio of two confirmed numbers, and "confirmed by totals" (a
+        # consistency check that adds up exactly, where every other number in it is confirmed)
+        sums = [c for c in consistency if c["dept"] == d["name"] and c["kind"] == "totals" and c["ok"] and c["terms"]]
+        changed = True
+        while changed:
+            changed = False
+            for key, x in raw.items():
+                if x["checked"] or not x["ok"]:
+                    continue
+                k = x["k"]
+                parts = (k.get("ratio") or {}).get("numerator", []) + (k.get("ratio") or {}).get("denominator", [])
+                if parts and all(raw.get(p, {}).get("checked") for p in parts):
+                    x["checked"], changed = True, True
+                    x["basis"] = "worked out from " + " and ".join(by_key[p]["name"] for p in parts) + ", both match Power BI"
+                    continue
+                for c in sums:
+                    others = [t for t in c["terms"] if t != key]
+                    if key in c["terms"] and others and all(raw.get(t, {}).get("checked") for t in others):
+                        x["checked"], changed = True, True
+                        x["basis"] = (f"confirmed by totals: {c['label']} adds up ({c['result'].removeprefix('adds up: ')}), "
+                                      "and " + ", ".join(by_key[t]["name"] for t in others) + " match Power BI")
+                        break
+        for key, x in raw.items():
             k = x["k"]
             if k.get("hidden"):
                 continue
             basis = why = None
             parts = (k.get("ratio") or {}).get("numerator", []) + (k.get("ratio") or {}).get("denominator", [])
             if x["checked"]:
-                if x["fresh"]:
-                    r = x["fresh"][-1]
-                    basis = (f"hand reading on the Power BI report ({r.get('source') or 'report'}, read "
-                             f"{r.get('read_on') or 'earlier'}): {fmt_value(r['value'], k['format'])} for {period_label(r['period'])}")
-                else:
-                    g = x["good"][0]
-                    basis = f"a different Power BI measure agrees: \"{g['label']}\" ({g['theirs_text']})"
-            elif x["ok"] and parts and all(raw.get(p, {}).get("checked") for p in parts):
-                x["checked"] = True                # a ratio of two confirmed numbers
-                basis = "worked out from " + " and ".join(by_key[p]["name"] for p in parts) + ", both match Power BI"
+                basis = x["basis"]
             else:
                 unchecked = [by_key[p]["name"] for p in parts if p in raw and not raw[p]["checked"]]
-                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked, x)
+                fails = [c for c in consistency if c["dept"] == d["name"] and c["ok"] is False
+                         and key in _terms_of(c, d)]
+                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked, x, fails)
             out[(d["name"], key)] = {"checked": x["checked"], "basis": basis, "why": why}
     return out
 
 
+def _terms_of(c: dict, d: dict) -> list[str]:
+    """The KPI keys a failing totals check is about."""
+    t = next((t for t in d.get("totals") or [] if t["label"] == c["label"]), None)
+    if c["kind"] != "totals" or not t:
+        return []
+    return ([t["total"]] if isinstance(t["total"], str) else []) + t["parts"] + t["allow"]
+
+
 def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unchecked: list[str] | None = None,
-                     x: dict | None = None) -> str:
+                     x: dict | None = None, fails: list[dict] | None = None) -> str:
     x = x or {}
     src = k.get("source") or ""
     if k.get("unavailable"):
@@ -1019,7 +1268,9 @@ def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unch
     if v is None:
         return f"no {month_label(month)} value to compare"
     if bad:
-        return f"differs from the Power BI figure \"{bad[0]['label']}\" ({bad[0]['theirs_text']})"
+        return f"differs from a second Power BI source, \"{bad[0]['label']}\" ({bad[0]['theirs_text']})"
+    if fails:
+        return f"a consistency check fails: {fails[0]['label']} ({fails[0]['result'].removeprefix('FAILS: ')})"
     if x.get("stale"):
         r = x["stale"][-1]
         return (f"the query changed since the hand reading of {r.get('read_on') or 'earlier'}: read it again "
@@ -1037,6 +1288,8 @@ def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unch
         if unchecked:
             return f"worked out from {' and '.join(unchecked)}, which {'is' if len(unchecked) == 1 else 'are'} not checked"
         return "calculated from two numbers; Power BI has no card showing it"
+    if k.get("no_second_source"):
+        return f"no second source in Power BI: {k['no_second_source']}"
     if k.get("combine") == "average" or "AVERAGE(" in src:
         return "a calculated average; Power BI has no card showing it"
     return "no independent Power BI figure compared with it yet"
@@ -1112,8 +1365,11 @@ def cross_checks(result: dict) -> list[dict]:
                                 "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
                                 "theirs_text": fmt_value(theirs, k["format"]) if theirs is not None else "no data",
                                 "result": res, "note": c.get("note") or "",
-                                "independent": bool(("theirs" in c or c.get("error")) and c.get("same_query") is False),
-                                "kind": ("technical check" if not (("theirs" in c) and c.get("same_query") is False)
+                                # an info check is shown for context: it never confirms or disputes a number
+                                "independent": bool(("theirs" in c or c.get("error")) and c.get("same_query") is False
+                                                    and not c.get("info")),
+                                "kind": ("information" if c.get("info") else
+                                         "technical check" if not (("theirs" in c) and c.get("same_query") is False)
                                          else "independent")})
     return out
 

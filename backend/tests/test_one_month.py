@@ -33,10 +33,11 @@ def test_every_configured_number_is_filtered_to_its_month():
 
 def test_status_counts_use_the_status_at_the_months_end():
     pw = next(d for d in load_config().departments if d.name == "Production Workflow")
-    for key in ("production_jobs_completed", "production_jobs_cancelled"):
-        q = kpi_query(pw.kpi(key), ["2026-11"])
-        assert "'wf'[last_modified_date] < __end" in q or "[last_modified_date] < __end" in q, key
-    assert "__end" in pw.kpi("production_jobs_in_progress").dax
+    q = kpi_query(pw.kpi("production_jobs_completed"), ["2026-11"])
+    assert "[last_modified_date] < __end" in q            # backed by the step history (a live check)
+    for key in ("production_jobs_cancelled", "production_jobs_in_progress"):   # the report's own definition
+        assert "__end" not in " ".join(f.op for f in pw.kpi(key).filters) and "before_month_end" not in \
+            [f.op for f in pw.kpi(key).filters], key
     assert "[moved_at] < __end" in kpi_query(pw.kpi("production_turnaround_days"), ["2026-11"])
     hr = next(d for d in load_config().departments if d.name == "HR")
     assert "Employee Current Status" not in kpi_query(hr.kpi("hr_headcount"), ["2026-11"])
