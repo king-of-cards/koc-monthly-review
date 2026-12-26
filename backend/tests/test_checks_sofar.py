@@ -43,10 +43,17 @@ def render(tmp_path, data, opts=None):
 
 
 def checked_result(result):
-    """The fetch with Orders ticked ☑ in verify.md and Flat matched against a Power BI card."""
-    kpi(result, "Orders")["verified"] = True
-    kpi(result, "Flat")["checks"] = [{"label": "Flat card", "measure": "Flat Card", "theirs": {"2026-11": 7}}]
+    """The fetch with a saved hand reading of Orders and Flat agreeing with a different Power BI measure."""
+    result["readings"] = [reading(result, "Orders", 130)]
+    kpi(result, "Flat")["checks"] = [{"label": "Flat card", "measure": "Flat Card", "theirs": {"2026-11": 7},
+                                      "same_query": False}]
     return result
+
+
+def reading(result, name, value, period="2026-11"):
+    k = kpi(result, name)
+    return {"kpi": k["key"], "dept": "Shop", "name": name, "period": period, "value": value,
+            "source": "Main / card", "read_on": "2026-12-24", "query_sha": k["query_sha"]}
 
 
 SO_FAR = {"month": "2026-12", "from": "2026-12-01", "to": "2026-12-25", "days": 25, "prev_month": "2026-11",
@@ -204,13 +211,13 @@ def test_badge_counts_match_verify_md(tmp_path, fetched):
     n, m = checked_summary(check_status(result))
     assert (n, m) == (2, 8)                       # Orders (☑), Flat (card) of 8 shown (7 Shop + 1 Missing)
     md = to_verify_markdown(result)
-    assert f"**{n} of {m} numbers checked against Power BI**" in md
+    assert f"**{n} of {m} numbers match Power BI**" in md
     data = build_dashboard_data(result, write_cfg(tmp_path), with_feedback=False)
     assert data["checked"] == [n, m]
     ks = [k for d in data["depts"] for k in d["kpis"]]
     assert sum(k["checked"] for k in ks) == n and len(ks) == m
     flat = next(k for k in ks if k["name"] == "Flat")
-    assert flat["basis"] == 'matches the Power BI figure "Flat card" (7)'
+    assert flat["basis"] == 'a different Power BI measure agrees: "Flat card" (7)'
     late = next(k for k in ks if k["name"] == "Late")
     assert late["why"] == "no Nov 2026 value to compare"
     pct = next(k for k in ks if k["name"] == "Delivered %")
@@ -233,7 +240,7 @@ def test_every_number_has_a_badge_and_a_tooltip(tmp_path, fetched):
         assert f'aria-label="How {k["name"]} is counted"' in html, k["name"]
     assert html.count('<span class="ck ok" title=') == 2
     assert html.count('<span class="ck no" title=') == len(ks) - 2
-    assert "2 of 8 numbers checked against Power BI" in html
+    assert "2 of 8 numbers match Power BI" in html
     assert "Generated " in html and "Covers the last complete month" in html
 
 
@@ -268,9 +275,9 @@ def test_confirm_workbook(tmp_path, fetched):
     assert "Orders" not in names and "Flat" not in names                     # checked: not asked
     assert set(names) == {"Delivered %", "Broken", "Broken %", "Late", "Attendance %"}
     row = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Delivered %")
-    assert row[1].value == "90.0%" and "worked out as Delivered ÷ Orders" in row[2].value
-    assert row[3].value == "worked out from Delivered, which is not checked"
-    assert all(c.value in (None, "") for c in row[6:])                        # left for the department head
+    assert row[1].value == "delivered_pct" and row[2].value == "90.0%" and "worked out as Delivered ÷ Orders" in row[3].value
+    assert row[4].value == "worked out from Delivered, which is not checked"
+    assert all(c.value in (None, "") for c in row[7:])                        # left for the department head
     assert sheet_name("Production Workflow: Orders [new] and more", set()) == "Production Workflow- Orders -ne"   # 31 characters
 
 
@@ -284,7 +291,7 @@ def test_run_writes_the_workbook_and_the_coverage(tmp_path, fetched):
     assert rr.confirm_file == out / "confirm" / "2026-11-numbers-to-confirm.xlsx" and rr.confirm_file.exists()
     log = rr.log_file.read_text(encoding="utf-8")
     assert f"Numbers to confirm: {rr.confirm_file}" in log
-    assert "0 of 8 numbers checked against Power BI" in log
+    assert "0 of 8 numbers match Power BI (confirmed independently)" in log
     assert re.search(r"Shop report\s+Shop\s+Orders\s+Aug 2026\s+4\s+none", log)
     assert (out / "coverage" / "2026-11-coverage.md").exists()
 
@@ -304,12 +311,13 @@ def test_coverage_rows_and_table(fetched):
 
 def test_a_ratio_is_checked_when_both_parts_are(tmp_path, fetched):
     result = checked_result(fetched[0])
-    kpi(result, "Delivered")["verified"] = True                    # the hidden numerator, ticked ☑
+    result["readings"].append(reading(result, "Delivered", 117))  # the hidden numerator, read by hand
     st = check_status(result)
     assert st[("Shop", "delivered_pct")]["checked"]
-    assert st[("Shop", "delivered_pct")]["basis"] == "worked out from Delivered and Orders, both checked"
+    assert st[("Shop", "delivered_pct")]["basis"] == "worked out from Delivered and Orders, both match Power BI"
     assert checked_summary(st) == (3, 8)
-    kpi(result, "Orders")["checks"] = [{"label": "Orders card", "measure": "C", "theirs": {"2026-11": 200}}]
+    kpi(result, "Orders")["checks"] = [{"label": "Orders card", "measure": "C", "theirs": {"2026-11": 200},
+                                        "same_query": False}]
     st = check_status(result)                                      # a mismatch on a part un-checks both
     assert not st[("Shop", "orders")]["checked"] and not st[("Shop", "delivered_pct")]["checked"]
     assert st[("Shop", "delivered_pct")]["why"] == "worked out from Orders, which is not checked"
@@ -322,10 +330,10 @@ def test_the_workbook_has_the_exact_dax(tmp_path, fetched):
     p = write_confirm_xlsx(data, tmp_path, cfg)
     ws = load_workbook(p)["Shop"]
     late = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Late")
-    assert late[4].value == "AVERAGE(Jobs[Delay]); by Jobs[Day] (date column guessed)"
-    assert "AVERAGE('Jobs'[Delay])" in late[5].value and "{2026, 11}" in late[5].value
+    assert late[5].value == "AVERAGE(Jobs[Delay]); by Jobs[Day] (date column guessed)"
+    assert "AVERAGE('Jobs'[Delay])" in late[6].value and "{2026, 11}" in late[6].value
     pct = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Delivered %")
-    assert "-- numerator: Delivered" in pct[5].value and "[Delivered Orders]" in pct[5].value
+    assert "-- numerator: Delivered" in pct[6].value and "[Delivered Orders]" in pct[6].value
 
 
 def test_real_config_workbook_lists_order_delay_with_its_dax():

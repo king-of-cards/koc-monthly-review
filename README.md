@@ -184,7 +184,7 @@ Version 3, built by `analysis/dashboard.py` from a fetch: `month_keys` / `months
 `depts[]` (name, report, owner, `pages[]`, `kpis[]` with monthly `values` (null = no data),
 `num`/`den` for ratios, `key`, `tip`, `block`, `steady`, flags and `src`, `breakdowns[]` and
 `segments[]` (per-branch / per-executive tables) with `rows`), and `fb`
-(feedback for the default period). Each KPI also has `checked` (✓ matched against Power BI this run),
+(feedback for the default period). Each KPI also has `checked` (✓ confirmed independently against Power BI: a saved hand reading, a different measure that agrees, or a ratio of two ✓ parts),
 `basis` / `why` and `how` ("how this is counted"). The data also has `generated_on`, `last_complete` and
 `checked [n, of]`. At render time only (not saved in the history) the run adds `feedback_by_month` and `so_far` (the
 current month to yesterday vs the same days of the report month). See `frontend/src/sample-data.json`
@@ -200,6 +200,6 @@ for a full example.
 - [x] Rule-based feedback; AI feedback (claude / gemini / ollama) with a number guard rail and fallback
 - [x] History (SQLite + JSON snapshots), management + admin emails, `run` command with lock and log
 - [x] Deployment + operations docs (cron on the 3rd at 09:00 IST, Windows Task Scheduler)
-- [x] ✓ Checked / ⚠ Not checked badges, how-counted tooltips, numbers-to-confirm xlsx, data coverage, month so far
+- [x] ✓ Matches Power BI / ⚠ Not confirmed badges (independent confirmation only; `checks add` saves hand readings), how-counted tooltips, numbers-to-confirm xlsx, data coverage, month so far
 - [ ] KPIs still "to confirm" (e.g. Card text awaiting approval) checked against Power BI
 - [ ] Server set up, SMTP + recipients in `.env`, AI provider chosen (see docs/DEPLOY.md)

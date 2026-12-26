@@ -31,15 +31,26 @@ rebuild the files without emailing anyone, add `--no-email`.
 
 **What else each run writes and prints:**
 
-- **Checked count**: "37 of 87 numbers checked against Power BI". A number is ✓ Checked when a Power BI card or
-  table in `verify.md` agrees with it this run (equal, or within its tolerance), or when it is ticked ☑ there.
-  Everything else is ⚠ Not checked, and the reason is given: a month-end status, a calculated average or
-  ratio, to confirm, a mismatch, or no value. The same list is at the end of `backend/output/fetch/verify.md`
-  under "Checked this run". The dashboard shows the badge, and a "how this is counted" ⓘ tooltip, on every number.
+- **Matches Power BI count**: "41 of 87 numbers match Power BI". A number is ✓ Matches Power BI only when
+  it is confirmed independently of our own query:
+  1. a hand reading off the Power BI report, saved in `backend/tests/fixtures/power_bi_readings.json`
+     together with a fingerprint of our query (if the query changes, the reading stops counting and the
+     test suite fails until it is read again);
+  2. a different Power BI measure that agrees this run (e.g. the Not Converted count for "walk-ins who
+     didn't order"); or
+  3. a ratio whose two parts are both ✓.
+  A live check that runs the same query as ours is a **technical check**: it still runs and shows in
+  `verify.md`, but it does not earn ✓. Everything else is ⚠ Not confirmed, with the reason. The list is
+  in `backend/output/fetch/verify.md` under "Matches Power BI" and "Hand readings". The dashboard shows the
+  badge, and a "how this is counted" ⓘ tooltip, on every number.
+- **Saving a hand reading**: read the card on the Power BI report, then
+  `python -m koc_review checks add --kpi <key> --month YYYY-MM --value <n> --source "<page / card>"`.
+  It compares the value with our last fetch and refuses a mismatch (add `--force` to save anyway).
+  `python -m koc_review checks list` shows every reading and whether it still counts. Commit the file.
 - **Numbers to confirm**: `backend/output/confirm/<YYYY-MM>-numbers-to-confirm.xlsx`, one sheet per
-  department with every ⚠ Not checked / To confirm number, its value, how it is counted and why it is
-  not checked. Send each sheet to the department head. They fill in "Correct? (Y/N)", "Right value"
-  and "Comments". A confirmed number can then get a `check:` or `verified: true` in kpis.yaml.
+  department with every ⚠ Not confirmed number, its key, value, how it is counted, why it is not
+  confirmed, the columns used and the exact DAX. Send each sheet to the department head. They fill in
+  "Correct? (Y/N)", "Right value" and "Comments". A confirmed number is then saved with `checks add`.
 - **Coverage table**: the first month with data per number, in the run output and in
   `backend/output/coverage/<YYYY-MM>-coverage.md` (see docs/DATA_COVERAGE.md).
 - **The month so far**: the run also reads the current month up to yesterday (for example, 1–25 Dec)
@@ -134,7 +145,8 @@ Internal Reports workspace.
    file explains every option. Start with `confirm: true` until the number has been checked.
 3. Check it: `python -m koc_review check`, then `python -m koc_review fetch --months 3`. Compare
    the value in `backend/output/fetch/fetch.md` (and `verify.md`) with the Power BI report.
-4. When it matches, replace `confirm: true` with `verified: true`. Give it a plain `name`, a
+4. When it matches, replace `confirm: true` with `verified: true` and save the reading with
+   `python -m koc_review checks add` (only a saved reading turns it ✓). Give it a plain `name`, a
    one-line `tip` ("what this means") and, for the dashboard, a `block`. It is judged against its
    previous month once that month has data; leave it unjudged with `info_only: true`,
    `judged: false` or `direction: neutral`. Add the rename to `docs/KPI_NAMES.md`.

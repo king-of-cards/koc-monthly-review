@@ -123,7 +123,7 @@ export function trust(kpis) {
 export const addTrust = (a, b) => Object.fromEntries(Object.keys(a).map(x => [x, a[x] + b[x]]));
 
 export function trustText(t) {
-  return `${t.verified} of ${t.kpis} number${t.kpis === 1 ? "" : "s"} checked against Power BI`;
+  return `${t.verified} of ${t.kpis} number${t.kpis === 1 ? "" : "s"} ${t.verified === 1 && t.kpis === 1 ? "matches" : "match"} Power BI`;
 }
 
 export function state(k, pv, base) {

@@ -105,7 +105,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "format": k.format, "dir": k.direction, "combine": k.combine, "steady": k.steady_pct,
                 "judged": k.judged,
                 "confirm": bool(r.get("confirm") or k.confirm),
-                # ✓ Checked this run (matched in verify.md); trust counts use it
+                # ✓ Matches Power BI (confirmed independently, fetch.check_status); trust counts use it
                 "verified": st["checked"], "checked": st["checked"], "basis": st["basis"], "why": st["why"],
                 "how": hows.get((cd.name, k.key)) or "",
                 "priority": k.priority, "headline": k.headline, "action": k.action or None,

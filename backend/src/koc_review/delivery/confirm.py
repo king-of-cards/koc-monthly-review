@@ -1,6 +1,6 @@
 """Numbers for department heads to confirm: output/confirm/<YYYY-MM>-numbers-to-confirm.xlsx.
 
-One sheet per department, one row per number that is ⚠ Not checked or To confirm, with the report
+One sheet per department, one row per number that is ⚠ Not confirmed (To confirm included), with the report
 month's value, how it is counted and why it is not checked, plus empty columns for the head to fill in:
 "Correct? (Y/N)", "Right value", "Comments". Totals only, like the dashboard: no names or customer rows.
 """
@@ -12,10 +12,12 @@ from pathlib import Path
 from ..config import Config
 from ..powerbi.fetch import fmt_value, kpi_query
 
-HEADERS = ["Number", "Value ({month})", "How it is counted", "Why it is not checked",
+HEADERS = ["Number", "Key", "Value ({month})", "How it is counted", "Why it is not confirmed",
            "Columns used", "Exact DAX query ({month})", "Correct? (Y/N)", "Right value", "Comments"]
-WIDTHS = [34, 16, 60, 45, 50, 80, 15, 16, 40]
-FILL_FROM = 6                         # the three columns the department head fills in
+WIDTHS = [34, 28, 16, 60, 45, 50, 80, 15, 16, 40]
+FILL_FROM = 7                         # the three columns the department head fills in
+# A "Right value" read off the report is saved with:
+#   python -m koc_review checks add --kpi <Key> --month YYYY-MM --value <n> --source "<page / card>"
 
 
 def sheet_name(name: str, used: set[str]) -> str:
@@ -70,7 +72,7 @@ def rows_to_confirm(data: dict, config: Config | None = None) -> dict[str, list[
                 continue
             v = (k.get("values") or [None] * (b + 1))[b]
             why = k.get("why") or ("to confirm" if k.get("confirm") else "")
-            rows.append([k["name"], fmt_value(v, k["format"]) if v is not None else "no value",
+            rows.append([k["name"], k["key"], fmt_value(v, k["format"]) if v is not None else "no value",
                          k.get("how") or "", why, columns_used(k),
                          exact_dax(config, d["name"], k["key"], data["month_keys"][b])])
         if rows:
@@ -112,6 +114,6 @@ def write_confirm_xlsx(data: dict, out_dir: Path, config: Config | None = None) 
         ws.freeze_panes = "A2"
     if not by_dept:
         ws = wb.create_sheet("All checked")
-        ws.append([f"Every {month} number was checked against Power BI: nothing to confirm."])
+        ws.append([f"Every {month} number matches Power BI: nothing to confirm."])
     wb.save(path)
     return path

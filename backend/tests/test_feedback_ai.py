@@ -161,7 +161,7 @@ def test_input_is_the_computed_summary_without_people_or_targets(data):
     ret = shop["kpis"][2]
     assert ret["not_judged_because"] == "To confirm"
     hr = inp["departments"][1]
-    assert hr["trust"] == "0 of 1 number checked against Power BI"
+    assert hr["trust"] == "0 of 1 number match Power BI"
     assert hr["kpis"][0]["rising_or_falling"] == "falling for 2 months"     # 10% -> 9% -> 8.1%, lower is better
     assert hr["kpis"][0]["trend"] == "Better"
     assert "rising_or_falling" not in shop["kpis"][0]                         # Store Sales went up then down

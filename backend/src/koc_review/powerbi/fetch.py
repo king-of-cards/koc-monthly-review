@@ -281,6 +281,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
         "source": source, "date_column": k.date_column, "date_filter": k.date_filter,
         "date_guessed": k.date_guessed, "values": None, "error": None, "warnings": [],
+        "query_sha": _query_sha(k, d) if d else None,       # matched against the hand readings
     }
 
 
@@ -381,6 +382,14 @@ def fetch_segment(client: PowerBIClient, ws: str, dataset_id: str, dataset_name:
     except Exception as e:  # noqa: BLE001 - one segment must not stop the others
         rec["error"] = f"unexpected error: {type(e).__name__}: {e}"
     return rec
+
+
+def _query_sha(k: KPI, d: Department) -> str | None:
+    from .readings import query_sha
+    try:
+        return query_sha(k, d)
+    except (KeyError, ValueError):
+        return None
 
 
 def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_name: str,
@@ -833,28 +842,32 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
     out += ["", "## Cross-checks with Power BI (queried live this run)", "",
             "Each check queries the report's own card or table (its measure with the page's filters) at run time. "
             "A gap of ±1 (counts) or ±0.5%, whichever is larger, is allowed for data that changed between queries. "
-            "\"same query as ours\" = our number is the card's own measure and filters, so it confirms the "
-            "definition rather than a second source.", ""]
+            "**technical check** = the card is the same query as ours (same measure and filters): it shows the query runs "
+            "the same way, but it does not confirm the number, so it never earns ✓. **independent** = a different "
+            "measure; when it agrees the number shows ✓ Matches Power BI.", ""]
     if checks:
-        out += ["| Report | Page | Ours | Their figure | Month | Our value | Their value | Result |",
-                "|---|---|---|---|---|---:|---:|---|"]
+        out += ["| Report | Page | Ours | Their figure | Kind | Month | Our value | Their value | Result |",
+                "|---|---|---|---|---|---|---:|---:|---|"]
         for c in checks:
             out.append(f"| {_cell(c['report'])} | {_cell(c['page'])} | {_cell(c['kpi'])} | {_cell(c['label'])} | "
-                       f"{period_label(c['month'])} | {c['ours_text']} | {c['theirs_text']} | {c['result']} |")
+                       f"{c.get('kind') or 'technical check'} | {period_label(c['month'])} | {c['ours_text']} | "
+                       f"{c['theirs_text']} | {c['result']} |")
         out += [""] + list(dict.fromkeys(f"- {_cell(c['kpi'])} / {_cell(c['label'])}: {c['note']}"
                                          for c in checks if c.get("note")))
     else:
         out.append("- none configured (kpis.yaml `check:`)")
+    out += hand_readings_markdown(result)
     status = check_status(result)
     n_ok, n_all = checked_summary(status)
-    out += ["", f"## Checked this run — {month}", "",
-            f"**{n_ok} of {n_all} numbers checked against Power BI** (✓ = matched a Power BI card or table above, "
-            "or compared by hand ☑; ⚠ = nothing in Power BI to compare with yet)", "",
+    out += ["", f"## Matches Power BI — {month}", "",
+            f"**{n_ok} of {n_all} numbers match Power BI** (✓ = confirmed independently: a saved hand reading "
+            "of the same query, a different measure that agrees, or a ratio of two ✓ numbers; ⚠ = not confirmed yet, "
+            "with why)", "",
             "| Report | KPI | | Why |", "|---|---|---|---|"]
     names = {(d["name"], k.get("key") or k["name"]): (d["report"], k["name"]) for d in result["departments"] for k in d["kpis"]}
     for key, st in status.items():
         rep, name = names[key]
-        out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Checked' if st['checked'] else '⚠ Not checked'} | "
+        out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Matches Power BI' if st['checked'] else '⚠ Not confirmed'} | "
                    f"{_cell(st['basis'] or st['why'])} |")
     gone = [(d["report"], k["name"], k.get("note") or "") for d in result["departments"] for k in d["kpis"]
             if k.get("hidden") and k.get("unavailable")]
@@ -870,6 +883,39 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
         out += [f"| {_cell(c['report'])} | {_cell(c['segment'])} | {_cell(c['column'])} | {month_label(c['month'])} | "
                 f"{c['rows']} | {c['result']} |" for c in sc]
     return "\n".join(out) + "\n"
+
+
+def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> list[str]:
+    """verify.md: every saved hand reading, whether its query is still ours, and our value now."""
+    from .readings import load_readings
+    if readings is None:
+        readings = result["readings"] if "readings" in result else load_readings()
+    recs = {(d["name"], k.get("key")): (d, k) for d in result["departments"] for k in d["kpis"]}
+    rows = []
+    for r in readings:
+        hit = recs.get((r.get("dept"), r.get("kpi")))
+        if not hit:
+            continue
+        d, k = hit
+        same = bool(k.get("query_sha")) and r.get("query_sha") == k.get("query_sha")
+        if ".." in r["period"]:
+            now = (k.get("range_values") or {}).get(r["period"])
+        else:
+            vals = k.get("values") or []
+            now = vals[result["months"].index(r["period"])] if r["period"] in result["months"] and vals else None
+        vs = compare(now, r["value"], k["format"], r.get("tolerance_pct") or 0) if now is not None else "not fetched this run"
+        rows.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | {period_label(r['period'])} | "
+                    f"{fmt_value(r['value'], k['format'])} | {_cell(r.get('source') or '')} | {r.get('read_on') or ''} | "
+                    f"{'same' if same else '**changed: read it again**'} | "
+                    f"{fmt_value(now, k['format']) if now is not None else '—'} | {vs} |")
+    if not rows:
+        return []
+    return ["", "## Hand readings (independent confirmation)", "",
+            "Numbers a person read off the report, saved with `python -m koc_review checks add`. A reading gives ✓ while "
+            "the number's query is the same as when it was read. \"Now\" is today's value for that period: a gap means "
+            "the data changed since the reading, not that the query is wrong.", "",
+            "| Report | Number | Period | Read | Where | Read on | Query | Now | Now vs read |",
+            "|---|---|---|---:|---|---|---|---:|---|"] + rows
 
 
 def segment_checks(result: dict, config_segments: dict | None = None) -> list[dict]:
@@ -901,26 +947,39 @@ def _good(res: str) -> bool:
     return res.startswith("match") or (res.startswith("info (") and "within" in res)
 
 
-def check_status(result: dict) -> dict[tuple[str, str], dict]:
+def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple[str, str], dict]:
     """(department, KPI key) -> {checked, basis, why} for every shown KPI, for the report month.
 
-    ✓ Checked: the number was matched against Power BI - a `check:` card / table of the report month in
-    verify.md agrees (equal, or within its tolerance), or it is ticked ☑ there (`verified: true`, compared
-    by hand) - and nothing this run disagrees. ⚠ Not checked: anything else, with why (to confirm, a
-    month-end status or a calculated number that has no Power BI card, a mismatch, no value)."""
+    ✓ Matches Power BI: only when the number is confirmed independently:
+      - a hand reading in the readings file (a person saw the value on the report) whose query
+        fingerprint is the number's current query, or
+      - a live check with a different measure that agrees this run (e.g. Not Converted count), or
+      - a ratio whose parts are both ✓.
+    A live check that is the same query as ours is a technical check: it runs, but earns no ✓.
+    ⚠ anything else, with why. A disagreeing independent check this run, To confirm, or no value
+    always means ⚠."""
+    from .readings import load_readings
+    if readings is None:                          # a result may carry its own (tests); else the readings file
+        readings = result["readings"] if "readings" in result else load_readings()
     month = result["months"][-1]
     checks = [c for c in cross_checks(result) if c["month"] == month]
     out = {}
     for d in result["departments"]:
         raw: dict[str, dict] = {}                 # every KPI, hidden ratio parts too
         for k in d["kpis"]:
+            key = k.get("key") or k["name"]
             mine = [c for c in checks if c["dept"] == d["name"] and c["kpi"] == k["name"]]
-            good = [c for c in mine if _good(c["result"])]
-            bad = [c for c in mine if c["result"].startswith("MISMATCH")]
+            indep = [c for c in mine if c.get("independent")]
+            good = [c for c in indep if _good(c["result"])]
+            bad = [c for c in indep if c["result"].startswith("MISMATCH")]
+            tech = [c for c in mine if not c.get("independent")]
+            mine_r = [r for r in readings if r.get("kpi") == key and r.get("dept", d["name"]) == d["name"]]
+            fresh = [r for r in mine_r if k.get("query_sha") and r.get("query_sha") == k["query_sha"]]
             v = None if k.get("error") or not k.get("values") else k["values"][-1]
             ok = v is not None and not k.get("confirm") and not k.get("unavailable") and not bad
-            raw[k.get("key") or k["name"]] = {"k": k, "v": v, "good": good, "bad": bad,
-                                               "checked": ok and bool(k.get("verified") or good), "ok": ok}
+            raw[key] = {"k": k, "v": v, "good": good, "bad": bad, "tech": tech, "fresh": fresh,
+                        "stale": [r for r in mine_r if r not in fresh], "ok": ok,
+                        "checked": ok and bool(fresh or good)}
         by_key = {key: x["k"] for key, x in raw.items()}
         for key, x in raw.items():
             k = x["k"]
@@ -929,20 +988,26 @@ def check_status(result: dict) -> dict[tuple[str, str], dict]:
             basis = why = None
             parts = (k.get("ratio") or {}).get("numerator", []) + (k.get("ratio") or {}).get("denominator", [])
             if x["checked"]:
-                g = x["good"]
-                basis = (f"matches the Power BI figure \"{g[0]['label']}\" ({g[0]['theirs_text']})" if g
-                         else "compared by hand with the Power BI report (☑ in verify.md)")
+                if x["fresh"]:
+                    r = x["fresh"][-1]
+                    basis = (f"hand reading on the Power BI report ({r.get('source') or 'report'}, read "
+                             f"{r.get('read_on') or 'earlier'}): {fmt_value(r['value'], k['format'])} for {period_label(r['period'])}")
+                else:
+                    g = x["good"][0]
+                    basis = f"a different Power BI measure agrees: \"{g['label']}\" ({g['theirs_text']})"
             elif x["ok"] and parts and all(raw.get(p, {}).get("checked") for p in parts):
-                x["checked"] = True                # a ratio of two checked numbers is checked
-                basis = "worked out from " + " and ".join(by_key[p]["name"] for p in parts) + ", both checked"
+                x["checked"] = True                # a ratio of two confirmed numbers
+                basis = "worked out from " + " and ".join(by_key[p]["name"] for p in parts) + ", both match Power BI"
             else:
                 unchecked = [by_key[p]["name"] for p in parts if p in raw and not raw[p]["checked"]]
-                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked)
+                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked, x)
             out[(d["name"], key)] = {"checked": x["checked"], "basis": basis, "why": why}
     return out
 
 
-def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unchecked: list[str] | None = None) -> str:
+def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unchecked: list[str] | None = None,
+                     x: dict | None = None) -> str:
+    x = x or {}
     src = k.get("source") or ""
     if k.get("unavailable"):
         return "no data source yet"
@@ -955,21 +1020,30 @@ def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str, unch
         return f"no {month_label(month)} value to compare"
     if bad:
         return f"differs from the Power BI figure \"{bad[0]['label']}\" ({bad[0]['theirs_text']})"
+    if x.get("stale"):
+        r = x["stale"][-1]
+        return (f"the query changed since the hand reading of {r.get('read_on') or 'earlier'}: read it again "
+                f"(python -m koc_review checks add --kpi {k.get('key')} ...)")
     if k.get("date_filter") == "snapshot":
         return "today's value: Power BI has no card for the month's end"
     if "__end" in " ".join(k.get("filters") or []) or "__end" in src:
         return "counts the status at the month's end; Power BI's cards show today's status"
+    if x.get("tech") and not (src.startswith("ratio:") or k.get("ratio")):
+        return ("only a technical check: the Power BI card is the same query as ours, so nobody has "
+                "confirmed the number itself yet")
+    if k.get("verified") and not (src.startswith("ratio:") or k.get("ratio")):
+        return "compared by hand earlier, but that reading was not saved"
     if src.startswith("ratio:") or k.get("ratio"):
         if unchecked:
             return f"worked out from {' and '.join(unchecked)}, which {'is' if len(unchecked) == 1 else 'are'} not checked"
         return "calculated from two numbers; Power BI has no card showing it"
     if k.get("combine") == "average" or "AVERAGE(" in src:
         return "a calculated average; Power BI has no card showing it"
-    return "no Power BI card or table has been compared with it yet"
+    return "no independent Power BI figure compared with it yet"
 
 
 def checked_summary(status: dict) -> tuple[int, int]:
-    """(checked, shown) - "32 of 45 numbers checked against Power BI"."""
+    """(confirmed, shown) - "32 of 45 numbers match Power BI"."""
     return sum(1 for s in status.values() if s["checked"]), len(status)
 
 
@@ -1037,7 +1111,10 @@ def cross_checks(result: dict) -> list[dict]:
                                 "kpi": k["name"], "label": c["label"], "month": m, "ours": v, "theirs": theirs,
                                 "ours_text": fmt_value(v, k["format"]) if v is not None else "no data",
                                 "theirs_text": fmt_value(theirs, k["format"]) if theirs is not None else "no data",
-                                "result": res, "note": c.get("note") or ""})
+                                "result": res, "note": c.get("note") or "",
+                                "independent": bool(("theirs" in c or c.get("error")) and c.get("same_query") is False),
+                                "kind": ("technical check" if not (("theirs" in c) and c.get("same_query") is False)
+                                         else "independent")})
     return out
 
 
