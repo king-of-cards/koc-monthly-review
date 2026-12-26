@@ -1,12 +1,12 @@
 """Store Sales insights: fixed rules over the Store Sales KPIs and segments, for one analysed period.
 
+Plain sentences, numbers rounded as the page shows them (analysis/say.py fmt_read).
 Used by the rule-based feedback (as insight lines) and by the AI input (the same lines plus small
 aggregate tables). Each rule fires only when its numbers exist. Staff are never named here: only
 "N executives, the top one converts X%" style aggregates leave this module.
 
   footfall vs conversion  walk-ins and conversion rate vs the compare period: fewer walk-ins but higher
                           conversion -> a footfall problem, not selling (and the other three cases)
-  budget captured         budget captured % vs the compare period
   branch gaps             best / weakest branch conversion (branches with enough walk-ins), and the
                           biggest mover in store sales vs the compare period
   lead sources            the lead source that converts best / worst (enough walk-ins)
@@ -16,8 +16,8 @@ aggregate tables). Each rule fires only when its numbers exist. Staff are never 
 """
 from __future__ import annotations
 
-from ..powerbi.fetch import fmt_plain, fmt_value
 from .period import segment_period
+from .say import fmt_read, per100
 
 MOVE = 1.0        # a change under 1% counts as flat for these rules
 
@@ -47,11 +47,16 @@ def _usable(x: tuple[dict, dict] | None) -> bool:
 
 
 def _v(k: dict, v: float | None) -> str:
-    return fmt_plain(v, k["format"]) if v is not None else "no data"
+    return fmt_read(v, k["format"]) if v is not None else "no data"
 
 
 def _n(v: float | None) -> str | None:
-    return None if v is None else fmt_value(v, "number")
+    return None if v is None else fmt_read(v, "number")
+
+
+def _p(v: float) -> str:
+    """A share as the number out of every 100, as the page rounds it."""
+    return per100(v)
 
 
 def _dir(p: float | None) -> int:
@@ -69,7 +74,7 @@ def _rows(seg: dict, a: int, b: int) -> list[dict]:
 
 def _ranked(seg: dict, rows: list[dict]) -> list[dict]:
     rb, rm = seg.get("rank_by"), seg.get("rank_min")
-    blank = {"(not filled in)", "(no branch)", "(not recorded)", "(no reason yet)"}
+    blank = {"(not filled in)", "(no branch)", "(not recorded)", "(no reason yet)", "(blank)", "NA", "N/A", "na", "-", ""}
     out = [r for r in rows if r.get(rb) is not None and r["key"] not in blank
            and (not rm or (r.get(rm[0]) or 0) >= rm[1])]
     return sorted(out, key=lambda r: -r[rb])
@@ -83,46 +88,30 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
     a, b = res["from"], res["to"]
     rng = res.get("compare_range")
     rng = rng if rng and rng[0] >= 0 else None
-    since = f" compared with {base_label}" if base_label else ""
     lines: list[str] = []
     facts: dict = {}
     get = lambda key: _find(data, res, key)  # noqa: E731
 
-    # ---- footfall vs conversion
+    # ---- footfall vs conversion (the cards give the numbers; this says what they mean together)
     wi, cr = get("store_walkins"), get("store_conversion_rate")
     if _usable(wi) and _usable(cr) and wi[1]["delta_pct"] is not None and cr[1]["base"] is not None and rng:
-        (wk, wr), (ck, crr) = wi, cr
-        w, c = _dir(wr["delta_pct"]), _dir(crr["delta_pct"])
-        walk = (f"walk-ins {'fell' if w < 0 else 'rose' if w > 0 else 'held'} "
-                f"{abs(wr['delta_pct']):.1f}% to {_v(wk, wr['value'])}" if w else f"walk-ins held at {_v(wk, wr['value'])}")
-        conv = f"conversion rate {_v(ck, crr['base'])} → {_v(ck, crr['value'])}"
-        if w < 0 and c > 0:
-            text = f"Fewer visitors, but more of them bought{since}: {walk}, {conv}. The issue is getting people into the stores, not selling to them."
-        elif w > 0 and c < 0:
-            text = f"More visitors, but fewer of them bought{since}: {walk}, {conv}. The stores turned fewer visitors into orders: look at selling, not at bringing people in."
-        elif w < 0 and c < 0:
-            text = f"Fewer visitors, and fewer of them bought{since}: {walk}, {conv}. Both bringing people in and selling need a look."
-        elif w > 0 and c > 0:
-            text = f"More visitors, and more of them bought{since}: {walk}, {conv}."
-        elif w == 0 and c:
-            text = f"About as many visitors, and {'more' if c > 0 else 'fewer'} of them bought{since}: {walk}, {conv}."
-        elif c == 0 and w:
-            text = f"The same share of visitors bought, {walk}{since} ({conv}): sales follow the number of visitors."
-        else:
-            text = None
+        w, c = _dir(wi[1]["delta_pct"]), _dir(cr[1]["delta_pct"])
+        text = {
+            (-1, 1): f"Fewer people came into the stores than in {base_label}, but more of them bought. "
+                     "The problem is getting people in, not selling to them.",
+            (1, -1): f"More people came into the stores than in {base_label}, but fewer of them bought. "
+                     "Look at selling, not at bringing people in.",
+            (-1, -1): f"Fewer people came in than in {base_label}, and fewer of them bought. "
+                      "Both bringing people in and selling need a look.",
+            (1, 1): f"More people came into the stores than in {base_label}, and more of them bought.",
+            (0, 1): f"About as many people came in as in {base_label}, and more of them bought.",
+            (0, -1): f"About as many people came in as in {base_label}, but fewer of them bought.",
+            (1, 0): "About the same share of visitors bought, so sales followed the rise in visitors.",
+            (-1, 0): "About the same share of visitors bought, so sales followed the drop in visitors.",
+        }.get((w, c))
         if text:
             lines.append(text)
         facts["footfall_vs_conversion"] = text
-
-    # ---- budget captured
-    bc = get("store_budget_captured")
-    if _usable(bc):
-        k, r = bc
-        parts = [f"Budget captured {_v(k, r['value'])}"]
-        if r["base"] is not None and base_label:
-            parts.append(f"{'up' if r['value'] > r['base'] else 'down' if r['value'] < r['base'] else 'unchanged'} "
-                         f"from {_v(k, r['base'])} in {base_label}")
-        lines.append(", ".join(parts) + " (budget won ÷ the budget walk-ins gave).")
 
     # ---- branches
     seg = _seg(data, di, "store_branches")
@@ -131,22 +120,22 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
         ranked = _ranked(seg, now)
         if len(ranked) >= 2:
             top, low = ranked[0], ranked[-1]
-            lines.append(f"Branch conversion ranges from {low['conversion_rate'] * 100:.1f}% ({low['key']}) to "
-                         f"{top['conversion_rate'] * 100:.1f}% ({top['key']}) among branches with "
-                         f"{seg['rank_min'][1]:g}+ walk-ins.")
+            lines.append(f"Among branches with enough visitors, {top['key']} turned the most into buyers: "
+                         f"{_p(top['conversion_rate'])} out of every 100. {low['key']} turned the fewest: "
+                         f"{_p(low['conversion_rate'])} out of every 100.")
         if rng:
             before = {r["key"]: r for r in _rows(seg, rng[0], rng[1])}
             moves = [(r, before[r["key"]]) for r in now if r["key"] in before
                      and r.get("store_sales") is not None and before[r["key"]].get("store_sales")]
             if moves:
                 r, p = max(moves, key=lambda m: abs(m[0]["store_sales"] - m[1]["store_sales"]))
-                ch = (r["store_sales"] - p["store_sales"]) / abs(p["store_sales"]) * 100
-                lines.append(f"Biggest branch move in store sales{since}: {r['key']} {fmt_plain(r['store_sales'], 'currency')} "
-                             f"({'up' if ch > 0 else 'down'} {abs(ch):.1f}% from {fmt_plain(p['store_sales'], 'currency')}).")
+                up = r["store_sales"] > p["store_sales"]
+                lines.append(f"{r['key']} saw the biggest change in sales: {fmt_read(r['store_sales'], 'currency')}, "
+                             f"{'up' if up else 'down'} from {fmt_read(p['store_sales'], 'currency')} in {base_label}.")
         facts["branches"] = [{"branch": r["key"], "walk_ins": _n(r.get("walkins")),
                               "customers_who_ordered": _n(r.get("customers_ordered")),
-                              "conversion_rate": fmt_value(r["conversion_rate"], "percent") if r.get("conversion_rate") is not None else None,
-                              "store_sales": fmt_value(r["store_sales"], "currency") if r.get("store_sales") is not None else None}
+                              "conversion_rate": fmt_read(r["conversion_rate"], "percent") if r.get("conversion_rate") is not None else None,
+                              "store_sales": fmt_read(r["store_sales"], "currency") if r.get("store_sales") is not None else None}
                              for r in sorted(now, key=lambda r: -(r.get("store_sales") or 0))]
 
     # ---- lead sources
@@ -155,10 +144,11 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
         ranked = _ranked(seg, _rows(seg, a, b))
         if len(ranked) >= 2:
             top, low = ranked[0], ranked[-1]
-            lines.append(f"Walk-ins from {top['key']} convert best ({top['conversion_rate'] * 100:.1f}%), "
-                         f"{low['key']} worst ({low['conversion_rate'] * 100:.1f}%).")
+            lines.append(f"Visitors who came through {top['key']} bought most often: {_p(top['conversion_rate'])} "
+                         f"out of every 100. Those from {low['key']} bought least often: {_p(low['conversion_rate'])} "
+                         "out of every 100.")
         facts["lead_sources"] = [{"source": r["key"], "walk_ins": _n(r["walkins"]),
-                                  "conversion_rate": fmt_value(r["conversion_rate"], "percent")
+                                  "conversion_rate": fmt_read(r["conversion_rate"], "percent")
                                   if r.get("conversion_rate") is not None else None} for r in ranked]
 
     # ---- staff: aggregates only, never names
@@ -168,27 +158,28 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
         if len(ranked) >= 2:
             top, low = ranked[0]["conversion_rate"], ranked[-1]["conversion_rate"]
             mid = sorted(r["conversion_rate"] for r in ranked)[len(ranked) // 2]
-            text = (f"Staff: {len(ranked)} executives attended {seg['rank_min'][1]:g}+ customers; the top executive converts "
-                    f"{top * 100:.1f}%, the median {mid * 100:.1f}%, the lowest {low * 100:.1f}%.")
+            text = (f"Among store executives with enough customers, the best turned {_p(top)} out of every 100 "
+                    f"visitors into buyers. The middle one turned {_p(mid)} and the lowest {_p(low)}.")
             lines.append(text)
             facts["staff"] = text
 
     # ---- follow-up backlog
     carts, wait, todo = get("store_carts"), get("store_carts_awaiting"), get("store_carts_to_contact")
     if _usable(carts) and _usable(wait) and carts[1]["value"]:
-        text = (f"Follow-up backlog: {_v(wait[0], wait[1]['value'])} of {_v(carts[0], carts[1]['value'])} abandoned "
-                f"online carts still await a reply")
+        text = (f"{_v(wait[0], wait[1]['value'])} of the {_v(carts[0], carts[1]['value'])} abandoned online carts "
+                "are still waiting for a reply.")
         if _usable(todo):
-            text += f"; {_v(todo[0], todo[1]['value'])} have not been contacted at all"
-        lines.append(text + ".")
-        facts["follow_up_backlog"] = text + "."
+            text += f" {_v(todo[0], todo[1]['value'])} have not been contacted at all."
+        lines.append(text)
+        facts["follow_up_backlog"] = text
 
     # ---- missing lead source / budget data
     ls, bb = get("store_lead_source_missing"), get("store_budget_band_blank")
     miss = [f"{_v(x[0], x[1]['value'])} of walk-ins have {what}" for x, what in
             ((ls, "no lead source"), (bb, "no budget band")) if _usable(x)]
     if miss:
-        text = "Missing data: " + " and ".join(miss) + ", which hides where customers come from and what they want to spend."
+        text = " and ".join(miss) + ". That hides where customers come from and what they want to spend."
+        text = text[:1].upper() + text[1:]
         lines.append(text)
         facts["missing_data"] = text
     return {"lines": lines, "facts": {k: v for k, v in facts.items() if v}}

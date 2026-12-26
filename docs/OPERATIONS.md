@@ -116,7 +116,8 @@ as a run problem.
 ## How a KPI is judged (there are no targets)
 
 Every KPI is compared with one other month: last month by default (the dashboard's Compare with
-dropdown also offers the same month last year and any earlier month). There are no averages. A KPI
+calendar also offers the same month last year, any earlier month and **No comparison**, which shows
+each number on its own with the "this month only" feedback). There are no averages. A KPI
 is Better / Worse when it is more than `steady_pct` (default 5%, 25% for small numbers) away from
 that month, the good or the bad way, otherwise About the same. Neutral KPIs only say More / Less /
 Same. Nothing has to be agreed or imported.
@@ -124,6 +125,16 @@ Same. Nothing has to be agreed or imported.
 To change how sensitive a KPI is, set `steady_pct:` on it in `kpis.yaml`. To stop judging a KPI,
 set `judged: false` or `direction: neutral` (shown as Up / Down in grey). The old fields `target`,
 `target_source`, `target_basis`, `warn_pct` and `ask_target` are refused by `check` with a message.
+
+## Changing what a card says
+
+Each headline KPI has its own sentences in `kpis.yaml`: `say_up`, `say_down`, `say_same`, `say_only`
+(used with No comparison) and `meaning` (the line always on the card), for example
+`say_down: "Fewer people visited our stores: {value} in {month}, down from {base} in {base_month}."`.
+Placeholders: `{value} {base} {per100} {base_per100} {num} {den} {month} {base_month} {name} {Name}`.
+Start with what happened, one idea per sentence, no semicolons. `python -m koc_review check` refuses an
+unknown placeholder, a semicolon, `{per100}` on a number that is not a %, or `{num}` / `{den}` on one
+that is not a ratio. A KPI without its own sentences gets plain ones made from its direction.
 
 ## A cross-check in verify.md says MISMATCH
 

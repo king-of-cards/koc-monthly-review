@@ -65,7 +65,7 @@ def test_management_email_dry_run(data, settings, tmp_path):
     assert "Better, nothing worse" in body                                             # HR's verdict
     assert body.index("November in 30 seconds") < body.index("✅ What went well") < body.index("⚠️ What needs work") \
         < body.index("🧹 Data to fix") < body.index(">Shop</h3>")
-    assert "Lower than October (10)" in body
+    assert "B went down to 5 in November, from 10 in October." in body                # the number's sentence
     assert "<i>Bring B back.</i>" in body
     assert "Sales Calls: report failed (HTTP 500)" in body
     assert "Each number is compared with October 2026" in body                         # the legend
@@ -75,8 +75,8 @@ def test_management_email_dry_run(data, settings, tmp_path):
     (att,) = list(m.iter_attachments())
     assert att.get_filename() == "2026-11-dashboard.html" and b"dashboard" in att.get_content().encode()
     text = m.get_body(("plain",)).get_content()
-    assert "HR <&>: Better, nothing worse (1 better · 0 about the same · 0 worse)" in text
-    assert "  - B: 5 – Worse. Lower than October (10)" in text
+    assert "HR <&>: Better, nothing worse. Compared with October 2026, 1 number got better." in text
+    assert "  - B – 5. Worse. B went down to 5 in November, from 10 in October." in text
     assert "  - Shop · B: 5, lower than October (10).\n    Action: Bring B back." in text
     for word in ("target", "usual", "KPI", "average", "3-month"):
         assert word not in text, word
@@ -187,17 +187,17 @@ def test_headline_numbers_first_with_comparison_and_what_to_do(settings, tmp_pat
     text = msg.get_body(("plain",)).get_content()
     assert "Secret" not in body                                                   # hidden left out
     assert body.index(">Falling<") < body.index(">Rising<") < body.index(">Flat<")  # headline first
-    assert "Lower than October (20)" in body and "People who came in." in body
+    assert "Falling went down to 12 in November, from 20 in October." in body and "People who came in." in body
     assert "<b>What to do:</b> Check the opening hours." in body                  # worse headline only
-    assert "Lowest since August 2026 · Falling for 3 months" in body   # 4 months of data: "since"
-    assert "Highest since August 2026 · Rising for 3 months" in body
-    assert "More than October (68)" in body                                       # neutral: grey, not judged
+    assert "lowest since August. It has got worse every month since August." in body   # 4 months of data: "since"
+    assert "highest since August. It has improved every month since August." in body
+    assert "Shipments went up to 73 in November, from 68 in October." in body     # neutral: grey, not judged
     assert "Other numbers" in body
     assert "· 1 of 4 numbers match Power BI</p>" in body                     # hidden not counted
-    assert ("  * Falling: 12 – Worse. Lower than October (20). Lowest since August 2026. Falling for 3 months. "
-            "What to do: Check the opening hours.") in text
-    assert "  * Shipments: 73 – More than October (68). Highest since August 2026" in text
-    assert "  - Flat: 10 – About the same. About the same as October (10)" in text
+    assert ("  * Falling – 12. Worse. Falling went down to 12 in November, from 20 in October. That's the lowest since "
+            "August. It has got worse every month since August. What to do: Check the opening hours.") in text
+    assert "  * Shipments – 73. Shipments went up to 73 in November, from 68 in October. That's the highest since August." in text
+    assert "  - Flat – 10. About the same. Flat stayed about the same at 10, close to 10 in October." in text
     assert "Pilot" not in msg["Subject"] and "Pilot" not in body
 
 
@@ -209,7 +209,7 @@ def test_same_month_last_year_only_when_it_has_data(settings):
         kpi("Calls", [None] * 11 + [80, 90], headline=True)]}]}
     res = analyze_period(data, 12, 12, "prev")
     text = M.build_management_email(data, res, fb(), settings, None).get_body(("plain",)).get_content()
-    assert "  * Orders: 90 – Better. Higher than October (80). Same month last year: 100" in text
+    assert "  * Orders – 90. Better. Orders went up to 90 in November, from 80 in October. In M0 it was 100." in text
     calls = next(line for line in text.splitlines() if line.startswith("  * Calls"))
     assert "last year" not in calls
 

@@ -192,9 +192,10 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
 
 def stored_feedback(month_keys: list[str], skip: str | None = None, snapshot_dir: Path | None = None,
                     db: Path = DB_FILE) -> dict[str, dict]:
-    """The written feedback saved for earlier runs, by month key, for the dashboard's Month dropdown.
-    Only feedback in the current shape (format 3: compared with another month, no averages) is used;
-    a month that was never run, or was run with an older format, has none. `skip` (the run month) is
+    """The written feedback saved for earlier runs, by month key, for the dashboard's Month calendar.
+    Feedback of format 3 (compared with another month, no averages) and later is used (format 4 adds
+    plain sentences and the this-month-only version); a month that was never run, or was run with an
+    older format, has none. `skip` (the run month) is
     left out: its feedback is the one just written."""
     snap_dir = snapshot_dir or db.parent
     out = {}
@@ -208,7 +209,7 @@ def stored_feedback(month_keys: list[str], skip: str | None = None, snapshot_dir
             fb = (json.loads(snap.read_text(encoding="utf-8")).get("data") or {}).get("fb")
         except (OSError, ValueError):
             continue
-        if isinstance(fb, dict) and fb.get("format") == 3:
+        if isinstance(fb, dict) and isinstance(fb.get("format"), int) and fb["format"] >= 3:
             out[key] = fb
     return out
 

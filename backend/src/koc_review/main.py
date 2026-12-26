@@ -152,6 +152,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", {rr.summary}" if rr.summary else ""))
     for p in rr.problems:
         print(f"  ! {p}")
+    if rr.feedback_by:
+        print(f"  Feedback written by: {rr.feedback_by}")
     for label, path in (("Dashboard", rr.dashboard), ("Numbers to confirm", rr.confirm_file),
                         ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
         if path:

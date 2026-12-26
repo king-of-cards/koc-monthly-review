@@ -53,6 +53,7 @@ class RunResult:
     summary: str | None = None             # 'Better 4 · Steady 2 · Worse 3' (all departments)
     feedback_source: str | None = None
     feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
+    feedback_by: str | None = None         # who wrote the feedback, for the run output
     hidden_blocks: list[str] = field(default_factory=list)  # blocks hidden for no report-month data
     confirm_file: Path | None = None        # output/confirm/<month>-numbers-to-confirm.xlsx
     reading_list: Path | None = None        # output/confirm/<month>-reading-list.md
@@ -60,6 +61,20 @@ class RunResult:
     @property
     def status(self) -> str:
         return STATUS[self.code]
+
+
+def feedback_by(fb: dict) -> str:
+    """'gemini (gemini-3.5-flash-lite)' / 'gemini (gemini-x), the fallback model: gemini-y was busy' /
+    'the built-in rules (AI not used: ...)'."""
+    if fb.get("source") and fb["source"] != "rules":
+        if fb.get("ai_fallback_model"):
+            return f"{fb['source']}, the fallback model (the main model was busy)"
+        return fb["source"]
+    why = fb.get("fallback_reason")
+    if not why:
+        return "the built-in rules"
+    tried = f"{fb.get('ai_provider')} ({fb.get('ai_model')})" if fb.get("ai_model") else fb.get("ai_provider") or "the AI"
+    return f"the built-in rules (AI not used, last tried {tried}: {why[:120]})"
 
 
 # ---------- lock ----------
@@ -303,7 +318,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.warning("AI feedback not used (model %s): %s", fb.get("ai_model") or "(not set)", fb["fallback_reason"])
         if fb.get("ai_response_file"):
             log.info("Raw AI answer saved: %s", fb["ai_response_file"])
-        log.info("Feedback by %s", fb["source"])
+        rr.feedback_by = feedback_by(fb)
+        log.info("Feedback written by %s", rr.feedback_by)
 
         # 5. dashboard
         # the written feedback of earlier months that were run, for the Month dropdown (not saved in the snapshot)

@@ -46,8 +46,8 @@ function render() {
     sel = { month: out.month.b, compare: out.soFar ? sel.compare : { mode: out.compare.mode, custom: out.compare.custom } };
     renderNav(out.analysis);
     $("#mname").textContent = out.soFar ? `${out.month.name} so far` : out.month.name;
-    $("#mrange").textContent = out.soFar ? `${out.month.range} · not judged` : `${out.month.range} ${out.month.year} · vs ${out.compare.name}`;
-    document.title = out.soFar ? `KOC Monthly Review – ${out.month.name} so far` : `KOC Monthly Review – ${out.month.name} vs ${out.compare.name}`;
+    $("#mrange").textContent = out.soFar ? `${out.month.range} · not judged` : `${out.month.range} ${out.month.year} · ${out.compare.mode === "none" ? "no comparison" : `vs ${out.compare.name}`}`;
+    document.title = out.soFar ? `KOC Monthly Review – ${out.month.name} so far` : `KOC Monthly Review – ${out.month.name}${out.compare.mode === "none" ? "" : ` vs ${out.compare.name}`}`;
     window.__koc = { hidden: out.hidden, month: out.month.key, compare: out.compare.name };   // for the headless checks
   }
 }
@@ -91,7 +91,7 @@ function drawCal() {
   if (cal.kind === "month") pop.innerHTML = monthCalendar(D, sel.month, cal.year);
   else {
     const c = normalizeCompare(D, b, sel.compare);
-    const ci = c.mode === "ly" ? b - 12 : c.mode === "custom" ? c.custom[0] : b - 1;
+    const ci = c.mode === "none" ? -1 : c.mode === "ly" ? b - 12 : c.mode === "custom" ? c.custom[0] : b - 1;
     pop.innerHTML = compareCalendar(D, b, { ...c, i: ci }, cal.year);
   }
   cal.year = +pop.querySelector(".cal").dataset.year;
@@ -103,7 +103,7 @@ function openCal(kind, { focus = false, hover = false } = {}) {
   if (cal.kind !== kind) {
     const b = typeof sel.month === "number" ? sel.month : null;
     const c = b != null ? normalizeCompare(D, b, sel.compare) : null;
-    const ci = c ? (c.mode === "ly" ? b - 12 : c.mode === "custom" ? c.custom[0] : b - 1) : null;
+    const ci = c ? (c.mode === "none" ? -1 : c.mode === "ly" ? b - 12 : c.mode === "custom" ? c.custom[0] : b - 1) : null;
     cal.year = kind === "month" ? (sel.month === "sofar" ? +D.so_far.month.slice(0, 4) : yearOf(b))
       : yearOf(ci != null && ci >= 0 ? ci : b);
   }
@@ -147,7 +147,7 @@ function pick(el) {
     const i = el.dataset.i === "sofar" ? "sofar" : +el.dataset.i;
     sel = { ...sel, month: i };
     if (typeof i === "number") sel.compare = normalizeCompare(D, i, sel.compare);   // an invalid compare month -> last month
-  } else if (what === "prev" || what === "ly") sel = { ...sel, compare: parseCompare(what) };
+  } else if (what === "prev" || what === "ly" || what === "none") sel = { ...sel, compare: parseCompare(what) };
   else if (what === "compare") {
     const j = +el.dataset.i, b = sel.month;
     sel = { ...sel, compare: j === b - 1 ? parseCompare("prev") : parseCompare(`m:${j}`) };

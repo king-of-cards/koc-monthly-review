@@ -25,8 +25,8 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
 
-from ..analysis.period import STATE_LABELS, history_words, summary_text, trust_text
-from ..powerbi.fetch import fmt_plain
+from ..analysis.period import STATE_LABELS, summary_text, trust_text
+from ..analysis.say import compare_sentence, fmt_read, summary_sentence
 from ..paths import OUTPUT_DIR
 from ..settings import read_env
 
@@ -85,13 +85,6 @@ def legend(cmp_full: str | None) -> str:
             "red = worse. Numbers that are not judged, such as shipments or money spent, only say more, less or same, in grey.")
 
 
-def run_words(m: dict | None) -> str:
-    """'rising for 3 months' / 'falling for 2 months' ('' without a run)."""
-    if not m:
-        return ""
-    return f"{'rising' if m['moves'] == 'up' else 'falling'} for {m['months']} months"
-
-
 def kpi_rows(dept: dict, rd: dict) -> list[tuple[dict, dict]]:
     """The department's visible numbers with their results, headline numbers first."""
     pairs = [(k, r) for k, r in zip(dept["kpis"], rd["kpis"]) if not k.get("hidden")]
@@ -105,7 +98,21 @@ def is_headline(k: dict, r: dict) -> bool:
 
 
 def _val(k: dict, v: float | None) -> str:
-    return "—" if v is None else fmt_plain(v, k["format"])
+    return "—" if v is None else fmt_read(v, k["format"])
+
+
+def sentence(k: dict, r: dict, data: dict, res: dict) -> str:
+    """The number's plain sentence against the comparison month, as on its dashboard card."""
+    rng = res.get("compare_range")
+    base_i = rng[0] if rng and rng[0] == rng[1] and 0 <= rng[0] < len(data["months_full"]) else None
+    return compare_sentence(k, r, res["to"], data["months_full"], base_i)
+
+
+def last_year(k: dict, r: dict, data: dict, b: int) -> str:
+    """'In November 2025 it was 1,500.' ('' without a value or a trend)."""
+    if r.get("ly") is None or not r.get("trend") or b < 12:
+        return ""
+    return f"In {data['months_full'][b - 12]} it was {_val(k, r['ly'])}."
 
 
 def _e(x: object) -> str:
@@ -120,37 +127,6 @@ def _verdict_colour(sm: dict) -> str:
     if sm["better"] > sm["worse"]:
         return "#1a7f4b"
     return "#b26a00"
-
-
-def compare_words(k: dict, r: dict, label: str | None) -> str:
-    """'Lower than October (1,778)' / 'More than October (68)', or why there is no comparison."""
-    if r.get("base") is None or r["value"] is None or not label or r["state"] not in COLOUR:
-        return STATE_LABELS.get(r["state"], r["state"])
-    base = f"{label} ({_val(k, r['base'])})"
-    if r["state"] in ("steady", "same"):
-        return f"{'Same as' if k['dir'] == 'neutral' else 'About the same as'} {base}"
-    up = r["value"] > r["base"]
-    if k["dir"] == "neutral":
-        return f"{'More' if up else 'Less'} than {base}"
-    return f"{'Higher' if up else 'Lower'} than {base}"
-
-
-def extras(r: dict, b: int | None = None, months_full: list[str] | None = None,
-           housekeeping: bool = False) -> list[str]:
-    """'Highest in 6 months' / 'Highest since May 2026' / 'First month of data', 'Rising for 3 months'."""
-    out = []
-    if b is not None and months_full is not None:
-        w = history_words(r, b, months_full, housekeeping)
-        if w:
-            out.append(w)
-    else:
-        six = r.get("six")
-        if six and (six["at_high"] or six["at_low"]):
-            out.append(f"{'Highest' if six['at_high'] else 'Lowest'} in 6 months")
-    run = run_words(r.get("momentum"))
-    if run:
-        out.append(run[:1].upper() + run[1:])
-    return out
 
 
 def _word(r: dict) -> str:
@@ -222,28 +198,28 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         for k, r in kpi_rows(d, rd):
             colour = COLOUR.get(r["state"], "#8a909c")
             word = _word(r)
-            more = " · ".join(extras(r, b, data["months_full"], k.get("housekeeping")))
-            ly = f"Same month last year: {_val(k, r['ly'])}" if r.get("ly") is not None else ""
+            say = sentence(k, r, data, res)
+            ly = last_year(k, r, data, b)
             if is_headline(k, r):
                 todo = (f"<br><span style=\"font-size:12px\"><b>What to do:</b> {_e(k['action'])}</span>"
                         if r["state"] == "worse" and k.get("action") else "")
-                tip = f"<br><span style=\"font-size:12px;color:#8a909c\">{_e(k['tip'])}</span>" if k.get("tip") else ""
-                context = " · ".join(x for x in (more, ly) if x)
+                meaning = k.get("meaning") or k.get("tip")
+                tip = f"<br><span style=\"font-size:12px;color:#8a909c\">{_e(meaning)}</span>" if meaning else ""
                 head.append(f"<tr><td {td}><b>{_e(k['name'])}</b>{tip}</td>"
                             f"<td {td} style=\"white-space:nowrap\"><b style=\"font-size:15px\">{_e(_val(k, r['value']))}</b></td>"
                             f"<td {td}>{f'<span style=\"color:{colour}\">{_e(word)}</span><br>' if word else ''}"
-                            f"<span style=\"font-size:12px;color:{colour if not word else '#535a67'}\">{_e(compare_words(k, r, label))}</span>"
-                            f"{f'<br><span style=\"font-size:12px;color:#8a909c\">{_e(context)}</span>' if context else ''}{todo}</td></tr>")
+                            f"<span style=\"font-size:13px;color:{colour if not word else '#0f1419'}\">{_e(say)}</span>"
+                            f"{f'<br><span style=\"font-size:12px;color:#8a909c\">{_e(ly)}</span>' if ly else ''}{todo}</td></tr>")
             else:
                 rest.append(f"<tr><td {tdm}>{_e(k['name'])}</td><td {tdm}>{_e(_val(k, r['value']))}</td>"
-                            f"<td {tdm}><span style=\"color:{colour}\">{_e(compare_words(k, r, label))}</span></td></tr>")
+                            f"<td {tdm}><span style=\"color:{colour}\">{_e(say)}</span></td></tr>")
         more = (f"<p style=\"font-size:12px;color:#535a67;margin:8px 0 2px\">Other numbers</p>"
                 "<table style=\"border-collapse:collapse;font-size:12px;width:100%\">" + "".join(rest) + "</table>"
                 if rest else "")
         depts.append(
             f"<h3 style=\"margin:20px 0 2px\">{_e(d['name'])}</h3>"
-            f"<p style=\"margin:0 0 6px;font-size:13px;color:{_verdict_colour(s)}\">{_e(s['verdict'])}"
-            f" <span style=\"color:#8a909c\">({_e(summary_text(s))})</span></p>"
+            f"<p style=\"margin:0 0 6px;font-size:13px;color:{_verdict_colour(s)}\">{_e(s['verdict'])}."
+            f" <span style=\"color:#535a67\">{_e(summary_sentence(s, full))}</span></p>"
             + ("<table style=\"border-collapse:collapse;font-size:13px;width:100%\">" + "".join(head) + "</table>"
                if head else "") + more)
 
@@ -274,7 +250,7 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 <h1 style="margin:4px 0 2px;font-size:28px">{_e(report_title(data, b))}</h1>
 <p style="margin:0 0 4px;font-size:12px;color:#8a909c">{_e(generated_line(data, b))} · {_e(checked_line(data, res))}</p>
 <p style="margin:0 0 4px;color:#535a67">{_e(f'Compared with {full}' if full else 'Nothing to compare with yet')}</p>
-<p style="margin:0 0 10px;color:{_verdict_colour(sm)}">{_e(sm['verdict'])} <span style="color:#8a909c">({_e(summary_text(sm))})</span></p>
+<p style="margin:0 0 10px;color:{_verdict_colour(sm)}">{_e(sm['verdict'])}. <span style="color:#535a67">{_e(summary_sentence(sm, full))}</span></p>
 <p style="font-size:12px;color:#535a67;margin:0 0 14px">{_e(legend(full))}</p>
 <h2 {h2}>{_e(month.split()[0])} in 30 seconds</h2><ul style="margin-top:0">{quick}</ul>
 <h2 {h2}>✅ What went well</h2><ul style="margin-top:0">{well}</ul>
@@ -297,7 +273,7 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     lines = ([PILOT_LABEL] if data.get("pilot") else []) + [
         f"KOC Monthly Review – {report_title(data, res['to'])}",
         f"{generated_line(data, res['to'])} · {checked_line(data, res)}", f"Compared with {full}" if full else "Nothing to compare with yet",
-        f"{sm['verdict']} ({summary_text(sm)})", "", legend(full), "", f"{month.split()[0]} in 30 seconds:"]
+        f"{sm['verdict']}. {summary_sentence(sm, full)}", "", legend(full), "", f"{month.split()[0]} in 30 seconds:"]
     lines += [f"  - {s}" for s in fb.get("in_30_seconds") or []]
     lines += ["", "What went well:"] + ([f"  - {s}" for s in fb.get("went_well") or []] or ["  Nothing was better."])
     lines += ["", "What needs work:"]
@@ -307,18 +283,17 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         lines += ["", "Reports that could not be read:"] + [f"  - {p}" for p in problems]
     for d, rd in zip(data["depts"], res["depts"]):
         s = rd["summary"]
-        lines += ["", f"{d['name']}: {s['verdict']} ({summary_text(s)})"]
+        lines += ["", f"{d['name']}: {s['verdict']}. {summary_sentence(s, full)}"]
         for k, r in kpi_rows(d, rd):
             word = _word(r)
-            text = f"  {'*' if is_headline(k, r) else '-'} {k['name']}: {_val(k, r['value'])} – "
+            text = f"  {'*' if is_headline(k, r) else '-'} {k['name']} – {_val(k, r['value'])}. "
             text += f"{word}. " if word else ""
-            text += compare_words(k, r, label)
+            text += sentence(k, r, data, res)
             if is_headline(k, r):
-                text += "".join(f". {x}" for x in extras(r, res["to"], data["months_full"], k.get("housekeeping")))
-                if r.get("ly") is not None:
-                    text += f". Same month last year: {_val(k, r['ly'])}"
+                ly = last_year(k, r, data, res["to"])
+                text += f" {ly}" if ly else ""
                 if r["state"] == "worse" and k.get("action"):
-                    text += f". What to do: {k['action']}"
+                    text += f" What to do: {k['action']}"
             lines.append(text)
     if fb.get("housekeeping"):
         lines += ["", "Data housekeeping:"]

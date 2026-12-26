@@ -45,7 +45,7 @@ STATE_LABELS = {
     "info": "For information", "action": "To fix in the records", "not_judged": "Not compared",
     "no_data": "No data", "not_settled": "Too early to judge", "no_base": "Nothing to compare with",
 }
-COMPARE_MODES = ("prev", "ly", "custom")
+COMPARE_MODES = ("prev", "ly", "custom", "none")      # none: this month only, no comparison
 SIX = 6                   # best / lowest month over this many months
 SIX_MIN = 3               # months with data needed before "6-month high / low" is claimed
 DEFAULT_STEADY = 5.0
@@ -125,6 +125,18 @@ def six_months(k: dict, b: int) -> dict | None:
 MOMENTUM_MIN = 2   # month-to-month moves in a row
 
 
+def record(k: dict, b: int) -> dict | None:
+    """{at_high, at_low, months}: month b is the highest / lowest of every month with data up to b, over a
+    history longer than six months ("the highest in 25 months"); None for a shorter history."""
+    pts = [(i, period_value(k, i, i)["value"]) for i in range(0, b + 1)]
+    pts = [(i, v) for i, v in pts if v is not None]
+    if not pts or pts[-1][0] != b or b - pts[0][0] + 1 <= SIX:
+        return None
+    cur, others = pts[-1][1], [v for _, v in pts[:-1]]
+    return {"at_high": all(cur > v for v in others), "at_low": all(cur < v for v in others),
+            "months": b - pts[0][0] + 1}
+
+
 def momentum(k: dict, i: int) -> dict | None:
     """{"dir": "improving" | "worsening", "months": n} for the moves ending at month i, else None."""
     if k["dir"] == "neutral" or k.get("info") or k.get("hidden") or k.get("housekeeping"):
@@ -133,10 +145,10 @@ def momentum(k: dict, i: int) -> dict | None:
     end = i if st is None else min(i, st)
     if end < 0 or period_value(k, end, end)["value"] is None:
         return None
-    vals = [period_value(k, j, j)["value"] for j in range(end, -1, -1)]
-    vals = [v for v in vals if v is not None]            # newest first, months without data skipped
+    pts = [(j, period_value(k, j, j)["value"]) for j in range(end, -1, -1)]
+    pts = [(j, v) for j, v in pts if v is not None]      # newest first, months without data skipped
     run, sign = 0, 0
-    for cur, prev in zip(vals, vals[1:]):
+    for (_, cur), (_, prev) in zip(pts, pts[1:]):
         b = better(k["dir"], pct(cur, prev))
         if not b:
             break
@@ -148,7 +160,9 @@ def momentum(k: dict, i: int) -> dict | None:
         return None
     improving = sign > 0
     up = improving == (k["dir"] == "higher")
-    return {"dir": "improving" if improving else "worsening", "moves": "up" if up else "down", "months": run}
+    # since: the month the run starts from ("it has improved every month since July")
+    return {"dir": "improving" if improving else "worsening", "moves": "up" if up else "down", "months": run,
+            "since": pts[run][0]}
 
 
 def trust(kpis: list[dict]) -> dict:
@@ -236,7 +250,7 @@ def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = No
         return a - 12, b - 12
     if mode == "custom":
         return custom
-    return None
+    return None                                     # none: no comparison
 
 
 def first_month(k: dict, b: int) -> int | None:
@@ -276,7 +290,8 @@ def analyze_kpi(k: dict, a: int, b: int, mode: str = "prev", custom: tuple[int, 
     return {"name": k["name"], "key": k.get("key"), "value": pv["value"], "have": pv["have"], "n": pv["n"],
             "base": base, "delta_pct": p, "better": better(k["dir"], p), "ly": ly,
             "state": st, "trend": st if st in TREND_STATES else None,
-            "six": six_months(k, b), "momentum": momentum(k, b), "first": first_month(k, b)}
+            "six": six_months(k, b), "momentum": momentum(k, b), "first": first_month(k, b),
+            "record": record(k, b)}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
