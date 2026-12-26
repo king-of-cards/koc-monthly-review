@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 
-from ..analysis.period import STATE_LABELS
+from ..analysis.period import SIX, STATE_LABELS, history_words
 from ..analysis.store import store_insights
 from ..powerbi.fetch import fmt_plain
 
@@ -128,12 +128,16 @@ class Ctx:
         return f"{k['name']} {'rose' if p > 0 else 'fell'} {abs(p):.1f}% to {_v(k, r['value'])}"
 
 
-def six_text(r: dict) -> str | None:
-    """'highest in 6 months' / 'lowest in 6 months' when this month is the high / low."""
-    six = r.get("six")
-    if six and (six["at_high"] or six["at_low"]):
-        return f"{'highest' if six['at_high'] else 'lowest'} in {six['months']} months"
-    return None
+def six_text(r: dict, b: int | None = None, months_full: list[str] | None = None) -> str | None:
+    """'highest in 6 months' / 'highest since May 2026' / 'first month of data' (fitted to the
+    number's history, analysis.period.history_words), lower case for a sentence."""
+    if b is None or months_full is None:          # no month context: the plain six-month words
+        six = r.get("six")
+        if six and (six["at_high"] or six["at_low"]):
+            return f"{'highest' if six['at_high'] else 'lowest'} in {SIX} months"
+        return None
+    w = history_words(r, b, months_full)
+    return w[0].lower() + w[1:] if w else None
 
 
 def run_text(r: dict) -> str | None:
@@ -147,7 +151,8 @@ def run_text(r: dict) -> str | None:
 def line(ctx: Ctx, k: dict, r: dict) -> str:
     """'Walk-ins: 1,132, lower than October (1,778); lowest in 6 months; falling for 2 months.'"""
     text = f"{k['name']}: {_v(k, r['value'])}"
-    extra = [e for e in (ctx.compare(k, r), six_text(r), run_text(r)) if e]
+    extra = [e for e in (ctx.compare(k, r), six_text(r, ctx.b, ctx.data['months_full']) if not k.get('housekeeping') else None,
+                              run_text(r)) if e]
     if extra:
         text += ", " + extra[0] + "".join(f"; {e}" for e in extra[1:])
     return text + "."
@@ -323,7 +328,7 @@ def _in_30_seconds(ctx: Ctx, rows: list[dict]) -> list[str]:
     wi, cr = _find(rows, "store_walkins"), _find(rows, "store_conversion_rate")
     if _judged(wi) and _judged(cr):
         w_up, c_up = wi["r"]["value"] > wi["r"]["base"], cr["r"]["value"] > cr["r"]["base"]
-        mark = six_text(wi["r"])
+        mark = six_text(wi["r"], ctx.b, ctx.data["months_full"])
         visits = (f"{'More' if w_up else 'Fewer'} people visited the stores ({_v(wi['k'], wi['r']['value'])} against "
                   f"{_v(wi['k'], wi['r']['base'])} in {ctx.base_label}{'; ' + mark if mark else ''})")
         now, then = round(cr["r"]["value"] * 100), round(cr["r"]["base"] * 100)

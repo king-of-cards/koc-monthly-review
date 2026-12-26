@@ -29,6 +29,26 @@ python -m koc_review run --month 2026-11
 A re-run replaces that month in the history; the old run is kept and marked `superseded`. To
 rebuild the files without emailing anyone, add `--no-email`.
 
+**What else each run writes and prints:**
+
+- **Checked count**: "37 of 87 numbers checked against Power BI". A number is ✓ Checked when a Power BI card or
+  table in `verify.md` agrees with it this run (equal, or within its tolerance), or when it is ticked ☑ there.
+  Everything else is ⚠ Not checked, and the reason is given: a month-end status, a calculated average or
+  ratio, to confirm, a mismatch, or no value. The same list is at the end of `backend/output/fetch/verify.md`
+  under "Checked this run". The dashboard shows the badge, and a "how this is counted" ⓘ tooltip, on every number.
+- **Numbers to confirm**: `backend/output/confirm/<YYYY-MM>-numbers-to-confirm.xlsx`, one sheet per
+  department with every ⚠ Not checked / To confirm number, its value, how it is counted and why it is
+  not checked. Send each sheet to the department head. They fill in "Correct? (Y/N)", "Right value"
+  and "Comments". A confirmed number can then get a `check:` or `verified: true` in kpis.yaml.
+- **Coverage table**: the first month with data per number, in the run output and in
+  `backend/output/coverage/<YYYY-MM>-coverage.md` (see docs/DATA_COVERAGE.md).
+- **The month so far**: the run also reads the current month up to yesterday (for example, 1–25 Dec)
+  and the same days of the report month. It appears in the dashboard's Month list as "December 2026 – so far".
+  It shows numbers only: it is never judged, never in the feedback or email, and never saved in the history.
+  It appears only when the report month is the last complete month.
+- **How a number is counted**: generated from kpis.yaml (tip, ratio, date column, month-end filters).
+  A KPI can override it with `how:`, using {month_full}, {month}, {month_end} and {today}.
+
 ---
 
 ## The Power BI login has expired

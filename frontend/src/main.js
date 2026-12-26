@@ -28,6 +28,7 @@ let sel = { month: null, compare: { mode: "prev", custom: null } };   // default
 function renderNav(R) {
   $("#nav1").innerHTML = `<a data-go="page" data-to="top" class="${page === "page" ? "on" : ""}"><span class="ic">◎</span>Summary</a>`;
   $("#nav2").innerHTML = D.depts.map((d, di) => {
+    if (!R) return `<a data-go="page" data-to="d${di}" title="Not judged"><span class="dot none"></span>${esc(d.name)}</a>`;
     const sm = R.depts[di].summary;
     const c = !sm.judged ? "none" : sm.worse > sm.better ? "bad" : sm.better > sm.worse ? "good" : "same";
     return `<a data-go="page" data-to="d${di}" title="${esc(sm.verdict)}"><span class="dot ${c}"></span>${esc(d.name)}</a>`;
@@ -40,11 +41,11 @@ function render() {
   } else {
     const out = renderPage(D, sel);
     view.innerHTML = out.html;
-    sel = { month: out.month.b, compare: { mode: out.compare.mode, custom: out.compare.custom } };
+    sel = { month: out.month.b, compare: out.soFar ? sel.compare : { mode: out.compare.mode, custom: out.compare.custom } };
     renderNav(out.analysis);
-    $("#mname").textContent = out.month.name;
-    $("#mrange").textContent = `${out.month.range} ${out.month.year} · vs ${out.compare.name}`;
-    document.title = `KOC Monthly Review – ${out.month.name} vs ${out.compare.name}`;
+    $("#mname").textContent = out.soFar ? `${out.month.name} so far` : out.month.name;
+    $("#mrange").textContent = out.soFar ? `${out.month.range} · not judged` : `${out.month.range} ${out.month.year} · vs ${out.compare.name}`;
+    document.title = out.soFar ? `KOC Monthly Review – ${out.month.name} so far` : `KOC Monthly Review – ${out.month.name} vs ${out.compare.name}`;
     window.__koc = { hidden: out.hidden, month: out.month.key, compare: out.compare.name };   // for the headless checks
   }
 }
@@ -60,14 +61,24 @@ document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]");
   if (g) { e.preventDefault(); go(g.dataset.go, g.dataset.to); return; }
   if (e.target.closest("#menu")) document.body.classList.toggle("nav-open");
+  // ⓘ "how this is counted": tap to open (phones have no hover), tap again or elsewhere to close
+  const hw = e.target.closest(".hw");
+  document.querySelectorAll(".hw.open").forEach(x => { if (x !== hw) x.classList.remove("open"); });
+  if (hw) hw.classList.toggle("open");
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") document.querySelectorAll(".hw.open").forEach(x => x.classList.remove("open"));
+  else if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("hw")) {
+    e.preventDefault(); e.target.classList.toggle("open");
+  }
 });
 
 // the Month and Compare with dropdowns
 document.addEventListener("change", e => {
-  if (e.target.id === "selMonth") { sel = { ...sel, month: +e.target.value }; render(); }
+  if (e.target.id === "selMonth") { sel = { ...sel, month: e.target.value === "sofar" ? "sofar" : +e.target.value }; render(); }
   else if (e.target.id === "selCompare") { sel = { ...sel, compare: parseCompare(e.target.value) }; render(); }
 });
-window.__kocSelect = (month, compare) => { sel = { month, compare: parseCompare(compare) }; page = "page"; render(); };
+window.__kocSelect = (month, compare) => { sel = { month, compare: parseCompare(compare || "prev") }; page = "page"; render(); };
 
 // theme
 const root = document.documentElement;

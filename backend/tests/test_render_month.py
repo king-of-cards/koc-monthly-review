@@ -67,7 +67,8 @@ def test_a_later_month_never_reaches_the_page(sample, tmp_path):
     base = render(tmp_path, sample)
     later = render(tmp_path, with_month_after(sample), b)
     assert later["html"] == base["html"] and later["hidden"] == base["hidden"]
-    html = later["html"]
+    # the run date ("Generated 24 Dec 2026", "status as of 24 Dec 2026") is not December data
+    html = re.sub(r"(Generated|as of) \d+ Dec 2026", "", later["html"])
     for text in ("December 2026", "Dec 2026", "Dec 26", "Marker", "77,77,777", "7777777", "₹77.8 L"):
         assert text not in html, text
     # every section header names the report month and its days
@@ -188,7 +189,8 @@ WORDS = re.compile(r"average|usual|3-month|three-month|last 3 months|baseline|at
 
 
 def test_no_average_anywhere_on_the_page(sample, tmp_path):
-    names = sorted({x for dept in sample["depts"] for k in dept["kpis"] for x in (k["name"], k.get("tip") or "") if x}
+    names = sorted({x for dept in sample["depts"] for k in dept["kpis"] for x in (k["name"], k.get("tip") or "", k.get("how") or "",
+                                                                              k.get("why") or "", k.get("basis") or "") if x}
                    | {c["name"] for dept in sample["depts"] for s in dept.get("segments") or [] for c in s["columns"]},
                    key=len, reverse=True)
     b = len(sample["month_keys"]) - 1

@@ -492,6 +492,84 @@ def fetch(client: PowerBIClient, workspace_id: str, config: Config, end: str, n_
     return result
 
 
+# ---------- the current month so far (shown, never judged or saved) ----------
+def so_far_window(report_month: str, today: date | None = None) -> dict | None:
+    """The month after the report month, day 1 to yesterday, and the same days of the report month.
+
+    Only when the report month is the last complete month and at least one day of the current month
+    has passed (None otherwise: an earlier month's report has no "so far")."""
+    today = today or date.today()
+    if report_month != last_full_month(today) or today.day < 2:
+        return None
+    days = today.day - 1
+    cur = date(today.year, today.month, 1)
+    py, pm = int(report_month[:4]), int(report_month[5:])
+    nxt = date(py + (pm == 12), pm % 12 + 1, 1)
+    prev_days = min(days, (nxt - date(py, pm, 1)).days)
+    return {"month": f"{cur:%Y-%m}", "from": cur.isoformat(), "to": date(cur.year, cur.month, days).isoformat(),
+            "days": days, "prev_month": report_month, "prev_from": date(py, pm, 1).isoformat(),
+            "prev_to": date(py, pm, prev_days).isoformat()}
+
+
+def so_far_query(k: KPI, w: dict) -> str:
+    """Two values: N=1 the current month's days 1..yesterday, N=0 the same days of the month before."""
+    rows = []
+    for n, to in ((1, w["to"]), (0, w["prev_to"])):
+        y, m, d = (int(x) for x in to.split("-"))
+        rows.append(f"{{{n}, {y}, {m}, {d}}}")
+    args = [value_dax(k.measure, k.column, k.dax)] + [filter_dax(f) for f in k.filters] \
+        + _date_filters(k.date_column, k.date_filter)
+    return "\n".join([
+        "DEFINE",
+        f'    VAR __days = DATATABLE("N", INTEGER, "Y", INTEGER, "M", INTEGER, "D", INTEGER, {{{", ".join(rows)}}})',
+        "EVALUATE",
+        "ADDCOLUMNS(",
+        "    __days,",
+        '    "Value",',
+        "        VAR __start = DATE([Y], [M], 1)",
+        "        VAR __end = DATE([Y], [M], [D]) + 1",
+        f"        RETURN CALCULATE({', '.join(args)})",
+        ")",
+    ])
+
+
+def fetch_so_far(client: PowerBIClient, ws: str, config: Config, result: dict,
+                 today: date | None = None) -> dict | None:
+    """{month, from, to, days, prev_month, prev_from, prev_to, values: {"dept/key": [current, same days
+    before]}, errors} for every shown KPI. Aggregates only, like the monthly fetch. A snapshot (today's
+    value) has no earlier value; ratios are worked out from their parts."""
+    w = so_far_window(result["end"], today)
+    if w is None:
+        return None
+    ids = {d["name"]: d.get("dataset_id") for d in result["departments"]}
+    values: dict[str, list[float | None]] = {}
+    errors: list[str] = []
+    for d in config.departments:
+        if not ids.get(d.name):
+            continue
+        got: dict[str, list[float | None]] = {}
+        for k in d.kpis:
+            if k.unavailable or k.ratio:
+                continue
+            try:
+                if k.date_filter == "snapshot":
+                    rows = client.execute_query(ws, ids[d.name], kpi_query(k, [w["month"]]), d.report)
+                    got[k.key] = [_num(rows[0].get("Value")) if rows else None, None]
+                else:
+                    rows = client.execute_query(ws, ids[d.name], so_far_query(k, w), d.report)
+                    by = {int(r.get("N", -1)): _num(r.get("Value")) for r in rows}
+                    got[k.key] = [by.get(1), by.get(0)]
+            except Exception as e:  # noqa: BLE001 - one number must not stop the others
+                errors.append(f"{d.name} / {k.name}: {e}"[:300])
+        for k in d.kpis:
+            if k.ratio and all(p in got for p in k.ratio.numerator + k.ratio.denominator):
+                vals, _, _ = _ratio([got[p] for p in k.ratio.numerator], [got[p] for p in k.ratio.denominator], 2)
+                got[k.key] = vals
+        shown = {k.key for k in d.kpis if not k.hidden}
+        values.update({f"{d.name}/{key}": v for key, v in got.items() if key in shown})
+    return {**w, "values": values, "errors": errors}
+
+
 # ---------- output ----------
 def month_label(m: str) -> str:
     return date(int(m[:4]), int(m[5:]), 1).strftime("%b %Y")
@@ -732,6 +810,17 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
                                          for c in checks if c.get("note")))
     else:
         out.append("- none configured (kpis.yaml `check:`)")
+    status = check_status(result)
+    n_ok, n_all = checked_summary(status)
+    out += ["", f"## Checked this run — {month}", "",
+            f"**{n_ok} of {n_all} numbers checked against Power BI** (✓ = matched a Power BI card or table above, "
+            "or compared by hand ☑; ⚠ = nothing in Power BI to compare with yet)", "",
+            "| Report | KPI | | Why |", "|---|---|---|---|"]
+    names = {(d["name"], k.get("key") or k["name"]): (d["report"], k["name"]) for d in result["departments"] for k in d["kpis"]}
+    for key, st in status.items():
+        rep, name = names[key]
+        out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Checked' if st['checked'] else '⚠ Not checked'} | "
+                   f"{_cell(st['basis'] or st['why'])} |")
     ns = notices(result)
     if ns:
         out += ["", "## Notes", ""] + [f"- {_cell(n['dept'])}: {_cell(n['text'])}" for n in ns]
@@ -766,6 +855,70 @@ def segment_checks(result: dict, config_segments: dict | None = None) -> list[di
                                 "result": "match" if not bad else
                                 f"MISMATCH in {len(bad)} of {len(rows)} rows, up to {worst * 100:.1f} points{who}"})
     return out
+
+
+def _good(res: str) -> bool:
+    """A cross-check result that counts as checked: equal, or within the check's tolerance."""
+    return res == "match" or (res.startswith("info (") and "within" in res)
+
+
+def check_status(result: dict) -> dict[tuple[str, str], dict]:
+    """(department, KPI key) -> {checked, basis, why} for every shown KPI, for the report month.
+
+    ✓ Checked: the number was matched against Power BI - a `check:` card / table of the report month in
+    verify.md agrees (equal, or within its tolerance), or it is ticked ☑ there (`verified: true`, compared
+    by hand) - and nothing this run disagrees. ⚠ Not checked: anything else, with why (to confirm, a
+    month-end status or a calculated number that has no Power BI card, a mismatch, no value)."""
+    month = result["months"][-1]
+    checks = [c for c in cross_checks(result) if c["month"] == month]
+    out = {}
+    for d in result["departments"]:
+        for k in d["kpis"]:
+            if k.get("hidden"):
+                continue
+            mine = [c for c in checks if c["dept"] == d["name"] and c["kpi"] == k["name"]]
+            good = [c for c in mine if _good(c["result"])]
+            bad = [c for c in mine if c["result"].startswith("MISMATCH")]
+            v = None if k.get("error") or not k.get("values") else k["values"][-1]
+            checked = (v is not None and not k.get("confirm") and not k.get("unavailable") and not bad
+                       and bool(k.get("verified") or good))
+            basis = why = None
+            if checked:
+                basis = (f"matches the Power BI figure \"{good[0]['label']}\" ({good[0]['theirs_text']})" if good
+                         else "compared by hand with the Power BI report (☑ in verify.md)")
+            else:
+                why = _why_not_checked(k, v, bad, month)
+            out[(d["name"], k.get("key") or k["name"])] = {"checked": checked, "basis": basis, "why": why}
+    return out
+
+
+def _why_not_checked(k: dict, v: float | None, bad: list[dict], month: str) -> str:
+    src = k.get("source") or ""
+    if k.get("unavailable"):
+        return "no data source yet"
+    if k.get("error"):
+        return "could not be read from Power BI this run"
+    if k.get("confirm"):
+        return "to confirm: a new calculation nobody has compared with Power BI yet" + \
+            (f" ({k['note']})" if k.get("note") else "")
+    if v is None:
+        return f"no {month_label(month)} value to compare"
+    if bad:
+        return f"differs from the Power BI figure \"{bad[0]['label']}\" ({bad[0]['theirs_text']})"
+    if k.get("date_filter") == "snapshot":
+        return "today's value: Power BI has no card for the month's end"
+    if "__end" in " ".join(k.get("filters") or []) or "__end" in src:
+        return "counts the status at the month's end; Power BI's cards show today's status"
+    if src.startswith("ratio:"):
+        return "calculated from two numbers; Power BI has no card showing it"
+    if k.get("combine") == "average" or "AVERAGE(" in src:
+        return "a calculated average; Power BI has no card showing it"
+    return "no Power BI card or table has been compared with it yet"
+
+
+def checked_summary(status: dict) -> tuple[int, int]:
+    """(checked, shown) - "32 of 45 numbers checked against Power BI"."""
+    return sum(1 for s in status.values() if s["checked"]), len(status)
 
 
 def cross_checks(result: dict) -> list[dict]:

@@ -16,6 +16,8 @@ MAIL_FROM, MAIL_TO (comma-separated), ADMIN_EMAIL.
 from __future__ import annotations
 
 import html
+from calendar import monthrange
+from datetime import date
 import smtplib
 import ssl
 from dataclasses import dataclass, field
@@ -23,7 +25,7 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 from pathlib import Path
 
-from ..analysis.period import STATE_LABELS, summary_text, trust_text
+from ..analysis.period import STATE_LABELS, history_words, summary_text, trust_text
 from ..powerbi.fetch import fmt_plain
 from ..paths import OUTPUT_DIR
 from ..settings import read_env
@@ -127,12 +129,18 @@ def compare_words(k: dict, r: dict, label: str | None) -> str:
     return f"{'Higher' if up else 'Lower'} than {base}"
 
 
-def extras(r: dict) -> list[str]:
-    """'Highest in 6 months', 'rising for 3 months', 'Same month last year: 1,402'."""
+def extras(r: dict, b: int | None = None, months_full: list[str] | None = None,
+           housekeeping: bool = False) -> list[str]:
+    """'Highest in 6 months' / 'Highest since May 2026' / 'First month of data', 'Rising for 3 months'."""
     out = []
-    six = r.get("six")
-    if six and (six["at_high"] or six["at_low"]):
-        out.append(f"{'Highest' if six['at_high'] else 'Lowest'} in {six['months']} months")
+    if b is not None and months_full is not None:
+        w = history_words(r, b, months_full, housekeeping)
+        if w:
+            out.append(w)
+    else:
+        six = r.get("six")
+        if six and (six["at_high"] or six["at_low"]):
+            out.append(f"{'Highest' if six['at_high'] else 'Lowest'} in 6 months")
     run = run_words(r.get("momentum"))
     if run:
         out.append(run[:1].upper() + run[1:])
@@ -144,6 +152,35 @@ def _word(r: dict) -> str:
     if r["state"] in NEUTRAL_WORD:
         return ""
     return STATE_LABELS.get(r["state"], r["state"])
+
+
+def report_title(data: dict, b: int) -> str:
+    """'Report for November 2026 (1–30 Nov)'."""
+    key = data["month_keys"][b]
+    y, m = int(key[:4]), int(key[5:])
+    days = monthrange(y, m)[1]
+    return f"Report for {data['months_full'][b]} (1–{days} {date(y, m, 1):%b})"
+
+
+def generated_line(data: dict, b: int) -> str:
+    """'Generated 26 Dec 2026 · Covers the last complete month'."""
+    try:
+        g = date.fromisoformat(data["generated_on"])
+        when = f"Generated {g.day} {g:%b %Y}"
+    except (KeyError, TypeError, ValueError):
+        when = "Generated automatically"
+    last = data.get("last_complete")
+    cover = ("Covers the last complete month" if not last or data["month_keys"][b] == last
+             else "Covers an earlier month")
+    return f"{when} · {cover}"
+
+
+def checked_line(data: dict, res: dict) -> str:
+    """'32 of 45 numbers checked against Power BI' (the run's real counts)."""
+    if data.get("checked"):
+        n, m = data["checked"]
+        return trust_text({"verified": n, "kpis": m})
+    return trust_text(res["trust"]) if res.get("trust") else ""
 
 
 def _cmp_label(data: dict, res: dict) -> tuple[str | None, str | None]:
@@ -179,7 +216,7 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         for k, r in kpi_rows(d, rd):
             colour = COLOUR.get(r["state"], "#8a909c")
             word = _word(r)
-            more = " · ".join(extras(r))
+            more = " · ".join(extras(r, b, data["months_full"], k.get("housekeeping")))
             ly = f"Same month last year: {_val(k, r['ly'])}" if r.get("ly") is not None else ""
             if k.get("headline"):
                 todo = (f"<br><span style=\"font-size:12px\"><b>What to do:</b> {_e(k['action'])}</span>"
@@ -215,8 +252,6 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
         for g in hk if g.get("count")) if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
 
     notes = []
-    if res.get("trust"):
-        notes.append(trust_text(res["trust"]) + ".")
     if fb.get("fallback_reason"):
         notes.append(f"AI feedback was not used ({fb['fallback_reason']}); the rule-based feedback is shown.")
     hidden = data.get("hidden_blocks") or []
@@ -230,7 +265,8 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 
     return f"""<!DOCTYPE html><html><body style="font-family:Segoe UI,Arial,sans-serif;color:#0f1419;max-width:860px">
 {pilot}<p style="font-size:12px;color:#535a67;margin:0">KOC MONTHLY REVIEW</p>
-<h1 style="margin:4px 0 2px;font-size:28px">{_e(month)}</h1>
+<h1 style="margin:4px 0 2px;font-size:28px">{_e(report_title(data, b))}</h1>
+<p style="margin:0 0 4px;font-size:12px;color:#8a909c">{_e(generated_line(data, b))} · {_e(checked_line(data, res))}</p>
 <p style="margin:0 0 4px;color:#535a67">{_e(f'Compared with {full}' if full else 'Nothing to compare with yet')}</p>
 <p style="margin:0 0 10px;color:{_verdict_colour(sm)}">{_e(sm['verdict'])} <span style="color:#8a909c">({_e(summary_text(sm))})</span></p>
 <p style="font-size:12px;color:#535a67;margin:0 0 14px">{_e(legend(full))}</p>
@@ -253,7 +289,8 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     month = data["months_full"][res["to"]]
     label, full = _cmp_label(data, res)
     lines = ([PILOT_LABEL] if data.get("pilot") else []) + [
-        f"KOC Monthly Review – {month}", f"Compared with {full}" if full else "Nothing to compare with yet",
+        f"KOC Monthly Review – {report_title(data, res['to'])}",
+        f"{generated_line(data, res['to'])} · {checked_line(data, res)}", f"Compared with {full}" if full else "Nothing to compare with yet",
         f"{sm['verdict']} ({summary_text(sm)})", "", legend(full), "", f"{month.split()[0]} in 30 seconds:"]
     lines += [f"  - {s}" for s in fb.get("in_30_seconds") or []]
     lines += ["", "What went well:"] + ([f"  - {s}" for s in fb.get("went_well") or []] or ["  Nothing was better."])
@@ -271,7 +308,7 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
             text += f"{word}. " if word else ""
             text += compare_words(k, r, label)
             if k.get("headline"):
-                text += "".join(f". {x}" for x in extras(r))
+                text += "".join(f". {x}" for x in extras(r, res["to"], data["months_full"], k.get("housekeeping")))
                 if r.get("ly") is not None:
                     text += f". Same month last year: {_val(k, r['ly'])}"
                 if r["state"] == "worse" and k.get("action"):

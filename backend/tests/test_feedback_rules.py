@@ -111,7 +111,7 @@ def test_needs_work_is_biggest_drop_first_with_an_action_each():
     assert [x["text"].split(" · ")[1].split(":")[0] for x in fb["needs_work"]] == ["B", "C", "A"]
     assert fb["needs_work"][1]["action"] == "Check the courier."
     assert all(x["action"] for x in fb["needs_work"])
-    assert fb["went_well"] == ["D · W: 150, higher than October (100); highest in 5 months."]
+    assert fb["went_well"] == ["D · W: 150, higher than October (100); highest since July 2026."]
 
 
 def test_no_item_limit_and_each_number_in_one_list_only():

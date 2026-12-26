@@ -91,6 +91,8 @@ class KPI:
     name: str                               # plain display name ("Walk-ins not attended")
     key: str = ""                           # snake_case, stable ("store_walkins_not_attended")
     tip: str = ""                           # one line: what this means (dashboard tooltip)
+    how: str = ""                           # "how this is counted" ({month}, {month_end}, {today}); default
+                                            # built from tip, date column, filters (analysis/checks.py)
     format: str = "number"
     direction: str = "higher"               # higher | lower | neutral
     steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the comparison month = About the same
@@ -296,7 +298,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         ratio = RatioSource(_list(k["ratio"]["numerator"]), _list(k["ratio"]["denominator"]))
     judged = k.get("judged", k.get("scored"))           # `scored` is the old name
     kpi = KPI(
-        name=k["name"], key=str(k.get("key") or ""), tip=str(k.get("tip") or ""),
+        name=k["name"], key=str(k.get("key") or ""), tip=str(k.get("tip") or ""), how=str(k.get("how") or ""),
         format=get("format", "number"), measure=k.get("measure"), dax=k.get("dax"),
         page=k.get("page", ""), block=str(k.get("block") or ""),
         direction=k.get("direction") or defaults.get("direction", "higher"),

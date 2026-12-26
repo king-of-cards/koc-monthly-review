@@ -11,8 +11,12 @@
 // dropdowns recompute the page at once. Strictly one month: nothing after the selected month is read.
 // The written feedback is the one stored for the selected month (it always compares that month with
 // the month before); a month that was never run has none.
+// Every number has a ✓ Checked / ⚠ Not checked badge (matched against Power BI this run, see verify.md)
+// and an ⓘ "how this is counted" tooltip (hover on desktop, tap on mobile).
+// The current month so far (D.so_far, "December 2026 – so far") is a separate, numbers-only view:
+// compared with the same days of the month before, never judged, no written feedback.
 import {
-  analyzePeriod, periodValue, STATE_LABELS, summaryText, segmentPeriod,
+  analyzePeriod, historyWords, periodValue, STATE_LABELS, summaryText, segmentPeriod, trustText,
 } from "./analysis.js";
 
 export const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -66,9 +70,11 @@ export function monthHasData(D, i) {
   if (i < 0 || i >= D.month_keys.length) return false;
   return D.depts.some(d => d.kpis.some(k => !k.hidden && periodValue(k, i, i).value != null));
 }
-// the Month dropdown: the report month and every earlier month with data, newest first
+// the Month dropdown: the current month so far (when fetched), the report month and every earlier
+// month with data, newest first
 export function monthOptions(D) {
   const out = [];
+  if (D.so_far) out.push({ value: "sofar", label: `${D.so_far.name} – so far`, sofar: true });
   for (let i = reportMonth(D); i >= 0; i--) if (i === reportMonth(D) || monthHasData(D, i)) out.push({ value: i, label: monthName(D, i) });
   return out;
 }
@@ -131,13 +137,11 @@ function compareWords(k, r, M, C) {
     default: return "";
   }
 }
-function extraWords(k, r) {          // "Lowest in 6 months" · "Falling for 3 months"
+// "Lowest in 6 months" / "Lowest since May 2026" / "First month of data" · "Falling for 3 months"
+function extraWords(k, r, D, b) {
   const out = [];
-  const s = r.six;
-  if (s && !k.housekeeping && r.trend) {
-    if (s.at_high) out.push(`Highest in ${s.months} months`);
-    else if (s.at_low) out.push(`Lowest in ${s.months} months`);
-  }
+  const h = historyWords(r, b, D.months_full, k.housekeeping);
+  if (h) out.push(h);
   if (r.momentum) out.push(`${r.momentum.moves === "up" ? "Rising" : "Falling"} for ${r.momentum.months} months`);
   return out;
 }
@@ -162,14 +166,26 @@ export function miniBars(D, k, b, st, name) {
   return `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${esc(name || k.name)}, last 6 months">${bars}</svg>`;
 }
 
+// ---------- checked badge and "how this is counted" ----------
+export function badge(k) {
+  return k.checked ? '<span class="ck ok" title="Matched against Power BI this run">✓ Checked</span>'
+    : '<span class="ck no" title="No Power BI number to compare it with">⚠ Not checked</span>';
+}
+export function howTip(k) {
+  const how = k.how || k.tip || k.name;
+  const st = k.checked ? `✓ Checked: ${k.basis || "matched against Power BI"}.` : `⚠ Not checked: ${k.why || "no Power BI number to compare"}.`;
+  return `<span class="hw" tabindex="0" role="button" aria-label="How ${esc(k.name)} is counted">ⓘ<span class="pop" role="tooltip"><b>How this is counted</b>${esc(how)}<span class="pst">${esc(st)}</span></span></span>`;
+}
+const marks = k => `<span class="mk">${badge(k)}${howTip(k)}</span>`;
+
 // ---------- pieces ----------
 function tile(D, k, r, M, C, owner) {
-  const st = r.state, extra = extraWords(k, r), ly = lastYearText(k, r), name = kname(k, M);
+  const st = r.state, extra = extraWords(k, r, D, M.b), ly = lastYearText(k, r), name = kname(k, M);
   const asOf = isSnapshot(k) && r.value != null && name === k.name ? `<span class="asof">as of ${esc(M.end)}</span>` : "";
   const ch = r.trend && r.base != null ? changeText(r.delta_pct) : "";
   const todo = st === "worse" ? `<div class="todo"><b>What to do:</b> ${esc(k.action || `Ask the ${owner || "team"} what changed this month.`)}</div>` : "";
   return `<div class="tile st-${cls(st)}">
-    <div class="th"><span class="tn">${esc(name)}</span>${pill(st)}</div>
+    <div class="th"><span class="tn">${esc(name)}</span><span class="thr">${pill(st)}${marks(k)}</span></div>
     <div class="tv">${r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>` : esc(fmt(r.value, k.format))} ${asOf}</div>
     ${k.tip ? `<div class="tm">${esc(k.tip)}</div>` : ""}
     <div class="tc ${cls(st) === "neu" ? "neu" : ""}">${esc(compareWords(k, r, M, C))}${ch ? ` <span class="chg ${cls(st)}">${esc(ch)}</span>` : ""}</div>
@@ -183,9 +199,9 @@ function row(D, k, r, M, C) {          // a non-headline number in the details
   const name = kname(k, M);
   const asOf = isSnapshot(k) && r.value != null && name === k.name ? ` <span class="asof">as of ${esc(M.end)}</span>` : "";
   const ch = r.trend && r.base != null ? changeText(r.delta_pct) : "";
-  const more = [...extraWords(k, r), lastYearText(k, r)].filter(Boolean);
+  const more = [...extraWords(k, r, D, M.b), lastYearText(k, r)].filter(Boolean);
   return `<div class="nrow">
-    <div class="nn"><b>${esc(name)}</b>${k.tip ? `<div class="muted">${esc(k.tip)}</div>` : ""}</div>
+    <div class="nn"><b>${esc(name)}</b> ${marks(k)}${k.tip ? `<div class="muted">${esc(k.tip)}</div>` : ""}</div>
     <div class="nv">${r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>` : esc(fmt(r.value, k.format)) + asOf}
       ${r.value == null ? "" : `<div class="muted">${esc(compareWords(k, r, M, C))}${ch ? " · " + esc(ch) : ""}${more.length ? " · " + more.map(esc).join(" · ") : ""}</div>`}</div>
     <div class="ns">${pill(r.state)}</div>
@@ -293,6 +309,17 @@ function details(D, d, di, a, M, C, sec, hidden) {
   return `<details class="more" id="more${di}"><summary><span>See details</span><small>other numbers, tables and records to fix</small></summary><div class="more-b">${parts.join("")}</div></details>`;
 }
 
+// "Data since May 2026 (7 months)": the first month the department's headline numbers have data (all its
+// numbers when no headline number has any), up to month b – the same rule as the coverage table
+export function dataSince(D, a, b, d) {
+  const all = a.kpis.map((r, i) => ({ r, k: d ? d.kpis[i] : {} })).filter(o => o.r.first != null);
+  const heads = all.filter(o => o.k.headline);
+  const firsts = (heads.length ? heads : all).map(o => o.r.first);
+  if (!firsts.length) return `No data up to ${monthName(D, b)}`;
+  const f = Math.min(...firsts), n = b - f + 1;
+  return n === 1 ? `Data since ${monthName(D, f)} (first month of data)` : `Data since ${monthName(D, f)} (${n} months)`;
+}
+
 function deptCard(D, d, di, a, M, C, fb, hidden) {
   const sm = a.summary;
   const sec = fb ? ((fb.sections || {})[d.name] || {}) : {};
@@ -302,7 +329,7 @@ function deptCard(D, d, di, a, M, C, fb, hidden) {
     : `<div class="nodata">No headline numbers set for this department.</div>`;
   const lists = fb ? threeLists(sec, fb.compared_with) : `<div class="nofb">No written feedback for ${esc(M.name)}.</div>`;
   return `<section class="card dept" id="d${di}">
-    <div class="dh"><div><h2>${esc(d.name)}</h2><div class="muted">${esc(M.head)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
+    <div class="dh"><div><h2>${esc(d.name)}</h2><div class="since">${esc(dataSince(D, a, M.b, d))}</div><div class="muted">${esc(M.head)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
       <div class="dv ${vc}">${esc(sm.verdict)}<small>${sm.judged ? esc(summaryText(sm)) : `no ${esc(C.name)} data to compare with`}</small></div></div>
     ${d.error ? `<div class="notice bad">This report could not be read this month.</div>` : ""}
     ${lists}
@@ -314,6 +341,14 @@ function deptCard(D, d, di, a, M, C, fb, hidden) {
 
 function picker(D, b, C) {
   const mo = monthOptions(D).map(o => `<option value="${o.value}"${o.value === b ? " selected" : ""}>${esc(o.label)}</option>`).join("");
+  if (b === "sofar") {
+    const S = D.so_far;
+    return `<form class="pick" id="pick" onsubmit="return false">
+    <label>Month <select id="selMonth" name="month">${mo}</select></label>
+    <label>Compare with <select id="selCompare" name="compare" disabled><option>Same days of ${esc(S.prev_name)} (${esc(S.prev_range)})</option></select></label>
+    <span class="pick-now">Showing ${esc(S.name)} so far (${esc(S.range)}) next to the same days of ${esc(S.prev_name)}</span>
+  </form>`;
+  }
   const cv = compareValue(C);
   const co = compareOptions(D, b);
   const fixed = co.slice(0, 2), months = co.slice(2);
@@ -325,11 +360,88 @@ function picker(D, b, C) {
   </form>`;
 }
 
+// "Report for November 2026 (1–30 Nov)" / "Generated 26 Dec 2026 · Covers the last complete month"
+export function reportTitle(M) { return `Report for ${M.label}`; }
+export function generatedLine(D, M) {
+  let when = "Generated automatically";
+  if (D.generated_on) {
+    const [y, m, d] = D.generated_on.split("-").map(Number);
+    when = `Generated ${d} ${MONTHS[m - 1].slice(0, 3)} ${y}`;
+  }
+  const cover = !D.last_complete || M.key === D.last_complete ? "Covers the last complete month" : "Covers an earlier month";
+  return `${when} · ${cover}`;
+}
+// "40 of 87 numbers checked against Power BI" (the run's real counts)
+export function checkedLine(D, R) {
+  if (D.checked) return trustText({ verified: D.checked[0], kpis: D.checked[1] });
+  return R && R.trust ? trustText(R.trust) : "";
+}
+
+// ---------- the current month so far: numbers only, never judged ----------
+function soFarTile(k, v, S, M) {
+  const cur = v ? v[0] : null, prev = v ? v[1] : null, snap = isSnapshot(k), name = kname(k, M);
+  const ch = cur != null && prev != null && prev !== 0 ? changeText((cur - prev) / Math.abs(prev) * 100) : "";
+  const vs = snap ? "Today's value: no earlier figure to set it against"
+    : `vs same days of ${S.prev_name} (${S.prev_range}): ${fmt(prev, k.format)}`;
+  return `<div class="tile st-neu">
+    <div class="th"><span class="tn">${esc(name)}</span></div>
+    <div class="tv">${cur == null ? `<span class="nd">No data yet</span>` : esc(fmt(cur, k.format))} ${snap && cur != null ? `<span class="asof">as of ${esc(S.as_of)}</span>` : ""}</div>
+    ${k.tip ? `<div class="tm">${esc(k.tip)}</div>` : ""}
+    <div class="tc neu">${esc(vs)}${ch ? ` <span class="chg neu">${esc(ch)}</span>` : ""}</div>
+  </div>`;
+}
+function soFarRow(k, v, S, M) {
+  const cur = v ? v[0] : null, prev = v ? v[1] : null, snap = isSnapshot(k);
+  const ch = cur != null && prev != null && prev !== 0 ? changeText((cur - prev) / Math.abs(prev) * 100) : "";
+  return `<div class="nrow">
+    <div class="nn"><b>${esc(kname(k, M))}</b>${k.tip ? `<div class="muted">${esc(k.tip)}</div>` : ""}</div>
+    <div class="nv">${cur == null ? '<span class="nd">No data yet</span>' : esc(fmt(cur, k.format)) + (snap ? ` <span class="asof">as of ${esc(S.as_of)}</span>` : "")}
+      <div class="muted">${snap ? "Today's value" : `vs ${esc(S.prev_range)}: ${esc(fmt(prev, k.format))}${ch ? " · " + esc(ch) : ""}`}</div></div>
+    <div class="ns"></div>
+  </div>`;
+}
+export function renderSoFar(D) {
+  const S = D.so_far;
+  const [y, m] = S.month.split("-").map(Number);
+  const M = { b: "sofar", key: S.month, name: S.name, month: MONTHS[m - 1], short: MONTHS[m - 1].slice(0, 3), year: y,
+    range: S.range, label: `${S.name} so far (${S.range})`, end: S.as_of, endShort: S.as_of };
+  const C = { mode: "prev", custom: null, i: -1, name: `the same days of ${S.prev_name} (${S.prev_range})`, short: S.prev_name };
+  const banner = `${S.name} so far (${S.range}) – incomplete, not judged`;
+  const depts = D.depts.map((d, di) => {
+    const items = d.kpis.map(k => ({ k, v: (S.values || {})[`${d.name}/${k.key}`] })).filter(o => o.v);
+    if (!items.length) return "";
+    const heads = items.filter(o => o.k.headline), rest = items.filter(o => !o.k.headline);
+    return `<section class="card dept" id="d${di}">
+      <div class="dh"><div><h2>${esc(d.name)}</h2><div class="muted">${esc(M.label)} · vs ${esc(C.name)}${d.owner ? ` · ${esc(d.owner)}` : ""}</div></div>
+        <div class="dv none">Not judged<small>the month is not over</small></div></div>
+      ${heads.length ? `<h3 class="sub">Headline numbers <small>${esc(M.label)}</small></h3><div class="tiles">${heads.map(o => soFarTile(o.k, o.v, S, M)).join("")}</div>` : ""}
+      ${rest.length ? `<details class="more" id="more${di}"><summary><span>See details</span><small>other numbers</small></summary><div class="more-b"><div class="blk"><div class="nlist">${rest.map(o => soFarRow(o.k, o.v, S, M)).join("")}</div></div></div></details>` : ""}
+    </section>`;
+  }).join("");
+  const html = `${picker(D, "sofar", C)}
+  <div class="notice sofar" id="sofar-banner"><b>${esc(banner)}</b></div>
+  <header class="hero sofar-hero" id="top">
+    <div class="eb">King of Cards · Month so far</div>
+    <h1>${esc(S.name)} so far (${esc(S.range)})</h1>
+    <div class="hsub">Next to the same days of ${esc(S.prev_name)} (${esc(S.prev_range)}) · numbers as of ${esc(S.as_of)}</div>
+    <ul class="legend">
+      <li>The month is not over, so nothing is judged: no Better / Worse, no 6-month high or low and no written feedback.</li>
+      <li>Today's values (such as jobs waiting for approval) say "as of ${esc(S.as_of)}". Tables and breakdowns cover complete months only.</li>
+      <li>The report for the last complete month: pick ${esc(monthName(D, reportMonth(D)))} in the Month list.</li>
+    </ul>
+  </header>
+  ${depts}
+  <footer class="foot">Numbers from Power BI, ${esc(M.label)}. Not saved in the history.</footer>`;
+  return { html, hidden: [], month: M, compare: C, analysis: null, feedback: null, soFar: true };
+}
+
 // ---------- the page ----------
-// opts.month: the month index (default: the report month); opts.compare: {mode: prev | ly | custom, custom: [j, j]}
+// opts.month: the month index (default: the report month), or "sofar" for the current month so far;
+// opts.compare: {mode: prev | ly | custom, custom: [j, j]}
 export function renderPage(D, opts = {}) {
+  if (opts.month === "sofar" && D.so_far) return renderSoFar(D);
   const rep = reportMonth(D);
-  const b = Math.min(opts.month ?? rep, rep);
+  const b = Math.min(typeof opts.month === "number" ? opts.month : rep, rep);
   const cmp = normalizeCompare(D, b, opts.compare);
   const ci = compareIndex(b, cmp);
   const C = { ...cmp, i: ci, name: ci >= 0 ? monthName(D, ci) : "the month before", short: ci >= 0 ? shortName(D, ci, b) : "the month before" };
@@ -352,12 +464,15 @@ export function renderPage(D, opts = {}) {
   <header class="hero" id="top">
     ${D.pilot ? '<span class="pilot">Pilot – numbers being checked</span>' : ""}
     <div class="eb">King of Cards · Monthly review</div>
-    <h1>${esc(M.name)}</h1>
-    <div class="hsub">${esc(M.range)} ${esc(M.year)} · compared with ${esc(C.name)}</div>
+    <h1>${esc(reportTitle(M))}</h1>
+    <div class="hgen">${esc(generatedLine(D, M))}</div>
+    <div class="hsub">Compared with ${esc(C.name)}</div>
+    ${checkedLine(D, R) ? `<div class="hchk"><span class="ck ok">✓</span> ${esc(checkedLine(D, R))}</div>` : ""}
     <ul class="legend">
       <li>Each number is compared with ${esc(C.name)}. Whole company: ${esc(summaryText(sm))}.</li>
       <li><span class="pill good"><i></i>Better</span> <span class="pill same"><i></i>About the same</span> <span class="pill bad"><i></i>Worse</span> <span class="pill neu"><i></i>More / Less</span> grey for numbers that are not judged, like shipments.</li>
       <li>The small bars show the 6 months up to ${esc(M.month)}; the coloured bar is ${esc(M.month)}.</li>
+      <li><span class="ck ok">✓ Checked</span> = matched against a Power BI card or table this run. <span class="ck no">⚠ Not checked</span> = no Power BI number to compare it with. Tap or hover ⓘ to see how a number is counted.</li>
     </ul>
   </header>
   <section class="card mt" id="feedback"><h2 class="ct">Written feedback <small>${esc(M.head)}</small></h2>${company}</section>
@@ -369,13 +484,13 @@ export function renderPage(D, opts = {}) {
 
 // ---------- "where the numbers come from" (for the data team) ----------
 export function renderSources(D, opts = {}) {
-  const b = Math.min(opts.month ?? reportMonth(D), reportMonth(D));
+  const b = Math.min(typeof opts.month === "number" ? opts.month : reportMonth(D), reportMonth(D));
   const c = normalizeCompare(D, b, opts.compare);
   const M = monthInfo(D, b), R = analyzePeriod(D, b, b, c.mode, c.custom);
   const secs = D.depts.map((d, di) => {
     const rows = d.kpis.map((k, ki) => {
       const r = R.depts[di].kpis[ki], s = k.src || {};
-      return `<tr><td>${esc(k.name)}${k.verified ? ' <span class="vbadge">checked</span>' : ""}</td><td>${esc(k.page || "")}</td><td><code>${esc(s.detail || "—")}</code>${(s.filters || []).length ? `<div class="muted small">where ${esc(s.filters.join(" and "))}</div>` : ""}</td><td>${esc(s.date_column || (k.snapshot ? "today's value" : "—"))}</td><td>${pill(r.state)}</td></tr>`;
+      return `<tr><td>${esc(k.name)} ${badge(k)}<div class="muted small">${esc(k.checked ? k.basis || "" : k.why || "")}</div></td><td>${esc(k.page || "")}</td><td><code>${esc(s.detail || "—")}</code>${(s.filters || []).length ? `<div class="muted small">where ${esc(s.filters.join(" and "))}</div>` : ""}</td><td>${esc(s.date_column || (k.snapshot ? "today's value" : "—"))}</td><td>${pill(r.state)}</td></tr>`;
     }).join("");
     return `<section class="card mt"><h3 class="ct">${esc(d.name)} <small>${esc(d.report)}</small></h3><div class="tw"><table class="st src"><thead><tr><th>Number</th><th>Report page</th><th>Source</th><th>Date column</th><th>${esc(M.short)}</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
   }).join("");

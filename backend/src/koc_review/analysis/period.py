@@ -239,6 +239,33 @@ def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = No
     return None
 
 
+def first_month(k: dict, b: int) -> int | None:
+    """The first month index (up to b) with data, or None: "Data since May 2026", and whether "highest
+    in 6 months" can be said (6+ months of history), "highest since May 2026" (fewer) or "first month
+    of data" (only this month)."""
+    for i in range(b + 1):
+        if period_value(k, i, i)["value"] is not None:
+            return i
+    return None
+
+
+def history_words(r: dict, b: int, months_full: list[str], housekeeping: bool = False) -> str | None:
+    """The six-month context, fitted to the history the number has (frontend views.js historyWords):
+    only this month -> 'First month of data'; fewer than 6 months -> 'Highest since May 2026' /
+    'Lowest since May 2026'; 6+ months -> 'Highest in 6 months' / 'Lowest in 6 months'."""
+    first = r.get("first")
+    if first is None or housekeeping:
+        return None
+    span = b - first + 1
+    if span == 1:
+        return "First month of data"
+    six = r.get("six")
+    if not six or not r.get("trend") or not (six["at_high"] or six["at_low"]):
+        return None
+    word = "Highest" if six["at_high"] else "Lowest"
+    return f"{word} since {months_full[first]}" if span < SIX else f"{word} in {SIX} months"
+
+
 def analyze_kpi(k: dict, a: int, b: int, mode: str = "prev", custom: tuple[int, int] | None = None) -> dict:
     pv = period_value(k, a, b)
     rng = compare_range(mode, a, b, custom)
@@ -249,7 +276,7 @@ def analyze_kpi(k: dict, a: int, b: int, mode: str = "prev", custom: tuple[int, 
     return {"name": k["name"], "key": k.get("key"), "value": pv["value"], "have": pv["have"], "n": pv["n"],
             "base": base, "delta_pct": p, "better": better(k["dir"], p), "ly": ly,
             "state": st, "trend": st if st in TREND_STATES else None,
-            "six": six_months(k, b), "momentum": momentum(k, b)}
+            "six": six_months(k, b), "momentum": momentum(k, b), "first": first_month(k, b)}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",

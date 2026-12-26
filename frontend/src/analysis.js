@@ -173,6 +173,24 @@ export function compareRange(mode, a, b, custom = null) {
   return null;
 }
 
+// the first month index (up to b) with data, or null: "Data since May 2026", and which history words fit
+export function firstMonth(k, b) {
+  for (let i = 0; i <= b; i++) if (periodValue(k, i, i).value != null) return i;
+  return null;
+}
+
+// the six-month context fitted to the history the number has (period.py history_words):
+// only this month -> "First month of data"; under 6 months -> "Highest since May 2026"; else "Highest in 6 months"
+export function historyWords(r, b, monthsFull, housekeeping = false) {
+  if (r.first == null || housekeeping) return null;
+  const span = b - r.first + 1;
+  if (span === 1) return "First month of data";
+  const six = r.six;
+  if (!six || !r.trend || !(six.at_high || six.at_low)) return null;
+  const word = six.at_high ? "Highest" : "Lowest";
+  return span < SIX ? `${word} since ${monthsFull[r.first]}` : `${word} in ${SIX} months`;
+}
+
 export function analyzeKpi(k, a, b, mode = "prev", custom = null) {
   const pv = periodValue(k, a, b);
   const rng = compareRange(mode, a, b, custom);
@@ -183,7 +201,7 @@ export function analyzeKpi(k, a, b, mode = "prev", custom = null) {
   return { name: k.name, key: k.key ?? null, value: pv.value, have: pv.have, n: pv.n,
     base, delta_pct: p, better: better(k.dir, p), ly,
     state: st, trend: TREND_STATES.includes(st) ? st : null,
-    six: sixMonths(k, b), momentum: momentum(k, b) };
+    six: sixMonths(k, b), momentum: momentum(k, b), first: firstMonth(k, b) };
 }
 
 const countStates = states => Object.fromEntries(Object.keys(STATE_LABELS).map(s => [s, states.filter(x => x === s).length]));

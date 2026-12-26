@@ -174,10 +174,16 @@ def build_input(data: dict, res: dict) -> dict:
             if six and a == b:
                 item["highest_in_last_6_months"] = _month_value(k, six["high"], mf)
                 item["lowest_in_last_6_months"] = _month_value(k, six["low"], mf)
-                if six["at_high"]:
-                    item["six_months"] = f"{six['months']}-month high"
-                elif six["at_low"]:
-                    item["six_months"] = f"{six['months']}-month low"
+                span = b - r["first"] + 1 if r.get("first") is not None else 0
+                word = "high" if six["at_high"] else "low" if six["at_low"] else None
+                if word and r["trend"] and span >= 6:
+                    item["six_months"] = f"6-month {word}"
+                elif word and r["trend"] and span > 1:      # fewer than 6 months of history
+                    item["high_low_since"] = f"{'highest' if word == 'high' else 'lowest'} since {mf[r['first']]}"
+            if r.get("first") is not None:
+                item["data_since"] = mf[r["first"]]
+                if r["first"] == b:
+                    item["first_month_of_data"] = True
             if r.get("momentum"):
                 item["rising_or_falling"] = momentum_text(r["momentum"])
             fl = _flags(k, r)
@@ -211,7 +217,9 @@ def build_input(data: dict, res: dict) -> dict:
                        "it. trend: Better / Worse = clearly higher or lower than the comparison month, the good / bad "
                        "way; About the same = within a few percent; More / Less / Same for numbers that are not judged "
                        "(e.g. shipments). rising_or_falling = the value moved the same way 2+ months running. "
-                       "six_months = this month is the highest or lowest of the last 6. same_month_last_year = context "
+                       "six_months = this month is the highest or lowest of the last 6; high_low_since = the highest / "
+                       "lowest since the data began (fewer than 6 months of data); first_month_of_data = no earlier "
+                       "month: never say highest or lowest in N months for it. same_month_last_year = context "
                        "only. headline = one of the department's main numbers.",
         "notes": [f"{n['dept']}: {n['text']}" for n in data.get("notices") or []] or None,
         "departments": depts,
@@ -528,16 +536,16 @@ def _count(word: str) -> int:
 
 def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
     """KPI name (lower case) -> [{dept, name, momentum: (dir, months) | None, high, low, since, six_n}].
-    high / low: the input marks this month as a high / low (six_months or record); since: the record's
+    high / low: the input marks this month as a high / low (six_months or high_low_since); since: its
     'since <month>' text; six_n: the N of six_months' "N-month high / low"."""
     facts: dict[str, list[dict]] = {}
     for d in inp.get("departments") or []:
         for k in d.get("kpis") or []:
             m = re.match(r"(rising|falling) for (\d+) months", k.get("rising_or_falling") or "")
-            six, rec, bw = k.get("six_months") or "", (k.get("record") or "").lower(), k.get("better_when")
+            six, rec, bw = k.get("six_months") or "", (k.get("high_low_since") or "").lower(), k.get("better_when")
             high = six.endswith("high") or "highest" in rec or ("best month" in rec and bw == "higher")
             low = six.endswith("low") or "lowest" in rec or ("best month" in rec and bw == "lower")
-            sm = re.search(r"since (.+)$", k.get("record") or "")
+            sm = re.search(r"since (.+)$", k.get("high_low_since") or "")
             sn = re.match(r"(\d+)-month", six)
             facts.setdefault(k["kpi"].lower(), []).append({
                 "dept": d.get("department"), "name": k["kpi"], "better_when": bw,

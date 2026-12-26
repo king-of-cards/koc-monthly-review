@@ -85,6 +85,10 @@ button{font:inherit;color:inherit}
 .hero .eb{color:var(--gold1);font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;font-weight:700}
 .hero h1{font-size:40px;margin:4px 0 0;letter-spacing:-.02em;line-height:1.1}
 .hsub{color:#c8d1e6;font-size:15px;margin-top:2px}
+.hgen{color:#9fb0d0;font-size:12.5px;margin-top:4px}
+.hchk{color:#dbe2f0;font-size:13.5px;margin-top:8px;font-weight:600}
+.hero .ck.ok{background:rgba(60,179,108,.18);color:#7fe0a5}
+.hero .ck.no{background:rgba(226,167,44,.18);color:#f3c66b}
 .legend{list-style:none;margin:16px 0 0;padding:12px 14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
   border-radius:12px;font-size:14px;color:#dbe2f0;display:grid;gap:6px}
 .legend .pill{margin-right:4px;white-space:normal}
@@ -188,6 +192,26 @@ ul.hk{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--tex
 .vbadge{font-size:10.5px;font-weight:650;color:var(--good);background:var(--good-bg);padding:1px 7px;border-radius:99px}
 .foot{margin-top:24px;font-size:13px;color:var(--text3);display:flex;flex-wrap:wrap;gap:6px 14px}
 
+/* ✓ Checked / ⚠ Not checked, and the ⓘ "how this is counted" tooltip */
+.mk{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;flex-wrap:wrap}
+.thr{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ck{display:inline-block;font-size:10.5px;font-weight:650;padding:1px 7px;border-radius:99px;white-space:nowrap;line-height:1.6}
+.ck.ok{color:var(--good);background:var(--good-bg)} .ck.no{color:var(--watch);background:var(--watch-bg)}
+.hw{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:13px;line-height:1;
+  color:var(--text3);cursor:pointer;user-select:none;outline-offset:2px}
+.hw:hover,.hw:focus,.hw.open{color:var(--series)}
+.hw .pop{display:none;position:absolute;z-index:40;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:300px;max-width:80vw;
+  background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,20,25,.18);
+  padding:10px 12px;font-size:13px;font-weight:400;line-height:1.45;text-align:left;white-space:normal;letter-spacing:0;cursor:auto}
+.hw .pop b{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:3px}
+.hw .pop .pst{display:block;margin-top:6px;color:var(--text2);font-size:12.5px}
+.hw:hover .pop,.hw:focus .pop,.hw.open .pop{display:block}
+.since{font-size:13px;color:var(--text2);font-weight:600;margin-top:2px}
+
+/* the current month so far */
+.notice.sofar{background:var(--sub);border-color:var(--line);border-left:4px solid var(--watch);font-size:15px}
+.sofar-hero{background:linear-gradient(135deg,#3a3f4b,#555c6b)}
+
 /* ---------- mobile ---------- */
 @media (max-width:900px){
   .app{grid-template-columns:minmax(0,1fr)}
@@ -203,6 +227,7 @@ ul.hk{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--tex
   .nrow{grid-template-columns:1fr auto}.nrow .nv{grid-column:1/-1;grid-row:2}
   .dv{text-align:left}
 }
+@media (max-width:520px){ .hw.open .pop,.hw:focus .pop{position:fixed;left:12px;right:12px;top:auto;bottom:12px;transform:none;width:auto;max-width:none} }
 @media (max-width:520px){ .tiles{grid-template-columns:minmax(0,1fr)} .tv{font-size:26px} .view{padding:16px 12px 48px} .legend .pill{margin:2px 4px 2px 0} }
 
 /* ---------- print: everything open, no sidebar ---------- */
@@ -217,9 +242,10 @@ ul.hk{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--tex
   .pick label{display:none} .pick{border:0;padding:0;margin-bottom:8px} .pick-now{font-size:13px;color:#000;font-weight:650}
   details.more summary::before{display:none}
   .hero{border-radius:10px}
+  .hw{display:none} .ck{border:1px solid currentColor}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 /* a wide table scrolls inside its block instead of widening the page on a phone */
 details.more,.more-b{min-width:0;max-width:100%}
-.blk{min-width:0;max-width:100%;overflow-x:auto}
-@media print{.blk{overflow:visible}}
+/* (tables scroll inside .tw, so a block can let the ⓘ tooltip overflow it) */
+.blk{min-width:0;max-width:100%}

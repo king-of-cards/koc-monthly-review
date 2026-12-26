@@ -154,6 +154,7 @@ departments:
     headline: true
     action: "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
     tip: Average days from booking to delivery.
+    how: "Average days from booking to delivery for shipments booked in {month_full}; delivery status as of {today}."
     page: Page 1
     column: {table: MASTER, column: Delivery period, agg: average}
     format: days

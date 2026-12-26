@@ -15,5 +15,5 @@ if (arg !== undefined) {
 const out = V.renderPage(D, opts);
 process.stdout.write(JSON.stringify({
   html: out.html, hidden: out.hidden, label: out.month.label, compare: out.compare.name,
-  months: V.monthOptions(D), compares: V.compareOptions(D, out.month.b),
+  months: V.monthOptions(D), compares: typeof out.month.b === "number" ? V.compareOptions(D, out.month.b) : [],
 }));

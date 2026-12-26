@@ -155,7 +155,8 @@ def test_input_is_the_computed_summary_without_people_or_targets(data):
     assert sales["what_it_means"] == "What Store Sales means."
     assert sales["highest_in_last_6_months"] == "₹1,24,00,000 (October 2026)"
     assert sales["lowest_in_last_6_months"] == "₹83,94,938 (November 2026)"
-    assert sales["six_months"] == "3-month low" and "flags" not in sales
+    assert "six_months" not in sales and "flags" not in sales          # under 6 months of data: no "6-month low"
+    assert sales["high_low_since"].startswith("lowest since ")
     assert "same_month_last_year" not in sales                                 # no data a year ago
     ret = shop["kpis"][2]
     assert ret["not_judged_because"] == "To confirm"
@@ -389,11 +390,11 @@ def test_gemini_is_asked_for_structured_json(data, monkeypatch):
 INP = {"departments": [
     {"department": "Social", "kpis": [
         {"kpi": "Leads", "better_when": "higher", "rising_or_falling": "falling for 2 months"},
-        {"kpi": "Cost per Lead", "better_when": "lower", "six_months": "6-month high", "record": "highest since March 2026"},
+        {"kpi": "Cost per Lead", "better_when": "lower", "six_months": "6-month high", "high_low_since": "highest since March 2026"},
         {"kpi": "Ad Spend", "better_when": "neither", "rising_or_falling": "rising for 3 months",
          "six_months": "6-month high"},
         {"kpi": "Total Orders", "better_when": "higher"},
-        {"kpi": "Reach", "better_when": "higher", "six_months": "6-month high", "record": "best month on record"}]},
+        {"kpi": "Reach", "better_when": "higher", "six_months": "6-month high", "high_low_since": "best month on record"}]},
     {"department": "Production", "kpis": [{"kpi": "Cancelled", "better_when": "lower",
                                            "rising_or_falling": "falling for 2 months"}]},
     {"department": "Amazon", "kpis": [{"kpi": "Cancelled Orders", "better_when": "lower"}]},
@@ -509,7 +510,7 @@ def test_an_n_month_high_is_not_read_as_the_run_count():
     # the live Gemini false positive: "a 6-month high ... 5 months in a row" was read as momentum 6
     inp = {"departments": [{"department": "Store", "kpis": [
         {"kpi": "Conversion rate", "better_when": "higher", "six_months": "6-month high",
-         "record": "best month on record", "rising_or_falling": "rising for 5 months"}]}]}
+         "high_low_since": "best month on record", "rising_or_falling": "rising for 5 months"}]}]}
     ok = "Conversion rate reached 43.9%, a 6-month high and best month on record, improving 5 months in a row."
     assert ai.check_wording({"overall_summary": ok}, inp) == []
     (bad,) = ai.check_wording({"overall_summary": "Conversion rate is up, a 6-month high, improving 4 months in a row."}, inp)
