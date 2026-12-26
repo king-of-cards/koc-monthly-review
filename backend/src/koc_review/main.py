@@ -2,7 +2,7 @@
 
   python -m koc_review check            validate config/kpis.yaml
   python -m koc_review sample           render the dashboard from the dev sample (random numbers)
-  python -m koc_review analyze          trend table for a period (vs usual level), from the latest fetch
+  python -m koc_review analyze          trend table for a period (vs the month before), from the latest fetch
         [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|custom]
         [--custom-from YYYY-MM --custom-to YYYY-MM]
   python -m koc_review render           dashboard HTML from the latest fetch -> output/reports/
@@ -38,7 +38,7 @@ def cmd_check(_: argparse.Namespace) -> int:
     breakdowns = sum(len(d.breakdowns) for d in cfg.departments)
     segments = sum(len(d.segments) for d in cfg.departments)
     print(f"OK: {len(cfg.departments)} departments, {pages} pages, {len(shown)} KPIs "
-          f"({sum(k.judged for k in shown)} judged vs their usual level), {breakdowns} breakdowns, "
+          f"({sum(k.judged for k in shown)} judged vs the month before), {breakdowns} breakdowns, "
           f"{segments} tables")
     print(f"  {sum(k.verified for k in shown)} verified against Power BI")
     key = {d.name: [k.name for k in d.kpis if k.priority] for d in cfg.departments}
@@ -149,7 +149,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", {rr.summary}" if rr.summary else ""))
     for p in rr.problems:
         print(f"  ! {p}")
-    for label, path in (("Dashboard", rr.dashboard), ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
+    for label, path in (("Dashboard", rr.dashboard), ("Numbers to confirm", rr.confirm_file),
+                        ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
         if path:
             print(f"  {label}: {path}")
     for e in rr.emails:
@@ -271,7 +272,7 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("sample", help="render dashboard from sample data")
     s.add_argument("--out", default="sample-dashboard.html")
     s.set_defaults(fn=cmd_sample)
-    a = sub.add_parser("analyze", help="every KPI for a period vs its usual level")
+    a = sub.add_parser("analyze", help="every KPI for a period vs the period before")
     src = a.add_mutually_exclusive_group()
     src.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     src.add_argument("--sample", action="store_true", help="use frontend/src/sample-data.json")

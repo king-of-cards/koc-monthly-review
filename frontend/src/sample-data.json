@@ -83,6 +83,12 @@
  ],
  "month_label": "November 2026",
  "generated": "sample",
+ "generated_on": "2026-12-24",
+ "last_complete": "2026-11",
+ "checked": [
+  40,
+  87
+ ],
  "data_range": {
   "first": 0,
   "last": 24
@@ -124,7 +130,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Orders received on Amazon in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Fewer Amazon orders means less online income. Check our Amazon listings, prices and stock.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -180,7 +192,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Share of November 2026's Amazon orders that have been delivered, worked out as Delivered orders ÷ Amazon orders.",
      "priority": false,
+     "headline": true,
+     "action": "Undelivered orders lead to refunds and bad reviews. Ask the courier about orders that are stuck.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -290,7 +308,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Amazon orders cancelled in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Every cancellation is a lost sale. Find out why customers cancelled.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -334,9 +358,9 @@
      }
     },
     {
-     "name": "Orders returned (RTO)",
+     "name": "Orders returned undelivered",
      "key": "amazon_rto",
-     "tip": "Amazon orders returned to us undelivered (return to origin).",
+     "tip": "Amazon orders that came back to us undelivered.",
      "page": "Amazon Orders Dashboard",
      "block": "Amazon Orders Dashboard",
      "format": "number",
@@ -346,7 +370,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Amazon orders that came back to us undelivered in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -402,7 +432,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Value of November 2026's Amazon orders that have been delivered.",
      "priority": false,
+     "headline": true,
+     "action": "Less money is coming in from Amazon. Check which products are selling less.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -480,7 +516,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Parcels booked with couriers in November 2026 (domestic and international) (by booking date).",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -536,7 +578,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "a calculated average; Power BI has no card showing it",
+     "how": "Average days from booking to delivery for shipments booked in November 2026; delivery status as of 24 Dec 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -582,7 +630,7 @@
     {
      "name": "Shipments returned %",
      "key": "logistics_rto_pct",
-     "tip": "Share of shipments that came back undelivered (RTO).",
+     "tip": "Share of shipments that came back undelivered.",
      "page": "Page 1",
      "block": "Page 1",
      "format": "percent",
@@ -592,7 +640,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Share of shipments that came back undelivered, worked out as Returned shipments ÷ Shipments in November 2026 (by booking date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -702,7 +756,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Courier charges divided by shipments, domestic and international together, worked out as Shipping cost ÷ Shipments in November 2026 (by booking date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": true,
@@ -812,7 +872,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Courier charges per domestic shipment, worked out as Shipping cost (domestic) ÷ Shipments (domestic) in November 2026 (by booking date).",
      "priority": false,
+     "headline": true,
+     "action": "Each parcel costs more to send, which cuts profit. Compare courier rates.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -922,7 +988,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Courier charges per international shipment (only a few a month, so it swings a lot), worked out as Shipping cost (international) ÷ Shipments (international) in November 2026 (by booking date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -1032,7 +1104,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "What customers paid for shipping minus what the couriers charged in November 2026 (by booking date).",
      "priority": false,
+     "headline": true,
+     "action": "Shipping is earning less. Compare courier charges with what customers pay for shipping.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -1588,7 +1666,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Orders that entered production in November 2026 (by created date).",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -1634,7 +1718,7 @@
     {
      "name": "Jobs completed",
      "key": "production_jobs_completed",
-     "tip": "Production jobs (one per line item) from the month's orders that are finished.",
+     "tip": "Production jobs (one per item ordered) from the month's orders that were finished by the month's end.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1643,14 +1727,20 @@
      "steady": 5.0,
      "judged": false,
      "confirm": true,
-     "verified": true,
+     "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet (Counts jobs (one per line item), so it can be higher than orders received. Power BI's card counts today's status (Nov 2026: 794 on 24 Dec); this counts jobs finished by the month's end (570), so December work is not in November.)",
+     "how": "Production jobs (one per item ordered) from November 2026's orders that were finished by November 2026's end (by created date); status on 30 Nov 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Fewer finished jobs can delay customer orders. Check where jobs are getting stuck.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "Counts jobs (one per line item), so it can be higher than orders received. History uses today's status, so older months always look finished.",
+     "note": "Counts jobs (one per line item), so it can be higher than orders received. Power BI's card counts today's status (Nov …: … on 24 Dec); this counts jobs finished by the month's end (…), so December work is not in November.",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -1672,27 +1762,28 @@
       null,
       null,
       null,
-      2033.0,
-      2280.0,
-      1844.0,
-      2163.0,
-      2094.0,
-      1758.0,
-      1899.0
+      1324.0,
+      1484.0,
+      1201.0,
+      1408.0,
+      1363.0,
+      1145.0,
+      1236.0
      ],
      "src": {
-      "detail": "COUNTROWS(wf_workflow_instances) where wf_workflow_instances[status] = \"COMPLETED\"",
+      "detail": "COUNTROWS(wf_workflow_instances) where wf_workflow_instances[status] = \"COMPLETED\" and wf_workflow_instances[last_modified_date] < __end",
       "filters": [
-       "wf_workflow_instances[status] = \"COMPLETED\""
+       "wf_workflow_instances[status] = \"COMPLETED\"",
+       "wf_workflow_instances[last_modified_date] < __end"
       ],
       "date_column": "order_line_items[Created date only]",
       "date_guessed": false
      }
     },
     {
-     "name": "Jobs still in progress",
+     "name": "Jobs in progress at month end",
      "key": "production_jobs_in_progress",
-     "tip": "Jobs from the month's orders that are still being worked on today.",
+     "tip": "Jobs from the month's orders that were still being worked on at the month's end.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1701,14 +1792,20 @@
      "steady": 5.0,
      "judged": false,
      "confirm": true,
-     "verified": true,
+     "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet (Power BI's card counts today's status (Nov 2026: 42 on 24 Dec); this counts what was still open on the month's last day.)",
+     "how": "Jobs from November 2026's orders that were still being worked on at November 2026's end (by created date); status on 30 Nov 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "History uses today's status, so older months always look finished; compare only the latest month.",
+     "note": "Power BI's card counts today's status (Nov …: 42 on 24 Dec); this counts what was still open on the month's last day.",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -1730,19 +1827,17 @@
       null,
       null,
       null,
-      null,
-      33.0,
-      39.0,
-      50.0,
-      41.0,
-      50.0,
-      50.0
+      608.0,
+      727.0,
+      663.0,
+      645.0,
+      740.0,
+      626.0,
+      674.0
      ],
      "src": {
-      "detail": "COUNTROWS(wf_workflow_instances) where wf_workflow_instances[status] = \"IN_PROGRESS\"",
-      "filters": [
-       "wf_workflow_instances[status] = \"IN_PROGRESS\""
-      ],
+      "detail": "DAX CALCULATE(COUNTROWS(wf_workflow_instances), wf_workflow_instances[status] = \"IN_PROGRESS\") + CALCULATE(COUNTROWS(wf_workflow_instances), wf_workflow_instances[status] IN {\"COMPLETED\", \"CANCELLED\"}, wf_workflow_instances[last_modified_date] >= __end)",
+      "filters": [],
       "date_column": "order_line_items[Created date only]",
       "date_guessed": false
      }
@@ -1750,7 +1845,7 @@
     {
      "name": "Jobs cancelled",
      "key": "production_jobs_cancelled",
-     "tip": "Jobs from the month's orders that were cancelled.",
+     "tip": "Jobs from the month's orders that were cancelled by the month's end.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -1759,14 +1854,20 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": true,
+     "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "counts the status at the month's end; Power BI's cards show today's status",
+     "how": "Jobs from November 2026's orders that were cancelled by November 2026's end (by created date); status on 30 Nov 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Cancelled jobs are wasted work. Find out why they were cancelled.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "",
+     "note": "Power BI's card counts today's status (Nov …: 97 on 24 Dec); this counts cancellations made by the month's end (84).",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -1789,17 +1890,18 @@
       null,
       null,
       null,
-      172.0,
-      156.0,
-      153.0,
       150.0,
-      174.0,
-      134.0
+      134.0,
+      150.0,
+      115.0,
+      125.0,
+      106.0
      ],
      "src": {
-      "detail": "COUNTROWS(wf_workflow_instances) where wf_workflow_instances[status] = \"CANCELLED\"",
+      "detail": "COUNTROWS(wf_workflow_instances) where wf_workflow_instances[status] = \"CANCELLED\" and wf_workflow_instances[last_modified_date] < __end",
       "filters": [
-       "wf_workflow_instances[status] = \"CANCELLED\""
+       "wf_workflow_instances[status] = \"CANCELLED\"",
+       "wf_workflow_instances[last_modified_date] < __end"
       ],
       "date_column": "order_line_items[Created date only]",
       "date_guessed": false
@@ -1808,7 +1910,7 @@
     {
      "name": "Average turnaround time",
      "key": "production_turnaround_days",
-     "tip": "Average days from order created to each production step.",
+     "tip": "Average days from an order being created to each production step, for steps done in the month.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "days",
@@ -1818,7 +1920,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "counts the status at the month's end; Power BI's cards show today's status",
+     "how": "Average days from an order being created to each production step, for steps done in November 2026 (by created date); status on 30 Nov 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Customers wait longer for their orders. Find the slowest production step.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -1846,17 +1954,19 @@
       null,
       null,
       null,
-      2.7818,
-      2.4833,
-      2.5615,
-      2.0855,
-      1.9287,
-      2.4114,
-      2.2182
+      5.0784,
+      5.3357,
+      5.3613,
+      5.1949,
+      5.8571,
+      5.1138,
+      6.1122
      ],
      "src": {
-      "detail": "AVERAGE(wf_step_movements[Order Created Time Difference (Days)])",
-      "filters": [],
+      "detail": "AVERAGE(wf_step_movements[Order Created Time Difference (Days)]) where wf_step_movements[moved_at] < __end",
+      "filters": [
+       "wf_step_movements[moved_at] < __end"
+      ],
       "date_column": "order_line_items[Created date only]",
       "date_guessed": false
      }
@@ -1874,7 +1984,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet",
+     "how": "Average days between the order date and when it was entered for production in November 2026 (by order date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -1902,13 +2018,13 @@
       null,
       null,
       null,
-      564.4735,
-      594.4071,
-      536.0691,
-      649.4702,
-      570.8323,
-      504.159,
-      544.7737
+      294.3275,
+      385.1472,
+      322.7034,
+      297.5343,
+      284.6176,
+      279.193,
+      325.1012
      ],
      "src": {
       "detail": "AVERAGE(order_line_items[Day Difference])",
@@ -1920,7 +2036,7 @@
     {
      "name": "Card text awaiting approval",
      "key": "production_matter_pending",
-     "tip": "Printing jobs still waiting for the customer to approve the card text (matter), as of today.",
+     "tip": "Printing jobs waiting for the customer to approve the card text. Recorded only when the review runs in the first 3 days after the month ends.",
      "page": "Matter approval ",
      "block": "Matter approval ",
      "format": "number",
@@ -1930,7 +2046,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet (Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36 workflows / 32 orders active at the Matter Approval step.)",
+     "how": "Printing jobs waiting for the customer to approve the card text. Recorded only when the review runs in the first 3 days after November 2026 ends; today's value, as of 24 Dec 2026; status as of 24 Dec 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": true,
      "info": false,
@@ -1964,7 +2086,7 @@
       null,
       null,
       null,
-      107.0
+      null
      ],
      "src": {
       "detail": "COUNTROWS(order_line_items) where order_line_items[is_printing_required] = \"1\" and NOT wf_workflow_instances[status] IN {\"CANCELLED\", \"COMPLETED\"} and LEN(order_line_items[Matter Approval]) = 0",
@@ -2058,7 +2180,7 @@
    "blocks": [
     "Footfall & conversion",
     "Sales value",
-    "Google listing (GMB)",
+    "Google listing",
     "Follow-ups",
     "Data housekeeping",
     "Branches",
@@ -2079,7 +2201,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Customers who came into a store (each customer counted once) in November 2026.",
      "priority": true,
+     "headline": true,
+     "action": "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2135,7 +2263,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Walk-ins who placed at least one order in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2181,7 +2315,7 @@
     {
      "name": "Conversion rate",
      "key": "store_conversion_rate",
-     "tip": "Customers who ordered ÷ walk-ins.",
+     "tip": "Out of every 100 walk-ins, how many placed an order.",
      "page": "Over view ",
      "block": "Footfall & conversion",
      "format": "percent",
@@ -2191,7 +2325,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Out of every 100 walk-ins, how many placed an order, worked out as Customers who ordered ÷ Walk-ins in November 2026.",
      "priority": true,
+     "headline": true,
+     "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2301,7 +2441,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Orders (monthly table)\" (538)",
+     "why": null,
+     "how": "Orders placed in the stores (one customer can place more than one) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2357,7 +2503,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Walk-ins who were attended but placed no order in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2413,7 +2565,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Walk-ins with no staff interaction recorded in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2459,7 +2617,7 @@
     {
      "name": "Store sales (₹)",
      "key": "store_sales",
-     "tip": "Total value of the orders placed in the stores (the \"Total order value\" card).",
+     "tip": "Total value of the orders placed in the stores.",
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2469,7 +2627,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Total value of the orders placed in the stores in November 2026.",
      "priority": true,
+     "headline": true,
+     "action": "Store income is down. See whether fewer people came in or fewer of them bought.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2515,7 +2679,7 @@
     {
      "name": "Average order value",
      "key": "store_aov",
-     "tip": "Store sales ÷ customers who ordered.",
+     "tip": "Average amount each customer who ordered spent.",
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2525,7 +2689,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Average amount each customer who ordered spent, worked out as Store sales (₹) ÷ Customers who ordered in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Customers are spending less per order. Show higher-value cards and add-ons.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2635,7 +2805,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Store sales of orders with printing in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2691,7 +2867,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Store sales of orders without printing (printing + other = store sales) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2747,7 +2929,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "What walk-ins said they would spend on cards (their full potential budget) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2793,7 +2981,7 @@
     {
      "name": "Budget won",
      "key": "store_budget_won",
-     "tip": "The budget of the walk-ins who ordered (converted budget).",
+     "tip": "The budget of the walk-ins who ordered.",
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "currency",
@@ -2803,7 +2991,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "The budget of the walk-ins who ordered in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2849,7 +3043,7 @@
     {
      "name": "Budget captured %",
      "key": "store_budget_captured",
-     "tip": "Budget won ÷ customer budget.",
+     "tip": "Out of what customers said they would spend, the share we actually sold.",
      "page": "Main Dashboard",
      "block": "Sales value",
      "format": "percent",
@@ -2859,7 +3053,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Out of what customers said they would spend, the share we actually sold, worked out as Budget won ÷ Customer budget in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Customers are buying below the budget they told us. Show options closer to their budget.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -2959,7 +3159,7 @@
     {
      "name": "Cards ordered",
      "key": "store_cards_ordered",
-     "tip": "Number of cards the customers who ordered bought (the Over view's Converted Quantity).",
+     "tip": "Number of cards the customers who ordered bought.",
      "page": "Over view ",
      "block": "Sales value",
      "format": "number",
@@ -2969,7 +3169,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Converted Quantity (Stw) card\" (1,33,139)",
+     "why": null,
+     "how": "Number of cards the customers who ordered bought in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3015,9 +3221,9 @@
     {
      "name": "Google profile count",
      "key": "store_gmb_profile_count",
-     "tip": "Activity on the stores' Google listings (the GMB page's count).",
+     "tip": "How often people found the stores on Google (Google listing views and actions).",
      "page": "GMB",
-     "block": "Google listing (GMB)",
+     "block": "Google listing",
      "format": "number",
      "dir": "higher",
      "combine": "sum",
@@ -3025,7 +3231,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "How often people found the stores on Google (Google listing views and actions) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3071,9 +3283,9 @@
     {
      "name": "Google listing walk-ins",
      "key": "store_gmb_walkins",
-     "tip": "Walk-ins as counted on the GMB page (Netwalkin POS).",
+     "tip": "Walk-ins counted alongside the Google listing figures.",
      "page": "GMB",
-     "block": "Google listing (GMB)",
+     "block": "Google listing",
      "format": "number",
      "dir": "higher",
      "combine": "sum",
@@ -3081,7 +3293,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Walk-ins counted alongside the Google listing figures in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3127,9 +3345,9 @@
     {
      "name": "Google listing → walk-in %",
      "key": "store_gmb_walkin_pct",
-     "tip": "Google listing walk-ins ÷ Google profile count (the report's \"POS to GMB conv%\").",
+     "tip": "Out of every 100 Google listing views, how many became walk-ins.",
      "page": "GMB",
-     "block": "Google listing (GMB)",
+     "block": "Google listing",
      "format": "percent",
      "dir": "higher",
      "combine": "ratio",
@@ -3137,7 +3355,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Out of every 100 Google listing views, how many became walk-ins, worked out as Google listing walk-ins ÷ Google profile count in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3247,13 +3471,19 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Website carts left without paying, by the date the cart was created in November 2026 (by created at).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "The abandoned-cart table currently holds December … only.",
+     "note": "The abandoned-cart table starts after November …: no data for earlier months.",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -3303,7 +3533,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Abandoned carts with no final outcome yet (awaiting a response) in November 2026 (by created at).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3359,7 +3595,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Abandoned carts where the customer said they are not interested in November 2026 (by created at).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3415,7 +3657,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Abandoned carts that turned into an order after follow-up in November 2026 (by created at).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3471,7 +3719,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Abandoned carts nobody has contacted yet in November 2026 (by created at).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3517,7 +3771,7 @@
     {
      "name": "WhatsApp messages sent",
      "key": "store_wa_sent",
-     "tip": "Kwik Engage campaign messages sent, by campaign date.",
+     "tip": "WhatsApp campaign messages sent to customers who are in the store records, by campaign date.",
      "page": "Kwik Engage Analytics",
      "block": "Follow-ups",
      "format": "number",
@@ -3526,8 +3780,14 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": false,
+     "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Total messages card\" (73)",
+     "why": null,
+     "how": "WhatsApp campaign messages sent to customers who are in the store records, by campaign date in November 2026 (by campaign date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3555,17 +3815,21 @@
       null,
       null,
       null,
-      75025.0,
-      88355.0,
-      82098.0,
-      89847.0,
-      80914.0,
-      72379.0,
-      79380.0
+      422.0,
+      497.0,
+      462.0,
+      506.0,
+      455.0,
+      407.0,
+      447.0
      ],
      "src": {
-      "detail": "measure [Total Count]",
-      "filters": [],
+      "detail": "measure [Total Count] where Kwik Engage[Unique Number] = \"Unique\" and Kwik Engage[Present in POS] = \"Yes\" and Kwik Engage[Day Difference Bucket] <> \"Non applicable\"",
+      "filters": [
+       "Kwik Engage[Unique Number] = \"Unique\"",
+       "Kwik Engage[Present in POS] = \"Yes\"",
+       "Kwik Engage[Day Difference Bucket] <> \"Non applicable\""
+      ],
       "date_column": "Kwik Engage[Campaign date]",
       "date_guessed": false
      }
@@ -3582,8 +3846,14 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": false,
+     "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Delivered % card\" (67.1%)",
+     "why": null,
+     "how": "Share of campaign messages that reached the customer's phone in November 2026 (by campaign date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3620,8 +3890,12 @@
       0.6105
      ],
      "src": {
-      "detail": "measure [Delivered %]",
-      "filters": [],
+      "detail": "measure [Delivered %] where Kwik Engage[Unique Number] = \"Unique\" and Kwik Engage[Present in POS] = \"Yes\" and Kwik Engage[Day Difference Bucket] <> \"Non applicable\"",
+      "filters": [
+       "Kwik Engage[Unique Number] = \"Unique\"",
+       "Kwik Engage[Present in POS] = \"Yes\"",
+       "Kwik Engage[Day Difference Bucket] <> \"Non applicable\""
+      ],
       "date_column": "Kwik Engage[Campaign date]",
       "date_guessed": false
      }
@@ -3638,8 +3912,14 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": false,
+     "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Converted card\" (41)",
+     "why": null,
+     "how": "Campaign contacts who placed an order afterwards in November 2026 (by campaign date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3667,18 +3947,20 @@
       null,
       null,
       null,
-      611.0,
-      813.0,
-      732.0,
-      875.0,
-      791.0,
-      743.0,
-      699.0
+      150.0,
+      199.0,
+      179.0,
+      214.0,
+      194.0,
+      182.0,
+      171.0
      ],
      "src": {
-      "detail": "COUNTROWS(Kwik Engage) where LEN(Kwik Engage[converted]) > 0",
+      "detail": "SUM(Kwik Engage[converted]) where Kwik Engage[Unique Number] = \"Unique\" and Kwik Engage[Present in POS] = \"Yes\" and Kwik Engage[Day Difference Bucket] <> \"Non applicable\"",
       "filters": [
-       "LEN(Kwik Engage[converted]) > 0"
+       "Kwik Engage[Unique Number] = \"Unique\"",
+       "Kwik Engage[Present in POS] = \"Yes\"",
+       "Kwik Engage[Day Difference Bucket] <> \"Non applicable\""
       ],
       "date_column": "Kwik Engage[Campaign date]",
       "date_guessed": false
@@ -3696,16 +3978,22 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": false,
+     "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Net total conv card\" (₹7,12,370)",
+     "why": null,
+     "how": "Order value from customers who bought after a campaign message in November 2026 (by campaign date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
      "note": "",
-     "settle": null,
-     "settled_to": null,
+     "settle": 1,
+     "settled_to": 23,
      "values": [
       null,
       null,
@@ -3725,17 +4013,21 @@
       null,
       null,
       null,
-      3055166.1262,
-      2918934.7533,
-      3293488.7479,
-      4032149.9862,
-      4592646.2326,
-      3319801.0198,
-      3290586.1884
+      1133422.9003,
+      1082883.011,
+      1221837.1815,
+      1495869.9276,
+      1703806.0119,
+      1231598.6578,
+      1220760.3735
      ],
      "src": {
-      "detail": "measure [Net Total Converted Value]",
-      "filters": [],
+      "detail": "measure [Net Total Converted Value] where Kwik Engage[Unique Number] = \"Unique\" and Kwik Engage[Present in POS] = \"Yes\" and Kwik Engage[Day Difference Bucket] <> \"Non applicable\"",
+      "filters": [
+       "Kwik Engage[Unique Number] = \"Unique\"",
+       "Kwik Engage[Present in POS] = \"Yes\"",
+       "Kwik Engage[Day Difference Bucket] <> \"Non applicable\""
+      ],
       "date_column": "Kwik Engage[Campaign date]",
       "date_guessed": false
      }
@@ -3753,7 +4045,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Customers referred by partner photographers in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3809,7 +4107,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Referred customers we met (status \"Meeting done\") in November 2026; status as of 24 Dec 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3867,7 +4171,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Referred customers who placed an order in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3913,7 +4223,7 @@
     {
      "name": "Bitespeed enquiries",
      "key": "store_bitespeed_enquiries",
-     "tip": "WhatsApp enquiries received through Bitespeed, by submission date.",
+     "tip": "WhatsApp enquiries received through Bitespeed (our WhatsApp chat tool).",
      "page": "Bite speed Analytics",
      "block": "Follow-ups",
      "format": "number",
@@ -3923,7 +4233,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet (Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page.)",
+     "how": "WhatsApp enquiries received through Bitespeed (our WhatsApp chat tool) in November 2026 (by submission date & time).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -3969,7 +4285,7 @@
     {
      "name": "Orders missing in POS",
      "key": "store_orders_missing_in_pos",
-     "tip": "Backend orders with no matching POS entry (the Alert report's \"Non recorded orders\").",
+     "tip": "Orders in the order system that have no entry in the store billing system (POS).",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -3979,7 +4295,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Non recorded orders card\" (46)",
+     "why": null,
+     "how": "Orders in the order system that have no entry in the store billing system (POS) in November 2026 (by created date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4027,7 +4349,7 @@
     {
      "name": "Missing orders with reason given",
      "key": "store_missing_with_reason",
-     "tip": "Missing orders where the store has written a reason (the Alert report's \"Reason updated\").",
+     "tip": "Missing orders where the store has written a reason.",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4037,7 +4359,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Reason updated card\" (38)",
+     "why": null,
+     "how": "Missing orders where the store has written a reason in November 2026 (by created date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4085,7 +4413,7 @@
     {
      "name": "Missing orders awaiting reason",
      "key": "store_missing_awaiting_reason",
-     "tip": "Missing orders with no reason written yet (the Alert report's \"Reason pending\").",
+     "tip": "Missing orders with no reason written yet.",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4095,7 +4423,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Reason pending card\" (8)",
+     "why": null,
+     "how": "Missing orders with no reason written yet in November 2026 (by created date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4143,7 +4477,7 @@
     {
      "name": "Orders still to be added",
      "key": "store_orders_to_add",
-     "tip": "Missing orders marked \"To be updated\" that still have to be entered in the POS (the Alert report's \"orders to be added\").",
+     "tip": "Missing orders that still have to be entered in the store billing system.",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4153,7 +4487,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"orders to be added card ((Blank) = 0)\" (0)",
+     "why": null,
+     "how": "Missing orders that still have to be entered in the store billing system in November 2026 (by created date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4201,7 +4541,7 @@
     {
      "name": "Cancelled orders",
      "key": "store_cancelled_orders",
-     "tip": "POS entries marked cancelled, by the backend order's created date (the Alert report's \"Count of Cancelled\").",
+     "tip": "Store entries marked cancelled, for orders created in the month.",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4211,7 +4551,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "matches the Power BI figure \"Count of Cancelled card\" (10)",
+     "why": null,
+     "how": "Store entries marked cancelled, for orders created in November 2026 (by created date); status as of 24 Dec 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4257,7 +4603,7 @@
     {
      "name": "Orders with wrong order ID",
      "key": "store_wrong_order_ids",
-     "tip": "Order numbers typed into the POS that don't exist in the order system.",
+     "tip": "Order numbers typed into the store billing system that don't exist in the order system.",
      "page": "Alert report",
      "block": "Data housekeeping",
      "format": "number",
@@ -4267,7 +4613,13 @@
      "judged": false,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Order numbers typed into the store billing system that don't exist in the order system in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4323,7 +4675,13 @@
      "judged": false,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Share of walk-ins where \"how did you hear about us\" is blank or NA, worked out as Walk-ins with lead source missing ÷ Walk-ins in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -4433,7 +4791,13 @@
      "judged": false,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Share of walk-ins with no budget per card recorded, worked out as Walk-ins with budget band blank ÷ Walk-ins in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": true,
      "snapshot": false,
      "info": false,
@@ -9630,9 +9994,9 @@
      "key": "store_gmb_branches",
      "name": "Google listing by branch",
      "page": "GMB",
-     "block": "Google listing (GMB)",
+     "block": "Google listing",
      "people": false,
-     "tip": "Google profile count, walk-ins and Google listing → walk-in % per branch.",
+     "tip": "For each branch: Google listing views, walk-ins, and how many views became walk-ins.",
      "note": null,
      "confirm": false,
      "columns": [
@@ -10382,7 +10746,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Customer chats the support team answered in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10438,7 +10808,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Average minutes before a customer's chat got a reply in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Slow replies lose customers. Check chat cover at busy times.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10494,7 +10870,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Share of chats that ended in an order in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Fewer chats are turning into orders. Review how chats are followed up.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10550,7 +10932,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Website order value after cancellations in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Online income is down. Check website visits and cancellations.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10606,7 +10994,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Value of website orders that were cancelled in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10662,7 +11056,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Value of website orders still waiting for payment in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10757,7 +11157,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Voice calls made and received in November 2026 (by call date).",
      "priority": false,
+     "headline": true,
+     "action": "Fewer calls means fewer chances to sell. Check call activity by team.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10813,7 +11219,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Share of calls that connected (incoming answered + outgoing answered), worked out as Incoming calls answered + Outgoing calls answered ÷ Calls in November 2026 (by call date).",
      "priority": false,
+     "headline": true,
+     "action": "Unanswered calls are lost customers. Check who covers the phones.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10923,7 +11335,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Incoming calls nobody answered (each number counted once) in November 2026 (by call date).",
      "priority": false,
+     "headline": true,
+     "action": "Missed calls are lost customers. Call them back the same day.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -10979,7 +11397,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "a calculated average; Power BI has no card showing it",
+     "how": "Average minutes per call in November 2026 (by call date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11035,7 +11459,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Different phone numbers not saved as contacts that called in November 2026 (by call date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11091,7 +11521,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "New callers found in the POS with an order in November 2026 (by call date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11147,7 +11583,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "POS order value from new callers in November 2026 (by call date).",
      "priority": false,
+     "headline": true,
+     "action": "New callers are buying less. Review how new enquiries are handled.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11203,7 +11645,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet",
+     "how": "Share of missed calls we called back, worked out as Missed calls called back ÷ Missed calls in November 2026 (by call date).",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11353,7 +11801,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Money spent on social media ads in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11399,7 +11853,7 @@
     {
      "name": "Leads (messages)",
      "key": "social_leads",
-     "tip": "Messages received from the ads.",
+     "tip": "Enquiries (messages) received from the ads.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -11409,7 +11863,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Enquiries (messages) received from the ads in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Ads are bringing fewer enquiries. Review the ads and who they are shown to.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11455,7 +11915,7 @@
     {
      "name": "Cost per lead",
      "key": "social_cost_per_lead",
-     "tip": "Ad spend ÷ leads.",
+     "tip": "Ad spend divided by the enquiries the ads brought.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "currency",
@@ -11465,7 +11925,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "calculated from two numbers; Power BI has no card showing it",
+     "how": "Ad spend divided by the enquiries the ads brought, worked out as Ad spend ÷ Leads (messages) in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Each enquiry from ads costs more. Pause the ads that bring few enquiries.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11565,7 +12031,7 @@
     {
      "name": "Ad click rate",
      "key": "social_ctr",
-     "tip": "Share of people who saw an ad and clicked it (CTR).",
+     "tip": "Out of every 100 people who saw an ad, how many clicked it.",
      "page": "Analytics",
      "block": "Analytics",
      "format": "percent",
@@ -11575,7 +12041,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "a calculated average; Power BI has no card showing it",
+     "how": "Out of every 100 people who saw an ad, how many clicked it in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11631,7 +12103,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "to confirm: a new calculation nobody has compared with Power BI yet (The measure has no format string; check it is a fraction (0.05 = 5%).)",
+     "how": "Likes, comments and shares as a share of people reached in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11687,7 +12165,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "a calculated average; Power BI has no card showing it",
+     "how": "Share of people reached who opened our profile in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11743,7 +12227,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "People who saw our paid ads (paid reach) in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "Fewer people are seeing our ads. Check the ad budget and audiences.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11799,7 +12289,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "People who saw our posts without ads (organic reach) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11855,7 +12351,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Nov 2026 value to compare",
+     "how": "Money paid to influencers in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -11934,7 +12436,7 @@
     {
      "name": "Active employees",
      "key": "hr_headcount",
-     "tip": "Employees on the rolls (active status).",
+     "tip": "Employees on the rolls in the month (their status in that month's staff record).",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "number",
@@ -11943,14 +12445,20 @@
      "steady": 5.0,
      "judged": true,
      "confirm": false,
-     "verified": true,
+     "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "Employees on the rolls in November 2026 (their status in that month's staff record); status as of 24 Dec 2026.",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
      "unavailable": false,
      "error": null,
-     "note": "History counts only people active today; earlier months are understated.",
+     "note": "Power BI's card filters on today's status (Nov …: 83 on 24 Dec, after 3 people left in December); this uses each month's own record (87).",
      "settle": null,
      "settled_to": null,
      "values": [
@@ -11965,25 +12473,25 @@
       null,
       null,
       null,
-      53.0,
-      46.0,
-      50.0,
-      56.0,
-      61.0,
-      60.0,
-      55.0,
-      47.0,
-      58.0,
-      61.0,
-      47.0,
-      41.0,
-      50.0,
-      46.0
+      89.0,
+      77.0,
+      84.0,
+      94.0,
+      101.0,
+      100.0,
+      91.0,
+      78.0,
+      96.0,
+      102.0,
+      79.0,
+      68.0,
+      84.0,
+      76.0
      ],
      "src": {
-      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\"",
+      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Status] = \"Active Employee\"",
       "filters": [
-       "Employee Master Data[Employee Current Status] = \"Active Employee\""
+       "Employee Master Data[Status] = \"Active Employee\""
       ],
       "date_column": "Date Dim[Date]",
       "date_guessed": false
@@ -11992,7 +12500,7 @@
     {
      "name": "Staff leaving %",
      "key": "hr_attrition",
-     "tip": "Share of staff who left (net attrition).",
+     "tip": "Share of staff who left in the month.",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -12002,7 +12510,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Share of staff who left in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -12058,7 +12572,13 @@
      "judged": false,
      "confirm": true,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no data source yet",
+     "how": "Share of working days staff were present in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -12078,7 +12598,7 @@
     {
      "name": "Staff staying %",
      "key": "hr_retention",
-     "tip": "100% minus staff leaving % (net retention).",
+     "tip": "Share of staff who stayed (100% minus staff leaving).",
      "page": "Main Dashboard",
      "block": "Main Dashboard",
      "format": "percent",
@@ -12088,7 +12608,13 @@
      "judged": false,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "Share of staff who stayed (100% minus staff leaving) in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": true,
@@ -12144,7 +12670,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "People who joined in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -12200,7 +12732,13 @@
      "judged": true,
      "confirm": false,
      "verified": false,
+     "checked": false,
+     "basis": null,
+     "why": "no Power BI card or table has been compared with it yet",
+     "how": "People who resigned soon after joining in November 2026.",
      "priority": false,
+     "headline": true,
+     "action": "New staff are leaving early. Review hiring and their first weeks of training.",
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -12256,7 +12794,13 @@
      "judged": true,
      "confirm": false,
      "verified": true,
+     "checked": true,
+     "basis": "compared by hand with the Power BI report (☑ in verify.md)",
+     "why": null,
+     "how": "People serving their notice period in November 2026.",
      "priority": false,
+     "headline": false,
+     "action": null,
      "housekeeping": false,
      "snapshot": false,
      "info": false,
@@ -12309,7 +12853,7 @@
      "top": 10,
      "error": null,
      "src": {
-      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\" by Employee Master Data[Department]",
+      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Status] = \"Active Employee\" by Employee Master Data[Department]",
       "date_column": "Date Dim[Date]",
       "date_guessed": false
      },
@@ -12317,492 +12861,622 @@
       [
        11,
        "HR",
-       6.0
-      ],
-      [
-       12,
-       "HR",
-       6.0
-      ],
-      [
-       13,
-       "HR",
-       7.0
-      ],
-      [
-       14,
-       "HR",
-       6.0
-      ],
-      [
-       15,
-       "HR",
-       6.0
-      ],
-      [
-       16,
-       "HR",
-       7.0
-      ],
-      [
-       17,
-       "HR",
-       6.0
-      ],
-      [
-       18,
-       "HR",
-       7.0
-      ],
-      [
-       19,
-       "HR",
-       6.0
-      ],
-      [
-       13,
-       "IT",
-       7.0
-      ],
-      [
-       11,
-       "Management and Digital Mkt",
-       5.0
-      ],
-      [
-       12,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       13,
-       "Management and Digital Mkt",
-       3.0
-      ],
-      [
-       14,
-       "Management and Digital Mkt",
-       3.0
-      ],
-      [
-       15,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       16,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       17,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       18,
-       "Management and Digital Mkt",
-       3.0
-      ],
-      [
-       19,
-       "Management and Digital Mkt",
-       5.0
-      ],
-      [
-       20,
-       "Management and Digital Mkt",
-       5.0
-      ],
-      [
-       21,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       22,
-       "Management and Digital Mkt",
-       5.0
-      ],
-      [
-       23,
-       "Management and Digital Mkt",
-       3.0
-      ],
-      [
-       24,
-       "Management and Digital Mkt",
-       4.0
-      ],
-      [
-       11,
-       "Wholesale/Operation Mgt Head",
-       8.0
-      ],
-      [
-       12,
-       "Wholesale/Operation Mgt Head",
-       6.0
-      ],
-      [
-       13,
-       "Wholesale/Operation Mgt Head",
-       8.0
-      ],
-      [
-       14,
-       "Wholesale/Operation Mgt Head",
-       7.0
-      ],
-      [
-       15,
-       "Wholesale/Operation Mgt Head",
-       8.0
-      ],
-      [
-       16,
-       "Wholesale/Operation Mgt Head",
-       6.0
-      ],
-      [
-       17,
-       "Wholesale/Operation Mgt Head",
-       7.0
-      ],
-      [
-       18,
-       "Wholesale/Operation Mgt Head",
-       8.0
-      ],
-      [
-       19,
-       "Wholesale/Operation Mgt Head",
-       6.0
-      ],
-      [
-       20,
-       "Wholesale/Operation Mgt Head",
-       7.0
-      ],
-      [
-       21,
-       "Wholesale/Operation Mgt Head",
-       8.0
-      ],
-      [
-       22,
-       "Wholesale/Operation Mgt Head",
-       6.0
-      ],
-      [
-       23,
-       "Wholesale/Operation Mgt Head",
-       6.0
-      ],
-      [
-       24,
-       "Wholesale/Operation Mgt Head",
-       7.0
-      ],
-      [
-       20,
-       "HR",
-       5.0
-      ],
-      [
-       21,
-       "HR",
-       6.0
-      ],
-      [
-       22,
-       "HR",
-       5.0
-      ],
-      [
-       23,
-       "HR",
-       7.0
-      ],
-      [
-       24,
-       "HR",
-       7.0
-      ],
-      [
-       14,
-       "IT",
-       5.0
-      ],
-      [
-       11,
-       "Digital Marketing",
-       8.0
-      ],
-      [
-       11,
-       "Wholesale",
-       5.0
-      ],
-      [
-       12,
-       "Wholesale",
-       5.0
-      ],
-      [
-       13,
-       "Wholesale",
-       6.0
-      ],
-      [
-       14,
-       "Wholesale",
-       6.0
-      ],
-      [
-       15,
-       "Wholesale",
-       6.0
-      ],
-      [
-       16,
-       "Wholesale",
-       5.0
-      ],
-      [
-       17,
-       "Wholesale",
-       5.0
-      ],
-      [
-       18,
-       "Wholesale",
-       5.0
-      ],
-      [
-       19,
-       "Wholesale",
-       5.0
-      ],
-      [
-       20,
-       "Wholesale",
-       6.0
-      ],
-      [
-       11,
-       "Retail",
-       6.0
-      ],
-      [
-       24,
-       "Digital Marketing",
-       8.0
-      ],
-      [
-       12,
-       "Retail",
-       6.0
-      ],
-      [
-       13,
-       "Retail",
-       5.0
-      ],
-      [
-       14,
-       "Retail",
-       5.0
-      ],
-      [
-       15,
-       "Retail",
-       7.0
-      ],
-      [
-       16,
-       "Retail",
-       6.0
-      ],
-      [
-       17,
-       "Retail",
-       6.0
-      ],
-      [
-       18,
-       "Retail",
-       7.0
-      ],
-      [
-       19,
-       "Retail",
-       6.0
-      ],
-      [
-       20,
-       "Retail",
-       6.0
-      ],
-      [
-       21,
-       "Retail",
-       7.0
-      ],
-      [
-       22,
-       "Retail",
-       5.0
-      ],
-      [
-       23,
-       "Retail",
-       5.0
-      ],
-      [
-       24,
-       "Retail",
-       6.0
-      ],
-      [
-       11,
-       "Accounts",
-       10.0
-      ],
-      [
-       12,
-       "Accounts",
-       8.0
-      ],
-      [
-       13,
-       "Accounts",
-       7.0
-      ],
-      [
-       14,
-       "Accounts",
        9.0
       ],
       [
-       15,
-       "Accounts",
-       8.0
-      ],
-      [
-       16,
-       "Accounts",
-       7.0
-      ],
-      [
-       17,
-       "Accounts",
-       10.0
-      ],
-      [
-       15,
-       "IT",
-       7.0
-      ],
-      [
-       16,
-       "IT",
-       7.0
-      ],
-      [
-       17,
-       "IT",
-       6.0
-      ],
-      [
        12,
-       "Digital Marketing",
-       8.0
+       "HR",
+       9.0
       ],
       [
        13,
-       "Digital Marketing",
-       6.0
+       "HR",
+       10.0
       ],
       [
        14,
-       "Digital Marketing",
-       6.0
+       "HR",
+       8.0
+      ],
+      [
+       20,
+       "HR",
+       8.0
       ],
       [
        21,
-       "Wholesale",
-       5.0
+       "HR",
+       10.0
       ],
       [
        22,
-       "Wholesale",
-       6.0
+       "HR",
+       9.0
       ],
       [
        23,
-       "Wholesale",
-       6.0
+       "HR",
+       10.0
       ],
       [
        24,
-       "Wholesale",
-       5.0
+       "HR",
+       8.0
+      ],
+      [
+       14,
+       "IT",
+       10.0
+      ],
+      [
+       11,
+       "Accountant",
+       6.0
+      ],
+      [
+       16,
+       "Data Analytics / IT",
+       8.0
+      ],
+      [
+       15,
+       "HR",
+       7.0
+      ],
+      [
+       16,
+       "HR",
+       7.0
+      ],
+      [
+       17,
+       "HR",
+       8.0
       ],
       [
        18,
-       "Accounts",
+       "HR",
        9.0
       ],
       [
        19,
-       "Accounts",
-       8.0
+       "HR",
+       10.0
+      ],
+      [
+       13,
+       "IT",
+       7.0
+      ],
+      [
+       11,
+       "Management and Digital Mkt",
+       12.0
+      ],
+      [
+       12,
+       "Management and Digital Mkt",
+       13.0
+      ],
+      [
+       13,
+       "Management and Digital Mkt",
+       10.0
+      ],
+      [
+       14,
+       "Management and Digital Mkt",
+       13.0
+      ],
+      [
+       15,
+       "Management and Digital Mkt",
+       9.0
+      ],
+      [
+       16,
+       "Management and Digital Mkt",
+       12.0
+      ],
+      [
+       17,
+       "Management and Digital Mkt",
+       12.0
+      ],
+      [
+       18,
+       "Management and Digital Mkt",
+       10.0
+      ],
+      [
+       19,
+       "Management and Digital Mkt",
+       13.0
       ],
       [
        20,
-       "Accounts",
-       8.0
+       "Management and Digital Mkt",
+       12.0
       ],
       [
        21,
-       "Accounts",
-       8.0
+       "Management and Digital Mkt",
+       13.0
       ],
       [
        22,
-       "Accounts",
+       "Management and Digital Mkt",
        10.0
       ],
       [
        23,
+       "Management and Digital Mkt",
+       11.0
+      ],
+      [
+       24,
+       "Management and Digital Mkt",
+       13.0
+      ],
+      [
+       11,
+       "Wholesale/Operation Mgt Head",
+       10.0
+      ],
+      [
+       12,
+       "Wholesale/Operation Mgt Head",
+       12.0
+      ],
+      [
+       13,
+       "Wholesale/Operation Mgt Head",
+       13.0
+      ],
+      [
+       14,
+       "Wholesale/Operation Mgt Head",
+       11.0
+      ],
+      [
+       15,
+       "Wholesale/Operation Mgt Head",
+       11.0
+      ],
+      [
+       16,
+       "Wholesale/Operation Mgt Head",
+       11.0
+      ],
+      [
+       17,
+       "Wholesale/Operation Mgt Head",
+       10.0
+      ],
+      [
+       18,
+       "Wholesale/Operation Mgt Head",
+       11.0
+      ],
+      [
+       19,
+       "Wholesale/Operation Mgt Head",
+       10.0
+      ],
+      [
+       20,
+       "Wholesale/Operation Mgt Head",
+       13.0
+      ],
+      [
+       21,
+       "Wholesale/Operation Mgt Head",
+       12.0
+      ],
+      [
+       22,
+       "Wholesale/Operation Mgt Head",
+       10.0
+      ],
+      [
+       23,
+       "Wholesale/Operation Mgt Head",
+       13.0
+      ],
+      [
+       24,
+       "Wholesale/Operation Mgt Head",
+       11.0
+      ],
+      [
+       11,
+       "Helper",
+       4.0
+      ],
+      [
+       11,
+       "DTP",
+       7.0
+      ],
+      [
+       12,
+       "Wholesale/Operation Mgt",
+       11.0
+      ],
+      [
+       11,
+       "Data Analytics / IT",
+       8.0
+      ],
+      [
+       12,
+       "Data Analytics / IT",
+       7.0
+      ],
+      [
+       13,
+       "Data Analytics / IT",
+       7.0
+      ],
+      [
+       14,
+       "Data Analytics / IT",
+       7.0
+      ],
+      [
+       15,
+       "Data Analytics / IT",
+       7.0
+      ],
+      [
+       17,
+       "Data Analytics / IT",
+       8.0
+      ],
+      [
+       18,
+       "Data Analytics / IT",
+       7.0
+      ],
+      [
+       19,
+       "Data Analytics / IT",
+       9.0
+      ],
+      [
+       12,
+       "Administration",
+       8.0
+      ],
+      [
+       13,
+       "Administration",
+       7.0
+      ],
+      [
+       14,
+       "Administration",
+       7.0
+      ],
+      [
+       15,
+       "Administration",
+       9.0
+      ],
+      [
+       16,
+       "Administration",
+       8.0
+      ],
+      [
+       17,
+       "Administration",
+       8.0
+      ],
+      [
+       18,
+       "Administration",
+       9.0
+      ],
+      [
+       19,
+       "Administration",
+       8.0
+      ],
+      [
+       20,
+       "Administration",
+       8.0
+      ],
+      [
+       21,
+       "Administration",
+       9.0
+      ],
+      [
+       11,
+       "Retail",
+       9.0
+      ],
+      [
+       12,
+       "Retail",
+       9.0
+      ],
+      [
+       21,
+       "Retail",
+       10.0
+      ],
+      [
+       22,
+       "Retail",
+       11.0
+      ],
+      [
+       23,
+       "Retail",
+       10.0
+      ],
+      [
+       24,
+       "Retail",
+       8.0
+      ],
+      [
+       13,
+       "Retail",
+       10.0
+      ],
+      [
+       19,
+       "Retail",
+       9.0
+      ],
+      [
+       14,
+       "Retail",
+       8.0
+      ],
+      [
+       16,
+       "Retail",
+       11.0
+      ],
+      [
+       15,
+       "Retail",
+       11.0
+      ],
+      [
+       17,
+       "Retail",
+       11.0
+      ],
+      [
+       18,
+       "Retail",
+       9.0
+      ],
+      [
+       20,
+       "Retail",
+       11.0
+      ],
+      [
+       11,
        "Accounts",
        9.0
       ],
       [
+       15,
+       "Accounts",
+       9.0
+      ],
+      [
+       16,
+       "Accounts",
+       10.0
+      ],
+      [
+       17,
+       "Accounts",
+       12.0
+      ],
+      [
        18,
+       "Accounts",
+       11.0
+      ],
+      [
+       19,
+       "Accounts",
+       9.0
+      ],
+      [
+       23,
+       "Accounts",
+       10.0
+      ],
+      [
+       17,
        "IT",
-       5.0
+       8.0
       ],
       [
        19,
        "IT",
-       6.0
+       8.0
       ],
       [
        20,
        "IT",
-       7.0
+       8.0
       ],
       [
        21,
        "IT",
-       5.0
+       10.0
+      ],
+      [
+       11,
+       "Wholesale",
+       9.0
+      ],
+      [
+       12,
+       "Wholesale",
+       8.0
+      ],
+      [
+       16,
+       "Wholesale",
+       9.0
+      ],
+      [
+       17,
+       "Wholesale",
+       11.0
+      ],
+      [
+       21,
+       "Wholesale",
+       8.0
+      ],
+      [
+       22,
+       "Wholesale",
+       8.0
+      ],
+      [
+       12,
+       "Accounts",
+       11.0
+      ],
+      [
+       13,
+       "Accounts",
+       9.0
+      ],
+      [
+       14,
+       "Accounts",
+       10.0
+      ],
+      [
+       20,
+       "Accounts",
+       10.0
+      ],
+      [
+       21,
+       "Accounts",
+       8.0
+      ],
+      [
+       22,
+       "Accounts",
+       11.0
+      ],
+      [
+       24,
+       "Accounts",
+       12.0
+      ],
+      [
+       18,
+       "IT",
+       8.0
+      ],
+      [
+       13,
+       "Wholesale",
+       9.0
+      ],
+      [
+       14,
+       "Wholesale",
+       8.0
       ],
       [
        15,
+       "Wholesale",
+       9.0
+      ],
+      [
+       15,
+       "IT",
+       9.0
+      ],
+      [
+       16,
+       "IT",
+       8.0
+      ],
+      [
+       18,
+       "Wholesale",
+       8.0
+      ],
+      [
+       19,
+       "Wholesale",
+       8.0
+      ],
+      [
+       20,
+       "Wholesale",
+       9.0
+      ],
+      [
+       23,
+       "Wholesale",
+       9.0
+      ],
+      [
+       24,
+       "Wholesale",
+       9.0
+      ],
+      [
+       22,
+       "IT",
+       8.0
+      ],
+      [
+       11,
        "Digital Marketing",
-       6.0
+       8.0
+      ],
+      [
+       23,
+       "IT",
+       9.0
+      ],
+      [
+       24,
+       "IT",
+       9.0
+      ],
+      [
+       12,
+       "Digital Marketing",
+       8.0
+      ],
+      [
+       13,
+       "Digital Marketing",
+       10.0
+      ],
+      [
+       18,
+       "Digital Marketing",
+       9.0
+      ],
+      [
+       14,
+       "Digital Marketing",
+       10.0
       ],
       [
        16,
@@ -12812,55 +13486,40 @@
       [
        17,
        "Digital Marketing",
-       6.0
-      ],
-      [
-       18,
-       "Digital Marketing",
-       7.0
-      ],
-      [
-       24,
-       "Accounts",
-       9.0
+       10.0
       ],
       [
        22,
-       "IT",
-       5.0
+       "Digital Marketing",
+       10.0
+      ],
+      [
+       15,
+       "Digital Marketing",
+       10.0
       ],
       [
        19,
        "Digital Marketing",
-       8.0
-      ],
-      [
-       23,
-       "IT",
-       7.0
-      ],
-      [
-       24,
-       "IT",
-       6.0
+       10.0
       ],
       [
        20,
        "Digital Marketing",
-       7.0
+       8.0
       ],
       [
        21,
-       "Digital Marketing",
-       6.0
-      ],
-      [
-       22,
        "Digital Marketing",
        7.0
       ],
       [
        23,
+       "Digital Marketing",
+       7.0
+      ],
+      [
+       24,
        "Digital Marketing",
        8.0
       ]
@@ -12874,7 +13533,7 @@
      "top": 10,
      "error": null,
      "src": {
-      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\" by Employee Master Data[Branch]",
+      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Status] = \"Active Employee\" by Employee Master Data[Branch]",
       "date_column": "Date Dim[Date]",
       "date_guessed": false
      },
@@ -12882,282 +13541,17 @@
       [
        11,
        "Corporate",
-       5.0
-      ],
-      [
-       11,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       12,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       13,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       14,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       15,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       16,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       17,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       18,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       19,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       20,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       21,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       22,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       23,
-       "HSR Layout",
-       5.0
-      ],
-      [
-       24,
-       "HSR Layout",
-       4.0
-      ],
-      [
-       21,
-       "Jayanagar",
-       4.0
-      ],
-      [
-       22,
-       "Jayanagar",
-       4.0
-      ],
-      [
-       23,
-       "Jayanagar",
-       4.0
-      ],
-      [
-       24,
-       "Jayanagar",
-       4.0
-      ],
-      [
-       20,
-       "Kondapur (hyderabad)",
-       7.0
-      ],
-      [
-       23,
-       "Sahakar Nagar",
-       6.0
-      ],
-      [
-       24,
-       "Sahakar Nagar",
-       6.0
-      ],
-      [
-       14,
-       "Mysore",
-       5.0
-      ],
-      [
-       15,
-       "Mysore",
-       5.0
-      ],
-      [
-       16,
-       "Mysore",
-       6.0
-      ],
-      [
-       17,
-       "Mysore",
-       6.0
-      ],
-      [
-       18,
-       "Mysore",
-       4.0
-      ],
-      [
-       19,
-       "Mysore",
-       4.0
-      ],
-      [
-       20,
-       "Mysore",
-       4.0
-      ],
-      [
-       21,
-       "Mysore",
-       5.0
-      ],
-      [
-       22,
-       "Mysore",
-       5.0
-      ],
-      [
-       23,
-       "Mysore",
-       5.0
-      ],
-      [
-       24,
-       "Mysore",
-       4.0
-      ],
-      [
-       12,
-       "Corporate",
-       6.0
-      ],
-      [
-       21,
-       "Kondapur (hyderabad)",
-       6.0
-      ],
-      [
-       13,
-       "Corporate",
-       5.0
-      ],
-      [
-       22,
-       "Kondapur (hyderabad)",
-       7.0
-      ],
-      [
-       14,
-       "Corporate",
-       6.0
-      ],
-      [
-       23,
-       "Kondapur (hyderabad)",
        8.0
       ],
       [
-       15,
-       "Corporate",
-       6.0
-      ],
-      [
-       16,
-       "Corporate",
-       5.0
-      ],
-      [
-       17,
-       "Corporate",
-       5.0
-      ],
-      [
-       18,
-       "Corporate",
-       6.0
-      ],
-      [
-       19,
-       "Corporate",
-       5.0
-      ],
-      [
-       20,
-       "Corporate",
-       6.0
-      ],
-      [
-       14,
-       "Chamarajpet",
-       5.0
-      ],
-      [
-       15,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       21,
-       "Corporate",
-       5.0
-      ],
-      [
-       16,
-       "Chamarajpet",
-       4.0
-      ],
-      [
-       17,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       22,
-       "Corporate",
-       6.0
-      ],
-      [
-       23,
-       "Corporate",
-       4.0
-      ],
-      [
-       20,
-       "Chamarajpet",
-       5.0
-      ],
-      [
-       24,
-       "Corporate",
-       5.0
-      ],
-      [
        11,
        "Vizag",
-       4.0
+       5.0
       ],
       [
        12,
        "Vizag",
-       4.0
+       5.0
       ],
       [
        13,
@@ -13172,7 +13566,7 @@
       [
        15,
        "Vizag",
-       5.0
+       4.0
       ],
       [
        16,
@@ -13182,217 +13576,602 @@
       [
        17,
        "Vizag",
-       4.0
-      ],
-      [
-       18,
-       "Vizag",
-       4.0
-      ],
-      [
-       19,
-       "Vizag",
        5.0
-      ],
-      [
-       20,
-       "Vizag",
-       3.0
-      ],
-      [
-       21,
-       "Vizag",
-       5.0
-      ],
-      [
-       22,
-       "Vizag",
-       5.0
-      ],
-      [
-       23,
-       "Vizag",
-       4.0
-      ],
-      [
-       24,
-       "Vizag",
-       4.0
       ],
       [
        11,
-       "Jayanagar",
-       4.0
+       "HSR Layout",
+       7.0
+      ],
+      [
+       12,
+       "HSR Layout",
+       5.0
+      ],
+      [
+       13,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       14,
+       "HSR Layout",
+       5.0
+      ],
+      [
+       15,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       16,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       17,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       18,
+       "HSR Layout",
+       7.0
+      ],
+      [
+       19,
+       "HSR Layout",
+       7.0
+      ],
+      [
+       20,
+       "HSR Layout",
+       5.0
+      ],
+      [
+       21,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       22,
+       "HSR Layout",
+       7.0
+      ],
+      [
+       23,
+       "HSR Layout",
+       6.0
+      ],
+      [
+       24,
+       "HSR Layout",
+       7.0
       ],
       [
        12,
        "Jayanagar",
-       4.0
+       6.0
       ],
       [
        13,
        "Jayanagar",
-       4.0
+       8.0
       ],
       [
        14,
        "Jayanagar",
-       4.0
+       6.0
       ],
       [
        15,
        "Jayanagar",
-       3.0
+       6.0
       ],
       [
        16,
        "Jayanagar",
-       3.0
+       8.0
       ],
       [
        17,
        "Jayanagar",
-       3.0
+       8.0
       ],
       [
        18,
        "Jayanagar",
-       3.0
+       6.0
       ],
       [
        19,
        "Jayanagar",
-       4.0
+       6.0
       ],
       [
        20,
        "Jayanagar",
-       3.0
+       6.0
+      ],
+      [
+       21,
+       "Jayanagar",
+       6.0
+      ],
+      [
+       22,
+       "Jayanagar",
+       6.0
+      ],
+      [
+       23,
+       "Jayanagar",
+       7.0
+      ],
+      [
+       24,
+       "Jayanagar",
+       7.0
+      ],
+      [
+       17,
+       "Kondapur (hyderabad)",
+       9.0
       ],
       [
        19,
        "Kondapur (hyderabad)",
-       7.0
+       10.0
       ],
       [
-       22,
+       12,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       13,
+       "Sahakar Nagar",
+       8.0
+      ],
+      [
+       16,
+       "Sahakar Nagar",
+       10.0
+      ],
+      [
+       17,
        "Sahakar Nagar",
        7.0
       ],
       [
+       18,
+       "Sahakar Nagar",
+       10.0
+      ],
+      [
+       19,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       21,
+       "Sahakar Nagar",
+       8.0
+      ],
+      [
+       23,
+       "Sahakar Nagar",
+       8.0
+      ],
+      [
        24,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       11,
        "Bommasandra",
        5.0
       ],
       [
-       11,
-       "Mysore",
-       6.0
-      ],
-      [
        12,
-       "Mysore",
-       4.0
-      ],
-      [
-       13,
-       "Mysore",
-       6.0
-      ],
-      [
-       11,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       12,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       13,
-       "Chamarajpet",
-       4.0
-      ],
-      [
-       18,
-       "Chamarajpet",
-       4.0
-      ],
-      [
-       19,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       21,
-       "Chamarajpet",
-       5.0
-      ],
-      [
-       22,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       23,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       24,
-       "Chamarajpet",
-       6.0
-      ],
-      [
-       13,
-       "Kondapur (hyderabad)",
-       8.0
-      ],
-      [
-       14,
-       "Kondapur (hyderabad)",
-       7.0
-      ],
-      [
-       15,
-       "Kondapur (hyderabad)",
-       7.0
-      ],
-      [
-       16,
-       "Kondapur (hyderabad)",
-       8.0
-      ],
-      [
-       17,
-       "Kondapur (hyderabad)",
-       7.0
-      ],
-      [
-       18,
-       "Kondapur (hyderabad)",
-       8.0
-      ],
-      [
-       21,
-       "Sahakar Nagar",
-       6.0
-      ],
-      [
-       23,
        "Bommasandra",
        5.0
       ],
       [
-       16,
-       "Hoodi Whitefield",
+       13,
+       "Bommasandra",
+       5.0
+      ],
+      [
+       15,
+       "Bommasandra",
        4.0
+      ],
+      [
+       18,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       20,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       24,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       14,
+       "Hoodi Whitefield",
+       8.0
       ],
       [
        17,
        "Hoodi Whitefield",
+       6.0
+      ],
+      [
+       22,
+       "Hoodi Whitefield",
+       7.0
+      ],
+      [
+       23,
+       "Hoodi Whitefield",
+       7.0
+      ],
+      [
+       24,
+       "Hoodi Whitefield",
+       9.0
+      ],
+      [
+       11,
+       "Mysore",
+       6.0
+      ],
+      [
+       12,
+       "Mysore",
        5.0
+      ],
+      [
+       13,
+       "Mysore",
+       6.0
+      ],
+      [
+       16,
+       "Mysore",
+       6.0
+      ],
+      [
+       17,
+       "Mysore",
+       6.0
+      ],
+      [
+       18,
+       "Mysore",
+       5.0
+      ],
+      [
+       19,
+       "Mysore",
+       5.0
+      ],
+      [
+       20,
+       "Mysore",
+       6.0
+      ],
+      [
+       21,
+       "Mysore",
+       6.0
+      ],
+      [
+       22,
+       "Mysore",
+       6.0
+      ],
+      [
+       23,
+       "Mysore",
+       6.0
+      ],
+      [
+       24,
+       "Mysore",
+       6.0
+      ],
+      [
+       12,
+       "Hubbali",
+       7.0
+      ],
+      [
+       16,
+       "Hubbali",
+       6.0
+      ],
+      [
+       17,
+       "Hubbali",
+       6.0
+      ],
+      [
+       18,
+       "Hubbali",
+       7.0
+      ],
+      [
+       19,
+       "Hubbali",
+       6.0
+      ],
+      [
+       20,
+       "Hubbali",
+       7.0
+      ],
+      [
+       21,
+       "Hubbali",
+       5.0
+      ],
+      [
+       12,
+       "Corporate",
+       9.0
+      ],
+      [
+       11,
+       "Jayanagar",
+       6.0
+      ],
+      [
+       13,
+       "Kondapur (hyderabad)",
+       8.0
+      ],
+      [
+       14,
+       "Kondapur (hyderabad)",
+       9.0
+      ],
+      [
+       16,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       20,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       11,
+       "Sahakar Nagar",
+       7.0
+      ],
+      [
+       14,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       15,
+       "Sahakar Nagar",
+       7.0
+      ],
+      [
+       14,
+       "Bommasandra",
+       5.0
+      ],
+      [
+       19,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       22,
+       "Bommasandra",
+       5.0
+      ],
+      [
+       23,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       20,
+       "Hoodi Whitefield",
+       9.0
+      ],
+      [
+       21,
+       "Hoodi Whitefield",
+       9.0
+      ],
+      [
+       14,
+       "Mysore",
+       6.0
+      ],
+      [
+       15,
+       "Mysore",
+       6.0
+      ],
+      [
+       13,
+       "Corporate",
+       8.0
+      ],
+      [
+       11,
+       "Kondapur (hyderabad)",
+       8.0
+      ],
+      [
+       15,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       14,
+       "Corporate",
+       8.0
+      ],
+      [
+       12,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       21,
+       "Kondapur (hyderabad)",
+       9.0
+      ],
+      [
+       22,
+       "Kondapur (hyderabad)",
+       10.0
+      ],
+      [
+       23,
+       "Kondapur (hyderabad)",
+       8.0
+      ],
+      [
+       15,
+       "Corporate",
+       7.0
+      ],
+      [
+       16,
+       "Corporate",
+       8.0
+      ],
+      [
+       17,
+       "Corporate",
+       7.0
+      ],
+      [
+       18,
+       "Corporate",
+       7.0
+      ],
+      [
+       19,
+       "Corporate",
+       8.0
+      ],
+      [
+       20,
+       "Corporate",
+       9.0
+      ],
+      [
+       21,
+       "Corporate",
+       9.0
+      ],
+      [
+       22,
+       "Corporate",
+       9.0
+      ],
+      [
+       23,
+       "Corporate",
+       8.0
+      ],
+      [
+       24,
+       "Corporate",
+       9.0
+      ],
+      [
+       18,
+       "Vizag",
+       4.0
+      ],
+      [
+       19,
+       "Vizag",
+       5.0
+      ],
+      [
+       20,
+       "Vizag",
+       4.0
+      ],
+      [
+       21,
+       "Vizag",
+       4.0
+      ],
+      [
+       22,
+       "Vizag",
+       5.0
+      ],
+      [
+       23,
+       "Vizag",
+       5.0
+      ],
+      [
+       24,
+       "Vizag",
+       5.0
+      ],
+      [
+       18,
+       "Kondapur (hyderabad)",
+       9.0
+      ],
+      [
+       20,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       22,
+       "Sahakar Nagar",
+       9.0
+      ],
+      [
+       16,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       21,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       12,
+       "Hoodi Whitefield",
+       7.0
+      ],
+      [
+       13,
+       "Hoodi Whitefield",
+       7.0
+      ],
+      [
+       16,
+       "Hoodi Whitefield",
+       7.0
       ],
       [
        18,
@@ -13402,37 +14181,12 @@
       [
        19,
        "Hoodi Whitefield",
-       4.0
+       8.0
       ],
       [
-       20,
-       "Hoodi Whitefield",
-       5.0
-      ],
-      [
-       21,
-       "Hoodi Whitefield",
-       5.0
-      ],
-      [
-       22,
-       "Hoodi Whitefield",
-       6.0
-      ],
-      [
-       23,
-       "Hoodi Whitefield",
-       5.0
-      ],
-      [
-       24,
-       "Hoodi Whitefield",
-       6.0
-      ],
-      [
-       12,
+       11,
        "Hubbali",
-       4.0
+       6.0
       ],
       [
        13,
@@ -13447,47 +14201,107 @@
       [
        15,
        "Hubbali",
-       6.0
-      ],
-      [
-       16,
-       "Hubbali",
-       6.0
-      ],
-      [
-       17,
-       "Hubbali",
-       6.0
-      ],
-      [
-       18,
-       "Hubbali",
-       6.0
-      ],
-      [
-       19,
-       "Hubbali",
-       5.0
-      ],
-      [
-       20,
-       "Hubbali",
-       5.0
-      ],
-      [
-       21,
-       "Hubbali",
-       4.0
+       7.0
       ],
       [
        22,
        "Hubbali",
+       6.0
+      ],
+      [
+       11,
+       "Chamarajpet",
+       4.0
+      ],
+      [
+       17,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       12,
+       "Chamarajpet",
        5.0
+      ],
+      [
+       13,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       14,
+       "Chamarajpet",
+       5.0
+      ],
+      [
+       15,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       16,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       18,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       21,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       19,
+       "Chamarajpet",
+       5.0
+      ],
+      [
+       20,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       22,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       23,
+       "Chamarajpet",
+       5.0
+      ],
+      [
+       24,
+       "Chamarajpet",
+       6.0
+      ],
+      [
+       24,
+       "Kondapur (hyderabad)",
+       7.0
+      ],
+      [
+       17,
+       "Bommasandra",
+       4.0
+      ],
+      [
+       11,
+       "Hoodi Whitefield",
+       9.0
+      ],
+      [
+       15,
+       "Hoodi Whitefield",
+       6.0
       ],
       [
        23,
        "Hubbali",
-       5.0
+       6.0
       ],
       [
        24,
@@ -13497,47 +14311,47 @@
       [
        11,
        "Kamaksipalya",
-       6.0
+       7.0
       ],
       [
        12,
        "Kamaksipalya",
-       5.0
+       7.0
       ],
       [
        13,
        "Kamaksipalya",
-       5.0
+       7.0
       ],
       [
        14,
        "Kamaksipalya",
-       5.0
+       6.0
       ],
       [
        15,
        "Kamaksipalya",
-       4.0
+       5.0
       ],
       [
        16,
        "Kamaksipalya",
-       4.0
+       6.0
       ],
       [
        17,
        "Kamaksipalya",
-       5.0
+       6.0
       ],
       [
        18,
        "Kamaksipalya",
-       6.0
+       5.0
       ],
       [
        19,
        "Kamaksipalya",
-       6.0
+       5.0
       ],
       [
        20,
@@ -13547,7 +14361,7 @@
       [
        21,
        "Kamaksipalya",
-       5.0
+       6.0
       ],
       [
        22,
@@ -13557,7 +14371,7 @@
       [
        23,
        "Kamaksipalya",
-       5.0
+       7.0
       ],
       [
        24,
@@ -13565,9 +14379,19 @@
        6.0
       ],
       [
-       24,
-       "Kondapur (hyderabad)",
-       6.0
+       11,
+       "Chamrajpet",
+       7.0
+      ],
+      [
+       11,
+       "Hoodi",
+       4.0
+      ],
+      [
+       22,
+       "Banjara Hills (hyderabad)",
+       4.0
       ]
      ]
     },
@@ -13579,7 +14403,7 @@
      "top": 5,
      "error": null,
      "src": {
-      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Employee Current Status] = \"Active Employee\" by Employee Master Data[Gender]",
+      "detail": "COUNTROWS(Employee Master Data) where Employee Master Data[Status] = \"Active Employee\" by Employee Master Data[Gender]",
       "date_column": "Date Dim[Date]",
       "date_guessed": false
      },
@@ -13587,142 +14411,142 @@
       [
        11,
        "Female",
-       14.0
+       32.0
+      ],
+      [
+       18,
+       "Female",
+       32.0
       ],
       [
        11,
        "Male",
-       32.0
+       37.0
       ],
       [
        12,
        "Female",
-       19.0
+       38.0
       ],
       [
        13,
        "Female",
-       17.0
-      ],
-      [
-       12,
-       "Male",
-       31.0
-      ],
-      [
-       14,
-       "Female",
-       17.0
-      ],
-      [
-       14,
-       "Male",
-       32.0
-      ],
-      [
-       15,
-       "Male",
-       25.0
-      ],
-      [
-       15,
-       "Female",
-       16.0
-      ],
-      [
-       16,
-       "Female",
-       17.0
+       38.0
       ],
       [
        17,
        "Female",
-       16.0
-      ],
-      [
-       16,
-       "Male",
-       27.0
-      ],
-      [
-       17,
-       "Male",
-       24.0
-      ],
-      [
-       18,
-       "Female",
-       18.0
-      ],
-      [
-       19,
-       "Female",
-       16.0
-      ],
-      [
-       20,
-       "Female",
-       16.0
+       39.0
       ],
       [
        21,
        "Female",
-       14.0
+       35.0
+      ],
+      [
+       12,
+       "Male",
+       35.0
+      ],
+      [
+       16,
+       "Male",
+       44.0
+      ],
+      [
+       24,
+       "Male",
+       42.0
+      ],
+      [
+       14,
+       "Female",
+       33.0
+      ],
+      [
+       15,
+       "Female",
+       29.0
+      ],
+      [
+       22,
+       "Male",
+       41.0
+      ],
+      [
+       16,
+       "Female",
+       26.0
+      ],
+      [
+       14,
+       "Male",
+       38.0
+      ],
+      [
+       23,
+       "Male",
+       35.0
+      ],
+      [
+       19,
+       "Female",
+       37.0
       ],
       [
        20,
-       "Male",
-       34.0
+       "Female",
+       31.0
       ],
       [
        22,
        "Female",
-       17.0
+       30.0
       ],
       [
        23,
        "Female",
-       14.0
-      ],
-      [
-       24,
-       "Female",
-       19.0
-      ],
-      [
-       13,
-       "Male",
-       26.0
-      ],
-      [
-       18,
-       "Male",
-       32.0
-      ],
-      [
-       19,
-       "Male",
-       28.0
+       31.0
       ],
       [
        21,
        "Male",
-       32.0
+       43.0
       ],
       [
-       22,
+       24,
+       "Female",
+       38.0
+      ],
+      [
+       13,
        "Male",
        33.0
       ],
       [
-       23,
+       18,
        "Male",
-       30.0
+       33.0
       ],
       [
-       24,
+       15,
        "Male",
-       31.0
+       39.0
+      ],
+      [
+       17,
+       "Male",
+       40.0
+      ],
+      [
+       19,
+       "Male",
+       35.0
+      ],
+      [
+       20,
+       "Male",
+       42.0
       ]
      ]
     }
@@ -13730,214 +14554,241 @@
    "segments": []
   }
  ],
+ "notices": [
+  {
+   "dept": "Store Sales (POS)",
+   "key": "store_missing_banjara",
+   "value": 4.0,
+   "text": "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+  }
+ ],
+ "hidden_blocks": [
+  "Customer Support / More numbers"
+ ],
  "fb": {
+  "format": 3,
   "source": "rules",
   "period": "November 2026",
-  "overall_summary": "November 2026: across 8 departments, 13 KPIs are better than usual, 19 steady and 8 worse (mixed: some better, some worse than usual). Store: More walk-ins but lower conversion vs October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: a selling question, not footfall. Social: Ad spend fell 2.6% to ₹2,72,376 while Leads (messages) rose 17.7% to 13,463. Support: Chats answered rose 15.8% to 14,935 while Chats that became orders % fell 11.3% to 49.1%. Logistics: Average delivery time is worse than usual (16.8 days vs a usual 15.2 days). 40 items are listed under Data housekeeping.",
-  "top_priorities": [
-   "Store Sales (POS) · Conversion rate · 60.5% vs usual 73.3% (−17.5%) · lowest on record · down 20.0% from October's 75.6%",
-   "Store Sales (POS) · Sales from WhatsApp campaigns · ₹32,90,586 vs usual ₹39,81,532 (−17.4%) · lowest since June 2026 · down 0.9% from October's ₹33,19,801",
-   "Store Sales (POS) · WhatsApp messages delivered % · 61.1% vs usual 73.8% (−17.3%) · lowest since June 2026 · down 11.6% from October's 69.0%",
-   "Customer Support · Chats that became orders % · 49.1% vs usual 57.1% (−14.0%) · lowest on record · down 11.3% from October's 55.4%",
-   "Store Sales (POS) · Customers who ordered · 664 vs usual 753 (−11.8%) · lowest on record · down 9.0% from October's 730",
-   "Store Sales (POS) · Average order value · ₹18,451 vs usual ₹20,664 (−10.7%) · lowest on record · down 4.0% from October's ₹19,210",
-   "Logistics · Average delivery time · 16.8 days vs usual 15.2 days (+10.4%) · highest since July 2026 · up 10.3% from October's 15.2 days",
-   "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312"
+  "compared_with": "October 2026",
+  "in_30_seconds": [
+   "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse).",
+   "More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh).",
+   "Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October.",
+   "Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October.",
+   "138 store orders are missing from the billing system; 1 of them still have no reason written."
   ],
-  "priority_groups": [
+  "overall_summary": "November 2026 compared with October 2026: 17 better, 10 about the same and 10 worse (mixed: some better, some worse). More people visited the stores (4,266 against 2,993 in October; highest in 6 months), but fewer of them bought: 60 of every 100, against 76 in October. Store sales were ₹97.9 lakh, higher than October (₹82.6 lakh). Social media: Ad spend fell 2.6% to ₹2.7 lakh while Leads (messages) rose 17.7% to 13,463 compared with October. Customer support: Chats answered rose 15.8% to 14,935 and Chats that became orders % fell 11.3% to 49.1% compared with October. 138 store orders are missing from the billing system; 1 of them still have no reason written.",
+  "went_well": [
+   "Store Sales (POS) · Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
+   "Customer Support · Average reply time: 28.1 min, lower than October (35.7 min).",
+   "Social Media Ads · Ad click rate: 54.9%, higher than October (45.5%).",
+   "Store Sales (POS) · Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
+   "Store Sales (POS) · Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
+   "Social Media Ads · Leads (messages): 13,463, higher than October (11,440).",
+   "Production Workflow · Jobs cancelled: 106, lower than October (125); lowest in 6 months.",
+   "Social Media Ads · Cost per lead: ₹49, lower than October (₹56).",
+   "Store Sales (POS) · Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
+   "Store Sales (POS) · Google listing → walk-in %: 63.6%, higher than October (56.6%).",
+   "Store Sales (POS) · Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
+   "Store Sales (POS) · Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
+   "Store Sales (POS) · Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
+   "Social Media Ads · People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months.",
+   "Logistics · Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
+   "Logistics · Logistics profit: ₹68,575, higher than October (₹63,443).",
+   "Store Sales (POS) · Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
+  ],
+  "needs_work": [
    {
-    "title": "Worse than usual",
-    "items": [
-     "Store Sales (POS) · Conversion rate · 60.5% vs usual 73.3% (−17.5%) · lowest on record · down 20.0% from October's 75.6%",
-     "Store Sales (POS) · Sales from WhatsApp campaigns · ₹32,90,586 vs usual ₹39,81,532 (−17.4%) · lowest since June 2026 · down 0.9% from October's ₹33,19,801",
-     "Store Sales (POS) · WhatsApp messages delivered % · 61.1% vs usual 73.8% (−17.3%) · lowest since June 2026 · down 11.6% from October's 69.0%",
-     "Customer Support · Chats that became orders % · 49.1% vs usual 57.1% (−14.0%) · lowest on record · down 11.3% from October's 55.4%",
-     "Store Sales (POS) · Customers who ordered · 664 vs usual 753 (−11.8%) · lowest on record · down 9.0% from October's 730",
-     "Store Sales (POS) · Average order value · ₹18,451 vs usual ₹20,664 (−10.7%) · lowest on record · down 4.0% from October's ₹19,210",
-     "Logistics · Average delivery time · 16.8 days vs usual 15.2 days (+10.4%) · highest since July 2026 · up 10.3% from October's 15.2 days",
-     "Store Sales (POS) · Orders · 1,236 vs usual 1,346 (−8.2%) · lowest since July 2026 · down 5.8% from October's 1,312"
-    ]
+    "text": "Store Sales (POS) · Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+    "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
+   },
+   {
+    "text": "Production Workflow · Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+    "action": "Customers wait longer for their orders. Find the slowest production step."
+   },
+   {
+    "text": "HR · Staff leaving %: 30.6%, higher than October (25.9%).",
+    "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+   },
+   {
+    "text": "Store Sales (POS) · Cards ordered: 4,56,007, lower than October (5,18,040).",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Store Sales (POS) · WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Customer Support · Chats that became orders %: 49.1%, lower than October (55.4%); lowest since July 2026; falling for 2 months.",
+    "action": "Fewer chats are turning into orders. Review how chats are followed up."
+   },
+   {
+    "text": "Logistics · Average delivery time: 16.8 days, higher than October (15.2 days).",
+    "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
+   },
+   {
+    "text": "Social Media Ads · People reached by ads: 65,12,616, lower than October (72,06,529).",
+    "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
+   },
+   {
+    "text": "Store Sales (POS) · Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+    "action": "Ask the Store manager what changed since October."
+   },
+   {
+    "text": "Store Sales (POS) · Orders: 1,236, lower than October (1,312); falling for 2 months.",
+    "action": "Check whether it is fewer visitors or fewer of them buying."
    }
   ],
-  "wins": [
-   "Store Sales (POS) · Google profile count · 10,052 vs usual 7,793 (+29.0%) · best month on record · up 19.3% from October's 8,429",
-   "Store Sales (POS) · Walk-ins · 4,266 vs usual 3,458 (+23.4%) · best month on record · up 42.5% from October's 2,993",
-   "Store Sales (POS) · Budget won · ₹1,64,47,172 vs usual ₹1,41,51,633 (+16.2%) · down 1.7% from October's ₹1,67,33,277",
-   "Production Workflow · Jobs cancelled · 134 vs usual 159 (−15.7%) · best month on record · down 23.0% from October's 174",
-   "Store Sales (POS) · Budget captured % · 68.1% vs usual 60.5% (+12.6%) · best month on record · up 11.1% from October's 61.3%",
-   "Social Media Ads · Leads (messages) · 13,463 vs usual 12,054 (+11.7%) · best month since June 2026 · up 17.7% from October's 11,440",
-   "Social Media Ads · People reached without ads · 58,00,484 vs usual 52,41,539 (+10.7%) · best month on record · up 9.7% from October's 52,86,644",
-   "Store Sales (POS) · Store sales (₹) · ₹97,91,165 vs usual ₹88,51,391 (+10.6%) · best month since July 2026 · up 18.6% from October's ₹82,57,229",
-   "Customer Support · Average reply time · 28.1 min vs usual 30.6 min (−8.2%) · down 21.1% from October's 35.7 min",
-   "Store Sales (POS) · Customer budget · ₹1,37,54,971 vs usual ₹1,27,63,010 (+7.8%) · up 9.9% from October's ₹1,25,19,407",
-   "Store Sales (POS) · Google listing → walk-in % · 63.6% vs usual 59.4% (+7.0%) · up 12.4% from October's 56.6%",
-   "Store Sales (POS) · Google listing walk-ins · 978 vs usual 915 (+6.9%) · best month since March 2026 · up 8.1% from October's 905",
-   "Logistics · Shipping cost per shipment (domestic) · ₹231 vs usual ₹245 (−5.4%) · best month since March 2026 · down 9.2% from October's ₹255"
-  ],
-  "cross_department_insights": [
-   "Spend vs results (change vs October): Ad spend fell 2.6% to ₹2,72,376 while Leads (messages) rose 17.7% to 13,463; Cost per lead fell 13.0% to ₹49.",
-   "Reach vs leads (change vs October): People reached by ads fell 9.6% to 65,12,616 while Leads (messages) rose 17.7% to 13,463.",
-   "Support load vs outcome (change vs October): Chats answered rose 15.8% to 14,935; Chats that became orders % fell 11.3% to 49.1% and Average reply time fell 21.1% to 28.1 min.",
-   "Ads vs store footfall (change vs October): Leads (messages) rose 17.7% to 13,463 and Walk-ins rose 42.5% to 4,266; Store sales (₹) rose 18.6% to ₹97,91,165.",
-   "Store: More walk-ins but lower conversion vs October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: a selling question, not footfall.",
-   "Store: Budget captured 68.1%, up from 61.3% in October, usual level 60.5% (budget won ÷ the budget walk-ins gave).",
-   "Store: Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
-   "Store: Biggest branch move in store sales vs October: Chamrajpet ₹18,24,504 (down 23.5% from ₹23,86,384).",
-   "Store: Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
-   "Store: Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
-   "Store: Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend.",
-   "Furthest from its usual level, the wrong way: Store Sales (POS) · Conversion rate 60.5% vs a usual 73.3% (−17.5%)."
-  ],
-  "action_plan": [
-   {
-    "priority": "Medium",
-    "department": "Logistics",
-    "action": "Investigate Average delivery time: 16.8 days vs a usual 15.2 days (+10.4%).",
-    "owner": "Logistics head"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate Conversion rate: 60.5% vs a usual 73.3% (−17.5%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate Sales from WhatsApp campaigns: ₹32,90,586 vs a usual ₹39,81,532 (−17.4%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate WhatsApp messages delivered %: 61.1% vs a usual 73.8% (−17.3%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate Customers who ordered: 664 vs a usual 753 (−11.8%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate Average order value: ₹18,451 vs a usual ₹20,664 (−10.7%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Store Sales (POS)",
-    "action": "Investigate Orders: 1,236 vs a usual 1,346 (−8.2%).",
-    "owner": "Store manager"
-   },
-   {
-    "priority": "Medium",
-    "department": "Customer Support",
-    "action": "Investigate Chats that became orders %: 49.1% vs a usual 57.1% (−14.0%).",
-    "owner": "Support lead"
-   }
+  "data_to_fix": [
+   "Store Sales (POS) · Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
+   "Store Sales (POS) · Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
+   "Store Sales (POS) · Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
+   "Store Sales (POS) · Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
+   "Store Sales (POS) · Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
+   "Store Sales (POS) · Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
+   "Store Sales (POS) · Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
+   "Store Sales (POS) · Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+   "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+   "Production Workflow · Jobs completed: 1,236 – to confirm against Power BI.",
+   "Production Workflow · Jobs in progress at month end: 674 – to confirm against Power BI.",
+   "Production Workflow · Average delay in placing orders: 325.1 days – to confirm against Power BI.",
+   "Production Workflow · Card text awaiting approval – to confirm against Power BI.",
+   "Store Sales (POS) · Bitespeed enquiries: 4,890 – to confirm against Power BI.",
+   "Sales Calls · Missed calls called back %: 55.7% – to confirm against Power BI.",
+   "Social Media Ads · Engagement rate – to confirm against Power BI."
   ],
   "sections": {
    "Amazon": {
-    "summary": "Better 0 · Steady 2 · Worse 0: Holding steady: everything at its usual level (only 2 KPIs judged).",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Not enough history yet",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Orders returned (RTO): 1 of the 3 months before have data"
+       "Orders returned undelivered: no data for October"
       ]
      },
      {
-      "title": "Not settled yet",
+      "key": "settle",
+      "title": "Too early to judge",
       "owner": "FYI",
       "count": 2,
       "items": [
-       "Orders delivered %: latest month still open",
-       "Delivered order value: latest month still open"
+       "Orders delivered %: this month's figures are still coming in",
+       "Delivered order value: this month's figures are still coming in"
       ]
      }
     ]
    },
    "Logistics": {
-    "summary": "Better 1 · Steady 2 · Worse 1: Mixed: some better, some worse than usual.",
     "went_well": [
-     "Shipping cost per shipment (domestic) ₹231, below its usual level of ₹245 (−5.4%); best month since March 2026; down 9.2% from October's ₹255."
+     "Shipping cost per shipment (domestic): ₹231, lower than October (₹255); lowest in 6 months.",
+     "Logistics profit: ₹68,575, higher than October (₹63,443)."
     ],
-    "needs_attention": [
-     "Average delivery time 16.8 days, above its usual level of 15.2 days (+10.4%); highest since July 2026; up 10.3% from October's 15.2 days."
+    "needs_work": [
+     {
+      "text": "Average delivery time: 16.8 days, higher than October (15.2 days).",
+      "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
+     }
     ],
-    "recommendations": [
-     "Average delivery time 16.8 days vs a usual 15.2 days (+10.4%): what changed since October? Review with Logistics head."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Not enough history yet",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Shipments returned %: 1 of the 3 months before have data"
+       "Shipments returned %: no data for October"
       ]
      }
     ]
    },
    "Production Workflow": {
-    "summary": "Better 1 · Steady 1 · Worse 0: Better than usual, nothing below its usual level (only 2 KPIs judged).",
     "went_well": [
-     "Jobs cancelled 134, below its usual level of 159 (−15.7%); best month on record; down 23.0% from October's 174."
+     "Jobs cancelled: 106, lower than October (125); lowest in 6 months."
     ],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [
+     {
+      "text": "Average turnaround time: 6.1 days, higher than October (5.1 days); highest in 6 months.",
+      "action": "Customers wait longer for their orders. Find the slowest production step."
+     }
+    ],
+    "data_to_fix": [
+     "Jobs completed: 1,236 – to confirm against Power BI.",
+     "Jobs in progress at month end: 674 – to confirm against Power BI.",
+     "Average delay in placing orders: 325.1 days – to confirm against Power BI.",
+     "Card text awaiting approval – to confirm against Power BI."
+    ],
     "housekeeping": [
      {
-      "title": "Confirm against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 4,
       "items": [
-       "Jobs completed: Counts jobs (one per line item), so it can be higher than orders received. History uses today's status, so older months ",
-       "Jobs still in progress: History uses today's status, so older months always look finished; compare only the latest month.",
-       "Average delay in placing orders",
-       "Card text awaiting approval: Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36"
+       "Jobs completed: 1,236",
+       "Jobs in progress at month end: 674",
+       "Average delay in placing orders: 325.1 days",
+       "Card text awaiting approval"
       ]
      }
     ]
    },
    "Store Sales (POS)": {
-    "summary": "Better 8 · Steady 5 · Worse 6: Mixed: some better, some worse than usual.",
     "went_well": [
-     "Walk-ins 4,266, above its usual level of 3,458 (+23.4%); best month on record; up 42.5% from October's 2,993.",
-     "Store sales (₹) ₹97,91,165, above its usual level of ₹88,51,391 (+10.6%); best month since July 2026; up 18.6% from October's ₹82,57,229.",
-     "Customer budget ₹1,37,54,971, above its usual level of ₹1,27,63,010 (+7.8%); up 9.9% from October's ₹1,25,19,407.",
-     "Budget won ₹1,64,47,172, above its usual level of ₹1,41,51,633 (+16.2%); down 1.7% from October's ₹1,67,33,277.",
-     "Budget captured % 68.1%, above its usual level of 60.5% (+12.6%); best month on record; up 11.1% from October's 61.3%.",
-     "Google profile count 10,052, above its usual level of 7,793 (+29.0%); best month on record; up 19.3% from October's 8,429.",
-     "Google listing walk-ins 978, above its usual level of 915 (+6.9%); best month since March 2026; up 8.1% from October's 905.",
-     "Google listing → walk-in % 63.6%, above its usual level of 59.4% (+7.0%); up 12.4% from October's 56.6%."
+     "Walk-ins: 4,266, higher than October (2,993); highest in 6 months.",
+     "Store sales (₹): ₹97.9 lakh, higher than October (₹82.6 lakh).",
+     "Budget captured %: 68.1%, higher than October (61.3%); highest in 6 months; rising for 2 months.",
+     "Google profile count: 10,052, higher than October (8,429); highest in 6 months; rising for 2 months.",
+     "Printing sales: ₹35.0 lakh, higher than October (₹31.1 lakh).",
+     "Google listing → walk-in %: 63.6%, higher than October (56.6%).",
+     "Other sales: ₹26.6 lakh, higher than October (₹24.2 lakh).",
+     "Customer budget: ₹1.38 crore, higher than October (₹1.25 crore); rising for 2 months.",
+     "Google listing walk-ins: 978, higher than October (905); highest in 6 months; rising for 2 months."
     ],
-    "needs_attention": [
-     "Conversion rate 60.5%, below its usual level of 73.3% (−17.5%); lowest on record; down 20.0% from October's 75.6%.",
-     "Sales from WhatsApp campaigns ₹32,90,586, below its usual level of ₹39,81,532 (−17.4%); lowest since June 2026; down 0.9% from October's ₹33,19,801.",
-     "WhatsApp messages delivered % 61.1%, below its usual level of 73.8% (−17.3%); lowest since June 2026; down 11.6% from October's 69.0%.",
-     "Customers who ordered 664, below its usual level of 753 (−11.8%); lowest on record; down 9.0% from October's 730.",
-     "Average order value ₹18,451, below its usual level of ₹20,664 (−10.7%); lowest on record; down 4.0% from October's ₹19,210.",
-     "Orders 1,236, below its usual level of 1,346 (−8.2%); lowest since July 2026; down 5.8% from October's 1,312."
+    "needs_work": [
+     {
+      "text": "Conversion rate: 60.5%, lower than October (75.6%); lowest in 6 months; falling for 2 months.",
+      "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
+     },
+     {
+      "text": "Cards ordered: 4,56,007, lower than October (5,18,040).",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "WhatsApp messages delivered %: 61.1%, lower than October (69.0%); falling for 2 months.",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "Customers who ordered: 664, lower than October (730); lowest in 6 months.",
+      "action": "Ask the Store manager what changed since October."
+     },
+     {
+      "text": "Orders: 1,236, lower than October (1,312); falling for 2 months.",
+      "action": "Check whether it is fewer visitors or fewer of them buying."
+     }
     ],
-    "recommendations": [
-     "Conversion rate 60.5% vs a usual 73.3% (−17.5%): which branches and executives slipped? Review the branch and staff tables with Store manager.",
-     "Sales from WhatsApp campaigns ₹32,90,586 vs a usual ₹39,81,532 (−17.4%): what changed since October? Review with Store manager.",
-     "WhatsApp messages delivered % 61.1% vs a usual 73.8% (−17.3%): what changed since October? Review with Store manager.",
-     "Customers who ordered 664 vs a usual 753 (−11.8%): what changed since October? Review with Store manager.",
-     "Average order value ₹18,451 vs a usual ₹20,664 (−10.7%): what changed since October? Review with Store manager.",
-     "Orders 1,236 vs a usual 1,346 (−8.2%), with Walk-ins +42.5% vs October and Conversion rate −20.0% vs October: how much is footfall and how much is in-store conversion? Review with Store manager."
+    "data_to_fix": [
+     "Orders missing in POS: 138 (down 0.7% from October's 139) – fix in the store records.",
+     "Missing orders with reason given: 46 (up 17.9% from October's 39) – fix in the store records.",
+     "Missing orders awaiting reason: 1 (unchanged from October's 1) – fix in the store records.",
+     "Orders still to be added: 107 (down 15.1% from October's 126) – fix in the store records.",
+     "Cancelled orders: 23 (down 4.2% from October's 24) – fix in the store records.",
+     "Orders with wrong order ID: 3 (unchanged from October's 3) – fix in the store records.",
+     "Walk-ins with lead source missing (%): 29.9% (down 9.5% from October's 33.0%) – fix in the store records.",
+     "Walk-ins with budget band blank (%): 13.4% (down 12.4% from October's 15.3%) – fix in the store records.",
+     "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
+     "Bitespeed enquiries: 4,890 – to confirm against Power BI."
     ],
     "housekeeping": [
      {
-      "title": "Fix in the source data (Alert report)",
+      "key": "action",
+      "title": "Fix in the store records (Alert report)",
       "owner": "Store manager",
       "count": 8,
       "items": [
@@ -13952,22 +14803,35 @@
       ]
      },
      {
-      "title": "Confirm against Power BI",
-      "owner": "report owner",
-      "count": 1,
-      "items": [
-       "Bitespeed enquiries: Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page."
-      ]
-     },
-     {
-      "title": "Not settled yet",
+      "key": "notes",
+      "title": "Good to know",
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Customers who bought after a message: latest month still open"
+       "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
       ]
      },
      {
+      "key": "confirm",
+      "title": "To confirm against Power BI",
+      "owner": "report owner",
+      "count": 1,
+      "items": [
+       "Bitespeed enquiries: 4,890"
+      ]
+     },
+     {
+      "key": "settle",
+      "title": "Too early to judge",
+      "owner": "FYI",
+      "count": 2,
+      "items": [
+       "Customers who bought after a message: this month's figures are still coming in",
+       "Sales from WhatsApp campaigns: this month's figures are still coming in"
+      ]
+     },
+     {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 8,
@@ -13982,21 +14846,31 @@
        "Photographer referrals converted"
       ]
      }
+    ],
+    "notes": [
+     "More visitors, but fewer of them bought compared with October: walk-ins rose 42.5% to 4,266, conversion rate 75.6% → 60.5%. The stores turned fewer visitors into orders: look at selling, not at bringing people in.",
+     "Budget captured 68.1%, up from 61.3% in October (budget won ÷ the budget walk-ins gave).",
+     "Branch conversion ranges from 16.7% (HSR Layout) to 60.5% (Sahakar Nagar) among branches with 20+ walk-ins.",
+     "Biggest branch move in store sales compared with October: Chamrajpet ₹18.2 lakh (down 23.5% from ₹23.9 lakh).",
+     "Walk-ins from Other answers convert best (66.7%), Instagram/Facebook worst (14.5%).",
+     "Staff: 22 executives attended 10+ customers; the top executive converts 72.2%, the median 52.8%, the lowest 17.4%.",
+     "Missing data: 29.9% of walk-ins have no lead source and 13.4% of walk-ins have no budget band, which hides where customers come from and what they want to spend."
     ]
    },
    "Customer Support": {
-    "summary": "Better 1 · Steady 1 · Worse 1: Mixed: some better, some worse than usual.",
     "went_well": [
-     "Average reply time 28.1 min, below its usual level of 30.6 min (−8.2%); down 21.1% from October's 35.7 min."
+     "Average reply time: 28.1 min, lower than October (35.7 min)."
     ],
-    "needs_attention": [
-     "Chats that became orders % 49.1%, below its usual level of 57.1% (−14.0%); lowest on record; down 11.3% from October's 55.4%."
+    "needs_work": [
+     {
+      "text": "Chats that became orders %: 49.1%, lower than October (55.4%); lowest since July 2026; falling for 2 months.",
+      "action": "Fewer chats are turning into orders. Review how chats are followed up."
+     }
     ],
-    "recommendations": [
-     "Chats that became orders % 49.1% vs a usual 57.1% (−14.0%), with Chats answered +15.8% vs October: is the chat volume affecting follow-up? Review with Support lead."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 2,
@@ -14008,53 +14882,66 @@
     ]
    },
    "Sales Calls": {
-    "summary": "Not judged yet: not enough history.",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [],
+    "data_to_fix": [
+     "Missed calls called back %: 55.7% – to confirm against Power BI."
+    ],
     "housekeeping": [
      {
-      "title": "Confirm against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Missed calls called back %"
+       "Missed calls called back %: 55.7%"
       ]
      },
      {
-      "title": "Not enough history yet",
+      "key": "no_base",
+      "title": "Nothing to compare with",
       "owner": "FYI",
       "count": 7,
       "items": [
-       "Calls: 0 of the 3 months before have data",
-       "Calls answered %: 0 of the 3 months before have data",
-       "Missed calls: 0 of the 3 months before have data",
-       "Average call length: 0 of the 3 months before have data",
-       "Calls from new numbers: 0 of the 3 months before have data",
-       "New callers who ordered: 0 of the 3 months before have data",
-       "Sales from new callers: 0 of the 3 months before have data"
+       "Calls: no data for October",
+       "Calls answered %: no data for October",
+       "Missed calls: no data for October",
+       "Average call length: no data for October",
+       "Calls from new numbers: no data for October",
+       "New callers who ordered: no data for October",
+       "Sales from new callers: no data for October"
       ]
      }
     ]
    },
    "Social Media Ads": {
-    "summary": "Better 2 · Steady 4 · Worse 0: Better than usual, nothing below its usual level.",
     "went_well": [
-     "Leads (messages) 13,463, above its usual level of 12,054 (+11.7%); best month since June 2026; up 17.7% from October's 11,440.",
-     "People reached without ads 58,00,484, above its usual level of 52,41,539 (+10.7%); best month on record; up 9.7% from October's 52,86,644."
+     "Leads (messages): 13,463, higher than October (11,440).",
+     "Cost per lead: ₹49, lower than October (₹56).",
+     "Ad click rate: 54.9%, higher than October (45.5%).",
+     "People reached without ads: 58,00,484, higher than October (52,86,644); highest in 6 months; rising for 2 months."
     ],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [
+     {
+      "text": "People reached by ads: 65,12,616, lower than October (72,06,529).",
+      "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
+     }
+    ],
+    "data_to_fix": [
+     "Engagement rate – to confirm against Power BI."
+    ],
     "housekeeping": [
      {
-      "title": "Confirm against Power BI",
+      "key": "confirm",
+      "title": "To confirm against Power BI",
       "owner": "report owner",
       "count": 1,
       "items": [
-       "Engagement rate: The measure has no format string; check it is a fraction (0.05 = 5%)."
+       "Engagement rate"
       ]
      },
      {
+      "key": "no_data",
       "title": "No data this month",
       "owner": "FYI",
       "count": 1,
@@ -14065,21 +14952,18 @@
     ]
    },
    "HR": {
-    "summary": "Better 0 · Steady 4 · Worse 0: Holding steady: everything at its usual level.",
     "went_well": [],
-    "needs_attention": [],
-    "recommendations": [],
+    "needs_work": [
+     {
+      "text": "Staff leaving %: 30.6%, higher than October (25.9%).",
+      "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+     }
+    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
-      "title": "Not enough history yet",
-      "owner": "FYI",
-      "count": 1,
-      "items": [
-       "Staff on notice: 3 of the 3 months before have data"
-      ]
-     },
-     {
-      "title": "No Power BI source yet",
+      "key": "no_source",
+      "title": "No data source yet",
       "owner": "FYI",
       "count": 1,
       "items": [
@@ -14091,7 +14975,8 @@
   },
   "housekeeping": [
    {
-    "title": "Fix in the source data (Alert report)",
+    "key": "action",
+    "title": "Fix in the store records (Alert report)",
     "owner": "Store manager",
     "count": 8,
     "items": [
@@ -14106,47 +14991,60 @@
     ]
    },
    {
-    "title": "Confirm against Power BI",
+    "key": "notes",
+    "title": "Good to know",
+    "owner": "FYI",
+    "count": 1,
+    "items": [
+     "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+    ]
+   },
+   {
+    "key": "confirm",
+    "title": "To confirm against Power BI",
     "owner": "report owner",
     "count": 7,
     "items": [
-     "Production Workflow · Jobs completed: Counts jobs (one per line item), so it can be higher than orders received. History uses today's status, so older months ",
-     "Production Workflow · Jobs still in progress: History uses today's status, so older months always look finished; compare only the latest month.",
-     "Production Workflow · Average delay in placing orders",
-     "Production Workflow · Card text awaiting approval: Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36",
-     "Store Sales (POS) · Bitespeed enquiries: Assumed to be the 'Segregated' table (the page's enquiry list); check against the Bite speed page.",
-     "Sales Calls · Missed calls called back %",
-     "Social Media Ads · Engagement rate: The measure has no format string; check it is a fraction (0.05 = 5%)."
+     "Production Workflow · Jobs completed: 1,236",
+     "Production Workflow · Jobs in progress at month end: 674",
+     "Production Workflow · Average delay in placing orders: 325.1 days",
+     "Production Workflow · Card text awaiting approval",
+     "Store Sales (POS) · Bitespeed enquiries: 4,890",
+     "Sales Calls · Missed calls called back %: 55.7%",
+     "Social Media Ads · Engagement rate"
     ]
    },
    {
-    "title": "Not enough history yet",
+    "key": "no_base",
+    "title": "Nothing to compare with",
     "owner": "FYI",
-    "count": 10,
+    "count": 9,
     "items": [
-     "Amazon · Orders returned (RTO): 1 of the 3 months before have data",
-     "Logistics · Shipments returned %: 1 of the 3 months before have data",
-     "Sales Calls · Calls: 0 of the 3 months before have data",
-     "Sales Calls · Calls answered %: 0 of the 3 months before have data",
-     "Sales Calls · Missed calls: 0 of the 3 months before have data",
-     "Sales Calls · Average call length: 0 of the 3 months before have data",
-     "Sales Calls · Calls from new numbers: 0 of the 3 months before have data",
-     "Sales Calls · New callers who ordered: 0 of the 3 months before have data",
-     "Sales Calls · Sales from new callers: 0 of the 3 months before have data",
-     "HR · Staff on notice: 3 of the 3 months before have data"
+     "Amazon · Orders returned undelivered: no data for October",
+     "Logistics · Shipments returned %: no data for October",
+     "Sales Calls · Calls: no data for October",
+     "Sales Calls · Calls answered %: no data for October",
+     "Sales Calls · Missed calls: no data for October",
+     "Sales Calls · Average call length: no data for October",
+     "Sales Calls · Calls from new numbers: no data for October",
+     "Sales Calls · New callers who ordered: no data for October",
+     "Sales Calls · Sales from new callers: no data for October"
     ]
    },
    {
-    "title": "Not settled yet",
+    "key": "settle",
+    "title": "Too early to judge",
     "owner": "FYI",
-    "count": 3,
+    "count": 4,
     "items": [
-     "Amazon · Orders delivered %: latest month still open",
-     "Amazon · Delivered order value: latest month still open",
-     "Store Sales (POS) · Customers who bought after a message: latest month still open"
+     "Amazon · Orders delivered %: this month's figures are still coming in",
+     "Amazon · Delivered order value: this month's figures are still coming in",
+     "Store Sales (POS) · Customers who bought after a message: this month's figures are still coming in",
+     "Store Sales (POS) · Sales from WhatsApp campaigns: this month's figures are still coming in"
     ]
    },
    {
+    "key": "no_data",
     "title": "No data this month",
     "owner": "FYI",
     "count": 11,
@@ -14165,7 +15063,8 @@
     ]
    },
    {
-    "title": "No Power BI source yet",
+    "key": "no_source",
+    "title": "No data source yet",
     "owner": "FYI",
     "count": 1,
     "items": [

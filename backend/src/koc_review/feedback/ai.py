@@ -12,19 +12,27 @@ All three are called over HTTPS with requests (the Anthropic Python SDK's compil
 by Windows Application Control on the office PC; plain HTTP works on both the PC and the server).
 
 What the AI sees: build_input() - the computed summary only. Department and KPI names, formatted
-values, last month and the change, the usual level (average of the 3 months before) and the gap to
-it, the trend word (Better / Steady / Worse, Up / Down), the best and lowest month of the last 6,
-"best month since ..." marks, momentum, notes and flags (to confirm, not settled...), the department
-summaries and the Store insight lines. No row-level data, no per-person breakdowns or segments: the
+values, the comparison month's value (last month by default) and the change, the trend word (Better /
+About the same / Worse; More / Less / Same for numbers that are not judged), the same month
+last year when it has data, the highest and lowest month of the last 6, "rising / falling for N
+months", notes and flags (to confirm, too early to judge...), the department summaries and the
+Store insight lines. There is no average anywhere. No row-level data, no per-person breakdowns or segments: the
 staff table goes in only as aggregates ("the top executive converts X%"). Long digit runs (phone
 numbers) are blanked out of every text as a last safety net (scrub()).
 
 Structured output: each provider is asked for JSON in our schema (Claude output_config json_schema,
 Gemini responseMimeType + responseSchema, Ollama format).
 
+The AI writes in_30_seconds, went_well, needs_work [{text, action}], and went_well / needs_work per
+department in sections. Data to fix (records to fix, numbers to confirm, problems reading the data,
+notes), housekeeping and the store notes are facts, not judgement: they always come from the rules, so
+the final feedback has the rule-based shape (rules.py FORMAT 3) whichever source wrote it.
+
 Guard rail (validate()): tolerant of shape, strict on numbers.
-  - shape: a missing list -> empty list; a missing summary or department section -> the rule-based
-    one. Each filled gap is listed in fb["ai_fixes"] (and logged by the run).
+  - shape: a missing top list (in_30_seconds, went_well, needs_work) or department section / list ->
+    the rule-based one. Each filled gap is listed in fb["ai_fixes"] (and logged).
+  - a went_well / needs_work item about a number that is not judged (More / Less / Same, e.g. Ad
+    spend) is dropped and noted in fb["ai_fixes"]: those numbers are never better or worse.
   - unusable JSON (not JSON, wrong types, nothing usable): one retry telling the model exactly what
     was wrong, then the rule-based feedback.
   - numbers: every number the AI wrote must match a number in the input at the precision written
@@ -33,10 +41,12 @@ Guard rail (validate()): tolerant of shape, strict on numbers.
   - wording (check_wording):
       * "target", "goal", "on track", "off track", "missed" (other than "missed calls") are never
         used: the review has no targets;
-      * "momentum", "in a row", "streak", "consecutive", "for N months" only about a KPI whose input
-        has a momentum value, with its direction and month count;
-      * "6-month high / low", "best month since ...", "highest on record" only about a KPI whose input
-        marks it (six_months mark or record), the right way round.
+      * no average and no jargon: "average" (except inside a number's name such as "Average order
+        value"), "usual level", "3-month", "baseline", "KPI", "momentum", "settled", "Stw", "conv", "db";
+      * "in a row", "streak", "consecutive", "for N months" only about a KPI whose input has a
+        rising_or_falling value, with its direction and month count;
+      * "6-month high / low", "highest / lowest in 6 months" only about a KPI whose input marks it
+        (six_months), the right way round.
     A wrong sentence gets one retry naming it, then the rule-based feedback.
 An HTTP error, a timeout or a refusal also falls back to the rules; the reason is in
 fb["fallback_reason"] and fb["source"] says which provider actually wrote the text. The raw answers
@@ -47,6 +57,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,7 +69,7 @@ from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_
 from ..analysis.store import store_dept, store_insights
 from ..powerbi.fetch import fmt_value
 from ..settings import read_env
-from .rules import Ctx, build_feedback
+from .rules import PLAIN_RULES, Ctx, build_feedback
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
@@ -66,8 +77,8 @@ TIMEOUT_S = 300
 PEOPLE = re.compile(r"execut|employee|attended|staff|agent|caller|photograph|person|people|sales ?man|"
                     r"user|member|name of|customer name|phone|mobile", re.I)
 PHONE = re.compile(r"(?<!\d)(?:\+?\d[\d -]{8,}\d)(?!\d)")
-SECTION_KEYS = ("summary", "went_well", "needs_attention", "recommendations")
-PRIORITIES = ("High", "Medium", "Low")
+LISTS = ("went_well", "needs_work", "data_to_fix")      # the three lists, top level and per department
+AI_LISTS = ("went_well", "needs_work")                   # what the AI writes; data_to_fix comes from the rules
 
 
 class FeedbackError(Exception):
@@ -84,29 +95,29 @@ def _pct_text(p: float | None) -> str | None:
 
 
 def momentum_text(m: dict | None) -> str | None:
-    """'worsening 3 months in a row' / 'improving 2 months in a row'."""
-    return f"{m['dir']} {m['months']} months in a row" if m else None
+    """'rising for 3 months' / 'falling for 2 months' (the input's rising_or_falling)."""
+    return f"{'rising' if m['moves'] == 'up' else 'falling'} for {m['months']} months" if m else None
 
 
 def _flags(k: dict, r: dict) -> list[str]:
     out = []
     st = r["state"]
     if st == "to_confirm":
-        out.append("to confirm against Power BI (not judged)")
+        out.append("to confirm against Power BI (not compared yet)")
     if st == "not_settled":
-        out.append("not settled yet (latest month understated, not judged)")
-    if st == "no_usual":
-        out.append("not enough history for a usual level (not judged)")
+        out.append("too early to judge (this month's figures are still coming in)")
+    if st == "no_base":
+        out.append("nothing to compare with (the comparison month has no data)")
     if st == "action":
-        out.append("data housekeeping: an action item, not a trend")
+        out.append("a record to fix, not a trend")
     if k.get("info"):
-        out.append("information only")
+        out.append("for information only")
     if k.get("error"):
-        out.append("error in the Power BI source")
+        out.append("problem reading the Power BI data")
     if k.get("unavailable"):
-        out.append("no source yet")
+        out.append("no data source yet")
     if k.get("snapshot"):
-        out.append("current snapshot, not a monthly value")
+        out.append("a count at the month's end, not a monthly total")
     return out
 
 
@@ -139,8 +150,7 @@ def build_input(data: dict, res: dict) -> dict:
     ctx = Ctx(data, res)
     period = mf[b] if a == b else f"{mf[a]} – {mf[b]}"
     rng = res.get("compare_range")
-    compare = (mf[rng[0]] if rng and rng[0] == rng[1] and 0 <= rng[0] < len(mf)
-               else f"{mf[rng[0]]} – {mf[rng[1]]}" if rng and 0 <= rng[0] and rng[1] < len(mf) else None)
+    compare = ctx.base_full
     si = store_dept(data)
     store = store_insights(data, res, ctx.base_label) if si is not None else {"facts": {}}
     depts = []
@@ -156,27 +166,29 @@ def build_input(data: dict, res: dict) -> dict:
                 "value": _f(r["value"], k["format"]),
                 "trend": STATE_LABELS[r["state"]] if r["trend"] else None,
                 "not_judged_because": None if r["trend"] else STATE_LABELS[r["state"]],
-                "usual_level": _f(r.get("usual"), k["format"]),
-                "vs_usual": _pct_text(r.get("vs_usual")),
-                "previous": _f(r["base"], k["format"]), "change_vs_previous": _pct_text(r["delta_pct"]),
+                "headline": True if k.get("headline") else None,
+                "what_to_do_if_worse": k.get("action") or None,
+                "comparison_month_value": _f(r["base"], k["format"]), "change": _pct_text(r["delta_pct"]),
+                "same_month_last_year": _f(r.get("ly"), k["format"]),
             }
             if six and a == b:
                 item["highest_in_last_6_months"] = _month_value(k, six["high"], mf)
                 item["lowest_in_last_6_months"] = _month_value(k, six["low"], mf)
-                if six["at_high"]:
-                    item["six_months"] = f"{six['months']}-month high"
-                elif six["at_low"]:
-                    item["six_months"] = f"{six['months']}-month low"
-            rec = ctx.record(k)
-            if rec:
-                item["record"] = rec
+                span = b - r["first"] + 1 if r.get("first") is not None else 0
+                word = "high" if six["at_high"] else "low" if six["at_low"] else None
+                if word and r["trend"] and span >= 6:
+                    item["six_months"] = f"6-month {word}"
+                elif word and r["trend"] and span > 1:      # fewer than 6 months of history
+                    item["high_low_since"] = f"{'highest' if word == 'high' else 'lowest'} since {mf[r['first']]}"
+            if r.get("first") is not None:
+                item["data_since"] = mf[r["first"]]
+                if r["first"] == b:
+                    item["first_month_of_data"] = True
             if r.get("momentum"):
-                item["momentum"] = momentum_text(r["momentum"])
+                item["rising_or_falling"] = momentum_text(r["momentum"])
             fl = _flags(k, r)
             if fl:
                 item["flags"] = fl
-            if k.get("note"):
-                item["note"] = k["note"]
             kpis.append({x: v for x, v in item.items() if v is not None})
         bds = []
         for bd in d.get("breakdowns") or []:
@@ -200,78 +212,83 @@ def build_input(data: dict, res: dict) -> dict:
     return scrub({
         "period": period, "compared_with": compare,
         "overall": {"summary": summary_text(osm), "verdict": osm["verdict"], "trust": trust_text(res["trust"])},
-        "how_to_read": "There are no targets. Each KPI is compared with its own history. usual_level = average of "
-                       "the 3 months before the period. trend: Better / Worse = further than the KPI's steady band "
-                       "(usually 5%) from its usual level, the good / bad way; Steady = within it; Up / Down for KPIs "
-                       "that are neither good nor bad. previous = the comparison period, change_vs_previous its "
-                       "change. momentum = moved the better or worse way 2+ months in a row.",
+        "how_to_read": "There are no targets and no averages. Each number is compared with the comparison "
+                       "month (compared_with). comparison_month_value = that month's value, change = the change from "
+                       "it. trend: Better / Worse = clearly higher or lower than the comparison month, the good / bad "
+                       "way; About the same = within a few percent; More / Less / Same for numbers that are not judged "
+                       "(e.g. shipments). rising_or_falling = the value moved the same way 2+ months running. "
+                       "six_months = this month is the highest or lowest of the last 6; high_low_since = the highest / "
+                       "lowest since the data began (fewer than 6 months of data); first_month_of_data = no earlier "
+                       "month: never say highest or lowest in N months for it. same_month_last_year = context "
+                       "only. headline = one of the department's main numbers.",
+        "notes": [f"{n['dept']}: {n['text']}" for n in data.get("notices") or []] or None,
         "departments": depts,
     })
 
 
 # ---------- the prompt ----------
-SYSTEM = """You write the monthly performance review for King of Cards' management.
-You are given a JSON summary that was already computed from Power BI. Write the review from it.
-There are no targets: every KPI is compared with its own usual level (the average of the 3 months
-before), with the previous month, and with its best and lowest month of the last 6.
+SYSTEM = """You write the monthly performance review for King of Cards' department heads and management.
+They are not data people. You are given a JSON summary that was already computed from Power BI. Write
+the review from it. There are no targets and no averages: every number is compared with the
+comparison month given in compared_with (normally last month).
+
+Plain language (strict):
+""" + "\n".join(f"- {r}" for r in PLAIN_RULES) + """
 
 Rules:
 - Use only the numbers in the input, written as they appear there (you may round to fewer decimals,
   or write ₹ amounts in lakh / crore). Never calculate a new number: no sums, differences, averages,
   ratios or projections.
-- Talk in terms of "below its usual level", "above usual", "best month since ...", "up 12.1% from
-  October". Never write "target", "goal", "on track", "off track" or "missed" (the KPI name "Missed
-  calls" is fine).
-- top priorities are the KPIs marked Worse (biggest gap to usual first); wins are the ones marked
-  Better. KPIs marked Up / Down are neither good nor bad: describe them, never judge them.
-- Flag items marked "to confirm", "not settled yet" or "not enough history" as such; never present
-  them as firm results. Data housekeeping items are actions to fix the source data, not trends.
-- "momentum" says a KPI moved the better (improving) or worse (worsening) way for 2+ months in a
-  row. Mention worsening momentum even when the KPI is still Steady (a slide to watch).
-- Trend words are reserved: write "momentum", "in a row", "streak", "consecutive" or "for N months"
-  ONLY about a KPI whose input has a "momentum" value, with exactly that direction and month count.
-  Write "6-month high / low", "best month since ...", "highest on record" ONLY about a KPI whose input
-  has that "six_months" or "record" value.
+- Talk in terms of "lower than October (1,778)", "better than October", "highest in 6 months",
+  "up 12.1% from October". Never write "target", "goal", "on track", "off track" or "missed" (the
+  number "Missed calls" is fine).
+- in_30_seconds: 3 to 5 short sentences on what happened this month and why, most important first
+  (e.g. "Fewer people visited the stores (1,132 against 1,778 in October), but more of them bought:
+  44 of every 100.").
+- went_well: the numbers marked Better (biggest change first). needs_work: the numbers marked Worse
+  (biggest change first), each as {text, action}: text says what happened with its numbers, action is
+  one concrete thing to do (use what_to_do_if_worse where given). Records to fix and numbers to
+  confirm are listed separately (not by you): leave them out. A number appears in only one list. Numbers marked More / Less / Same are not judged: never put them in went_well or
+  needs_work, and never call them better or worse.
+- Do the same per department in sections (the department's own numbers, headline numbers first).
+- Flag items marked "to confirm", "too early to judge" or "nothing to compare with" as such; never
+  present them as firm results. Records to fix are actions on the store records, not trends.
+- Run words are reserved: write "in a row", "streak", "consecutive", "running" or "for N months" ONLY
+  about a number whose input has a rising_or_falling value, with exactly that direction and month count.
+  Write "6-month high / low", "highest / lowest in 6 months" ONLY about a number whose input has that
+  "six_months" value.
 - Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and use the
   store_insights lines; say what they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.
 - Refer to people only by the role given in owner_role; never name staff.
 - Answer with JSON only, in exactly the requested shape. "sections" has one entry per department,
-  keyed by the exact department name. action_plan priority is High, Medium or Low."""
+  keyed by the exact department name."""
 
 
 def json_schema(dept_names: list[str]) -> dict:
     lst = {"type": "array", "items": {"type": "string"}}
-    section = {"type": "object", "properties": {"summary": {"type": "string"}, "went_well": lst,
-                                                "needs_attention": lst, "recommendations": lst},
-               "required": list(SECTION_KEYS), "additionalProperties": False}
+    work = {"type": "array", "items": {"type": "object", "properties": {"text": {"type": "string"},
+                                                                         "action": {"type": "string"}},
+                                       "required": ["text", "action"], "additionalProperties": False}}
+    three = {"went_well": lst, "needs_work": work}
+    section = {"type": "object", "properties": dict(three), "required": list(AI_LISTS), "additionalProperties": False}
     return {
         "type": "object",
         "properties": {
-            "overall_summary": {"type": "string"},
-            "top_priorities": lst,
-            "cross_department_insights": lst,
-            "action_plan": {"type": "array", "items": {
-                "type": "object",
-                "properties": {"priority": {"type": "string", "enum": list(PRIORITIES)},
-                               "department": {"type": "string"}, "action": {"type": "string"},
-                               "owner": {"type": "string"}},
-                "required": ["priority", "department", "action", "owner"], "additionalProperties": False}},
+            "in_30_seconds": lst, **three,
             "sections": {"type": "object", "properties": {n: section for n in dept_names},
                          "required": list(dept_names), "additionalProperties": False},
         },
-        "required": ["overall_summary", "top_priorities", "cross_department_insights", "action_plan", "sections"],
+        "required": ["in_30_seconds", *AI_LISTS, "sections"],
         "additionalProperties": False,
     }
 
 
 def user_prompt(inp: dict) -> str:
-    return ("Monthly KPI summary (computed; use only these numbers):\n\n"
+    return ("Monthly summary (computed; use only these numbers):\n\n"
             + json.dumps(inp, ensure_ascii=False, indent=1)
-            + "\n\nReturn the review as JSON with keys overall_summary (string), top_priorities (list of "
-              "strings), cross_department_insights (list of strings), action_plan (list of {priority, "
-              "department, action, owner}) and sections ({department name: {summary, went_well, "
-              "needs_attention, recommendations}}).")
+            + "\n\nReturn the review as JSON with keys in_30_seconds (3-5 strings), went_well (strings), "
+              "needs_work (list of {text, action}) and sections ({department name: {went_well, needs_work}}).")
 
 
 # ---------- providers (HTTP) ----------
@@ -288,9 +305,42 @@ def model_for(provider: str, env: dict) -> str:
     return DEFAULT_MODELS[provider]
 
 
+class BusyError(FeedbackError):
+    """HTTP 503 (overloaded) or 429 (rate limited): worth waiting and trying again."""
+
+
+BUSY_STATUS = (429, 503)
+BUSY_WAITS_S = (30, 60, 120)      # waits before the 2nd, 3rd and 4th try of a busy provider
+
+
 def _http_error(name: str, resp: requests.Response) -> FeedbackError:
     # never echo request headers (they carry the key); the body is the API's error message
-    return FeedbackError(f"{name}: HTTP {resp.status_code}: {resp.text[:300]}")
+    cls = BusyError if resp.status_code in BUSY_STATUS else FeedbackError
+    return cls(f"{name}: HTTP {resp.status_code}: {resp.text[:300]}")
+
+
+def call_with_busy_retry(call: Callable, args: tuple, log: Callable[[str], None] | None = None,
+                         sleep: Callable[[float], None] = time.sleep,
+                         waits: tuple[float, ...] = BUSY_WAITS_S) -> tuple[str, list[str]]:
+    """call(*args); on HTTP 503 / 429 wait 30 s, 60 s, 120 s and try again (up to 3 more tries).
+    Returns (answer, one line per busy attempt); the last BusyError is raised when every try was busy."""
+    notes: list[str] = []
+    for n in range(len(waits) + 1):
+        try:
+            return call(*args), notes
+        except BusyError as e:
+            if n == len(waits):
+                notes.append(f"attempt {n + 1}: {str(e)[:120]}; no tries left, using the rule-based feedback")
+                if log:
+                    log(notes[-1])
+                err = BusyError(f"{e} (busy on {n + 1} tries)")
+                err.busy_notes = notes
+                raise err from None
+            notes.append(f"attempt {n + 1}: {str(e)[:120]}; waiting {waits[n]:g} s before trying again")
+            if log:
+                log(notes[-1])
+            sleep(waits[n])
+    raise AssertionError("unreachable")
 
 
 def call_claude(system: str, prompt: str, schema: dict, env: dict) -> str:
@@ -387,7 +437,7 @@ _NUM = re.compile(
     r"(\s*(?:%|lakhs?\b|lacs?\b|crores?\b|cr\b|L\b|k\b|K\b|thousand\b|million\b|mn\b))?")
 _MULT = {"lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5, "l": 1e5, "crore": 1e7, "crores": 1e7,
          "cr": 1e7, "k": 1e3, "thousand": 1e3, "million": 1e6, "mn": 1e6}
-ALWAYS_OK = set(range(0, 13))   # list numbering, "3 KPIs", "2 months": small counts are always fine
+ALWAYS_OK = set(range(0, 13)) | {100}   # list numbering, "3 months", "of every 100": always fine
 
 
 def numbers(text: str) -> list[tuple[float, float, str]]:
@@ -453,7 +503,10 @@ _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, 
 _N = r"(?:\d+|" + "|".join(_NUM_WORDS) + r")"
 BANNED = re.compile(r"\btargets?\b|\btargeted\b|\bgoals?\b|\bon[- ]track\b|\boff[- ]track\b|"
                     r"\bmissed\b(?! calls?\b)", re.I)
-MOMENTUM = re.compile(r"\bmomentum\b|\bin a row\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
+# words managers should never have to decode (the plain-language rules)
+JARGON = re.compile(r"\baverages?\b|\busual levels?\b|\b(?:3|three)[- ]month\b(?! (?:high|low))|\bbaselines?\b|"
+                    r"\bmomentum\b|\b(?:un)?settled\b|\battrition\b|\bstw\b|\bconv\b|\bdb\b|\bKPIs?\b", re.I)
+MOMENTUM = re.compile(r"\bmomentum\b|\bin a row\b|\b\d+ months running\b|\bstreaks?\b|\bconsecutive(?:ly)?\b|\bstraight months?\b|"
                       rf"\bfor (?:the (?:last|past) )?{_N}(?: straight| consecutive| successive)? months\b", re.I)
 HIGH_LOW = re.compile(rf"\b{_N}[- ]month (?:high|low)s?\b|"
                       rf"\b(?:highest|lowest|best|worst)(?: month| level| value)?(?: (?:in|for) (?:the (?:last|past) )?"
@@ -462,8 +515,11 @@ HIGH_LOW = re.compile(rf"\b{_N}[- ]month (?:high|low)s?\b|"
 TREND = re.compile(f"{MOMENTUM.pattern}|{HIGH_LOW.pattern}", re.I)
 SIX_N = re.compile(rf"\b({_N})[- ]month (?:high|low)s?\b", re.I)
 COUNT = re.compile(rf"\b({_N})(?:[- ](?:straight|consecutive|successive))?[- ]months?\b", re.I)
-IMPROVING = re.compile(r"\bimprov|\bstrengthen|\bgain(?:ing|ed)\b", re.I)
-WORSENING = re.compile(r"\bworsen|\bdeclin|\bdeteriorat|\bslid|\bslip|\bweaken", re.I)
+IMPROVING = re.compile(r"\bimprov|\bstrengthen|\bgain(?:ing|ed)\b|\bgetting better\b", re.I)
+WORSENING = re.compile(r"\bworsen|\bdeteriorat|\bweaken|\bgetting worse\b", re.I)
+# the way the value itself went (a lower-is-better number falling is improving)
+RISING = re.compile(r"\bris(?:e|es|en|ing)\b|\brose\b|\bclimb|\bincreas|\bgr[eo]w|\bgrowing\b", re.I)
+FALLING = re.compile(r"\bfall(?:s|en|ing)?\b|\bfell\b|\bdrop|\bdeclin|\bdecreas|\bslid|\bslip|\bshr[iau]nk", re.I)
 HIGH_WORD = re.compile(r"\bhigh(?:est)?\b|\bpeak\b", re.I)
 LOW_WORD = re.compile(r"\blow(?:est)?\b", re.I)
 BEST_WORD = re.compile(r"\bbest\b", re.I)
@@ -480,20 +536,21 @@ def _count(word: str) -> int:
 
 def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
     """KPI name (lower case) -> [{dept, name, momentum: (dir, months) | None, high, low, since, six_n}].
-    high / low: the input marks this month as a high / low (six_months or record); since: the record's
+    high / low: the input marks this month as a high / low (six_months or high_low_since); since: its
     'since <month>' text; six_n: the N of six_months' "N-month high / low"."""
     facts: dict[str, list[dict]] = {}
     for d in inp.get("departments") or []:
         for k in d.get("kpis") or []:
-            m = re.match(r"(improving|worsening) (\d+) months", k.get("momentum") or "")
-            six, rec, bw = k.get("six_months") or "", (k.get("record") or "").lower(), k.get("better_when")
+            m = re.match(r"(rising|falling) for (\d+) months", k.get("rising_or_falling") or "")
+            six, rec, bw = k.get("six_months") or "", (k.get("high_low_since") or "").lower(), k.get("better_when")
             high = six.endswith("high") or "highest" in rec or ("best month" in rec and bw == "higher")
             low = six.endswith("low") or "lowest" in rec or ("best month" in rec and bw == "lower")
-            sm = re.search(r"since (.+)$", k.get("record") or "")
+            sm = re.search(r"since (.+)$", k.get("high_low_since") or "")
             sn = re.match(r"(\d+)-month", six)
             facts.setdefault(k["kpi"].lower(), []).append({
                 "dept": d.get("department"), "name": k["kpi"], "better_when": bw,
-                "momentum": (m.group(1), int(m.group(2))) if m else None,
+                "momentum": (("improving" if (m.group(1) == "rising") == (bw == "higher") else "worsening"),
+                             int(m.group(2)), "up" if m.group(1) == "rising" else "down") if m else None,
                 "high": high, "low": low, "since": sm.group(1) if sm else None,
                 "six_n": int(sn.group(1)) if sn else None})
     return facts
@@ -508,7 +565,7 @@ def _high_low_problem(seg: str, f: dict) -> str | None:
     want_low = bool(LOW_WORD.search(seg)) or (bool(BEST_WORD.search(seg)) and bw == "lower") \
         or (bool(WORST_WORD.search(seg)) and bw == "higher")
     if (BEST_WORD.search(seg) or WORST_WORD.search(seg)) and bw == "neither":
-        return f"{name} is neither good nor bad: no best / worst month"
+        return f"{name} is not judged: no best / worst month"
     if want_high and not want_low and not f["high"]:
         return f"{name} is marked as a low in the input, not a high"
     if want_low and not want_high and not f["low"]:
@@ -533,11 +590,16 @@ def _claim_problem(seg: str, f: dict) -> str | None:
         return None
     name, mom = f["name"], f["momentum"]
     if mom is None:
-        return f"{name} has no momentum in the input"
+        return f"{name} has no rising_or_falling in the input"
     up, down = bool(IMPROVING.search(seg)), bool(WORSENING.search(seg))
     if (up and not down and mom[0] != "improving") or (down and not up and mom[0] != "worsening"):
-        return f"{name}'s momentum is {mom[0]} {mom[1]} months, not {'improving' if up else 'worsening'}"
-    counted = HIGH_LOW.sub(" ", seg)          # "a 6-month high" is not a month count of the momentum
+        return (f"{name} is getting {'better' if mom[0] == 'improving' else 'worse'} for {mom[1]} months in the input, "
+                f"not {'better' if up else 'worse'}")
+    rise, fall = bool(RISING.search(seg)), bool(FALLING.search(seg))
+    if (rise and not fall and mom[2] != "up") or (fall and not rise and mom[2] != "down"):
+        return (f"{name} is {'rising' if mom[2] == 'up' else 'falling'} for {mom[1]} months in the input, "
+                f"not {'rising' if rise else 'falling'}")
+    counted = HIGH_LOW.sub(" ", seg)            # "a 6-month high" is not the run's month count
     wrong = [c for c in (_count(m.group(1)) for m in COUNT.finditer(counted)) if c != mom[1]]
     if wrong:
         return f"{name} is {mom[1]} months in the input, not {wrong[0]} months"
@@ -566,14 +628,23 @@ def _names_regex(facts: dict[str, list[dict]], first_dept: str | None) -> tuple[
     return rx, keys
 
 
-def banned_words(fb: dict) -> list[str]:
-    """Sentences that talk about targets (target, goal, on / off track, missed)."""
+def banned_words(fb: dict, inp: dict | None = None) -> list[str]:
+    """Sentences that talk about targets (target, goal, on / off track, missed) or use words managers
+    would have to decode or that point at an average (average, usual level, 3-month, baseline, KPI,
+    momentum, settled, Stw, conv, db). A number's own name ("Average order value") is fine."""
+    names = sorted({k["kpi"] for d in (inp or {}).get("departments") or [] for k in d.get("kpis") or []},
+                   key=len, reverse=True)
+    own = re.compile("|".join(re.escape(n) for n in names), re.I) if names else None
     bad = []
     for path, text in _texts(fb):
         for sentence in SENTENCE.split(text):
             m = BANNED.search(sentence)
             if m:
                 bad.append(f"{sentence.strip()!r} (says {m.group(0)!r}; there are no targets) in {path}")
+                continue
+            m = JARGON.search(own.sub(" ", sentence) if own else sentence)
+            if m:
+                bad.append(f"{sentence.strip()!r} (says {m.group(0)!r}: use plain words) in {path}")
     return bad
 
 
@@ -586,7 +657,7 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
     trend phrase before the next KPI name may belong to that next KPI ("a 6-month high ad spend"). A trend word before the first KPI
     name passes if some KPI of the section's department (or of a department named there) fits it. A name used in several departments matches if any of them fits (the
     department of a section is preferred)."""
-    bad = banned_words(fb)
+    bad = banned_words(fb, inp)
     facts = _kpi_facts(inp)
     if not facts:
         return bad
@@ -658,8 +729,7 @@ class NumberError(FeedbackError):
     """The answer uses a number that is not in the input: rejected, no retry."""
 
 
-LIST_KEYS = ("top_priorities", "cross_department_insights")
-TOP_KEYS = ("overall_summary", *LIST_KEYS, "action_plan", "sections")
+TOP_KEYS = ("in_30_seconds", *AI_LISTS, "sections")
 
 
 def _strs(x: Any) -> bool:
@@ -679,12 +749,23 @@ def parse(raw: str) -> dict:
     return fb
 
 
+def _check_list(x: Any, where: str, work: bool) -> None:
+    if not isinstance(x, list):
+        raise ShapeError(f"{where} must be a list")
+    for i, it in enumerate(x):
+        if work:
+            if not (isinstance(it, dict) and isinstance(it.get("text"), str) and isinstance(it.get("action"), str)):
+                raise ShapeError(f"{where}[{i}] must be {{text, action}} (strings)")
+        elif not isinstance(it, str):
+            raise ShapeError(f"{where}[{i}] must be a string")
+
+
 def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = None) -> tuple[dict, list[str]]:
     """Parse and check an AI answer -> (feedback, gaps filled in).
 
-    Tolerant of shape: a missing list is an empty list; a missing summary or department section is
-    taken from the rule-based feedback (rules). Strict on types (a string where a list belongs, a bad
-    action_plan item) -> ShapeError, and on numbers: any number not in the input -> NumberError.
+    Tolerant of shape: a missing list or department section is taken from the rule-based feedback
+    (rules). Strict on types (a string where a list belongs, a needs_work item without text / action)
+    -> ShapeError, and on numbers: any number not in the input -> NumberError.
     """
     fb = parse(raw)
     fixes: list[str] = []
@@ -692,22 +773,13 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
         fixes.append(f"ignored unknown key {k!r}")
         del fb[k]
     # --- types of what is there ---
-    if "overall_summary" in fb and not isinstance(fb["overall_summary"], str):
-        raise ShapeError("overall_summary must be a string")
-    for key in LIST_KEYS:
-        if key in fb and not _strs(fb[key]):
-            raise ShapeError(f"{key} must be a list of strings")
-    if "action_plan" in fb:
-        if not isinstance(fb["action_plan"], list):
-            raise ShapeError("action_plan must be a list")
-        for i, a in enumerate(fb["action_plan"]):
-            if not (isinstance(a, dict) and set(a) == {"priority", "department", "action", "owner"}
-                    and all(isinstance(a[x], str) for x in a)):
-                raise ShapeError(f"action_plan[{i}] must have priority, department, action, owner (strings)")
-            if a["priority"] not in PRIORITIES:
-                raise ShapeError(f"action_plan[{i}].priority must be High, Medium or Low")
-            if a["department"] and a["department"] not in dept_names:
-                raise ShapeError(f"action_plan[{i}].department {a['department']!r} is not a department")
+    for key in ("in_30_seconds", *AI_LISTS):
+        if key in fb:
+            _check_list(fb[key], key, key == "needs_work")
+    for i, it in enumerate(fb.get("needs_work") or []):
+        it_keys = set(it) - {"text", "action"}
+        if it_keys:
+            raise ShapeError(f"needs_work[{i}] has unknown keys {sorted(it_keys)}")
     sec = fb.get("sections")
     if sec is not None and not isinstance(sec, dict):
         raise ShapeError("sections must be an object keyed by department name")
@@ -716,31 +788,26 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
             continue
         if not isinstance(s, dict):
             raise ShapeError(f"sections[{name!r}] must be an object")
-        if "summary" in s and not isinstance(s["summary"], str):
-            raise ShapeError(f"sections[{name!r}].summary must be a string")
-        for key in SECTION_KEYS[1:]:
-            if key in s and not _strs(s[key]):
-                raise ShapeError(f"sections[{name!r}].{key} must be a list of strings")
+        for key in AI_LISTS:
+            if key in s:
+                _check_list(s[key], f"sections[{name!r}].{key}", key == "needs_work")
     if not any(fb.get(k) for k in TOP_KEYS):
-        raise ShapeError("the answer has none of overall_summary, top_priorities, cross_department_insights, "
-                         "action_plan, sections")
+        raise ShapeError("the answer has none of in_30_seconds, went_well, needs_work, sections")
     # --- numbers: only what the AI wrote is checked, before any gap is filled from the rules ---
     bad = check_numbers(fb, inp)
     if bad:
         raise NumberError(f"{len(bad)} number(s) not in the input: " + "; ".join(bad[:5]))
     bad = check_wording(fb, inp)
     if bad:
-        raise WordingError(f"{len(bad)} sentence(s) with target talk or a trend the input doesn't support: " + "; ".join(bad[:5]))
-    # --- fill the gaps ---
+        raise WordingError(f"{len(bad)} sentence(s) with target talk, an average or a trend the input doesn't "
+                           "support: " + "; ".join(bad[:5]))
+    # --- fill the gaps from the rules ---
     rules = rules or {}
     rsec = rules.get("sections") or {}
-    if not (fb.get("overall_summary") or "").strip():
-        fb["overall_summary"] = rules.get("overall_summary", "")
-        fixes.append("overall_summary missing: rule-based summary used")
-    for key in (*LIST_KEYS, "action_plan"):
-        if key not in fb:
-            fb[key] = []
-            fixes.append(f"{key} missing: empty list")
+    for key in ("in_30_seconds", *AI_LISTS):
+        if key not in fb or (key == "in_30_seconds" and not fb[key]):
+            fb[key] = [dict(x) if isinstance(x, dict) else x for x in rules.get(key) or []]
+            fixes.append(f"{key} missing: rule-based {key} used")
     sec = fb.get("sections") or {}
     if "sections" not in fb:
         fixes.append("sections missing: rule-based sections used")
@@ -748,40 +815,109 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
         fixes.append(f"sections[{name!r}] is not a department: ignored")
     out = {}
     for name in dept_names:
-        rs = {k: v for k, v in (rsec.get(name) or {}).items() if k in SECTION_KEYS}
+        rs = rsec.get(name) or {}
         s = sec.get(name)
         if s is None:
-            out[name] = {"summary": rs.get("summary", ""), **{k: list(rs.get(k, [])) for k in SECTION_KEYS[1:]}}
+            out[name] = {k: list(rs.get(k, [])) for k in AI_LISTS}
             if "sections" in fb:
                 fixes.append(f"sections[{name!r}] missing: rule-based section used")
             continue
-        for k in [k for k in s if k not in SECTION_KEYS]:
+        for k in [k for k in s if k not in AI_LISTS]:
             fixes.append(f"sections[{name!r}]: ignored unknown key {k!r}")
-        new = {"summary": s.get("summary") or ""}
-        if not new["summary"].strip():
-            new["summary"] = rs.get("summary", "")
-            fixes.append(f"sections[{name!r}].summary missing: rule-based summary used")
-        for key in SECTION_KEYS[1:]:
+        new = {}
+        for key in AI_LISTS:
             if key in s:
                 new[key] = s[key]
             else:
-                new[key] = []
-                fixes.append(f"sections[{name!r}].{key} missing: empty list")
+                new[key] = list(rs.get(key, []))
+                fixes.append(f"sections[{name!r}].{key} missing: rule-based {key} used")
         out[name] = new
     fb["sections"] = out
+    fixes += drop_not_judged(fb, inp)
+    fixes += add_missing(fb, rules, inp)
     return {k: fb[k] for k in TOP_KEYS}, fixes
+
+
+def add_missing(fb: dict, rules: dict, inp: dict) -> list[str]:
+    """No item limits: every number the rules put in went_well / needs_work that the AI's list doesn't
+    mention (by name, or by its value as written) is added as the rule-based line. One note per list."""
+    facts = _kpi_facts(inp)
+    notes = []
+
+    def text_of(x) -> str:
+        return x["text"] if isinstance(x, dict) else x
+
+    def fill(have: list, wanted: list, where: str) -> None:
+        blob = " ".join(text_of(x) for x in have)
+        added = 0
+        for item in wanted:
+            line = text_of(item)
+            head, _, rest = line.partition(": ")
+            name = head.split(" · ")[-1]
+            value = rest.split(",")[0].split(";")[0].strip()
+            variants = [_name_pattern(name)]
+            base = re.sub(r"\s*\([^)]*\)$", "", name)
+            if base != name and len(base) >= 4 and base.lower() not in facts:
+                variants.append(_name_pattern(base))
+            named = re.search("|".join(f"(?<!\\w)(?:{v})(?!\\w)" for v in variants), blob, re.I)
+            if named or (len(value) >= 3 and value in blob):
+                continue
+            have.append(dict(item) if isinstance(item, dict) else item)
+            added += 1
+        if added:
+            notes.append(f"{where}: {added} number(s) not mentioned by the AI, rule-based line(s) added")
+    for key in AI_LISTS:
+        fill(fb[key], rules.get(key) or [], key)
+    for name, s in fb["sections"].items():
+        rs = (rules.get("sections") or {}).get(name) or {}
+        for key in AI_LISTS:
+            fill(s[key], rs.get(key) or [], f"sections[{name!r}].{key}")
+    return notes
+
+
+def drop_not_judged(fb: dict, inp: dict) -> list[str]:
+    """Remove went_well / needs_work items about a number that is not judged (better_when "neither",
+    e.g. Ad spend: More / Less / Same only). The item is about the first number it names, department
+    names left aside. Returns one note per dropped item."""
+    facts = _kpi_facts(inp)
+    if not facts:
+        return []
+    depts = sorted({d.get("department") for d in inp.get("departments") or [] if d.get("department")},
+                   key=len, reverse=True)
+    dept_rx = re.compile("|".join(rf"(?<!\w){re.escape(d)}(?!\w)" for d in depts), re.I) if depts else None
+    notes = []
+
+    def keep(item, where: str, sec_dept: str | None) -> bool:
+        text = item["text"] if isinstance(item, dict) else item
+        names, keys = _names_regex(facts, sec_dept)
+        m = names.search(dept_rx.sub(lambda x: " " * len(x.group(0)), text) if dept_rx else text)
+        if not m:
+            return True
+        cands = facts[keys[int(m.lastgroup[1:])]]
+        cands = [f for f in cands if f["dept"] == sec_dept] or cands
+        if all(f["better_when"] == "neither" for f in cands):
+            notes.append(f"{where}: {cands[0]['name']} is not judged (more / less only): item dropped")
+            return False
+        return True
+    for key in AI_LISTS:
+        fb[key] = [x for i, x in enumerate(fb[key]) if keep(x, f"{key}[{i}]", None)]
+    for name, s in fb["sections"].items():
+        for key in AI_LISTS:
+            s[key] = [x for i, x in enumerate(s[key]) if keep(x, f"sections[{name!r}].{key}[{i}]", name)]
+    return notes
 
 
 # ---------- entry point ----------
 RETRY_NOTE = ("\n\nYour previous answer could not be used: {reason}. Return the complete review again as "
               "one JSON object, in exactly the requested shape, with every key present (lists may be empty).")
-WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. There are no targets: never write "
-                "\"target\", \"goal\", \"on track\", \"off track\" or \"missed\"; compare with the usual level, the "
-                "previous month and the best / lowest month instead. Use \"momentum\", \"in a row\", \"streak\", "
-                "\"consecutive\" and \"for N months\" only for KPIs whose input has a momentum value, with exactly "
-                "that direction and month count, and \"6-month high / low\" or \"best month since ...\" only where "
-                "the input has that six_months or record value. Return the complete review again as one JSON object, "
-                "in exactly the requested shape, with every key present.")
+WORDING_NOTE = ("\n\nYour previous answer could not be used: {reason}. There are no targets and no averages: "
+                "never write \"target\", \"goal\", \"on track\", \"off track\" or \"missed\"; compare with the "
+                "comparison month only. Use plain words only: never \"average\" (except in a number's name), "
+                "\"usual level\", \"3-month\", \"baseline\", \"momentum\", \"settled\", \"KPI\", \"Stw\", "
+                "\"conv\" or \"db\". Use \"in a row\", \"streak\", \"running\" and \"for N months\" only for numbers "
+                "whose input has a rising_or_falling value, with exactly that direction and month count, and "
+                "\"6-month high / low\" only where the input has that six_months value. Return the complete review "
+                "again as one JSON object, in exactly the requested shape, with every key present.")
 
 
 def save_responses(path: Path | None, provider: str, model: str, attempts: list[dict]) -> Path | None:
@@ -796,10 +932,12 @@ def save_responses(path: Path | None, provider: str, model: str, attempts: list[
 
 
 def build(data: dict, res: dict | None = None, env: dict | None = None,
-          callers: dict[str, Callable] | None = None, log_dir: Path | None = None) -> dict:
+          callers: dict[str, Callable] | None = None, log_dir: Path | None = None,
+          log: Callable[[str], None] | None = None, sleep: Callable[[float], None] = time.sleep) -> dict:
     """Feedback for the dashboard's default period: AI if configured and valid, else rules.
 
     log_dir: where to save the raw AI answers as <YYYY-MM>-ai-response.json (None: not saved).
+    log: called with one line per busy attempt (HTTP 503 / 429), which is retried after 30, 60, 120 s.
     """
     env = read_env() if env is None else env
     if res is None:
@@ -824,9 +962,11 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     prompt = user_prompt(inp)
     fb = fixes = None
     retry_reasons: list[str] = []
+    busy: list[str] = []
     try:
         for n in (1, 2):
-            raw = call(SYSTEM, prompt, schema, env)
+            raw, notes = call_with_busy_retry(call, (SYSTEM, prompt, schema, env), log=log, sleep=sleep)
+            busy += notes
             attempts.append({"attempt": n, "response": raw})
             try:
                 fb, fixes = validate(raw, names, inp, rules)
@@ -844,6 +984,7 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
     except FeedbackError as e:
         rules["fallback_reason"] = str(e)
         rules["ai_retry_reasons"] = retry_reasons
+        rules["ai_busy_retries"] = busy + list(getattr(e, "busy_notes", []))
         return rules
     except requests.RequestException as e:      # timeout, DNS, connection refused...
         rules["fallback_reason"] = f"{provider}: {type(e).__name__}: {str(e)[:200]}"
@@ -852,12 +993,18 @@ def build(data: dict, res: dict | None = None, env: dict | None = None,
         saved = save_responses(out_file, provider, model, attempts)
         if saved:
             rules["ai_response_file"] = str(saved)
-    fb = {"source": f"{provider} ({model})" if model else provider, "period": rules["period"], **fb,
+    fb = {"format": rules["format"], "source": f"{provider} ({model})" if model else provider,
+          "period": rules["period"], "compared_with": rules.get("compared_with"), **fb,
+          "overall_summary": " ".join(fb["in_30_seconds"]),
           "ai_provider": provider, "ai_model": model or None, "ai_attempts": len(attempts), "ai_fixes": fixes,
-          "ai_retry_reasons": retry_reasons,
+          "ai_retry_reasons": retry_reasons, "ai_busy_retries": busy,
           "ai_response_file": rules.get("ai_response_file"),
-          "wins": rules.get("wins") or [],             # the KPIs marked Better: facts, from the rules
-          "housekeeping": rules["housekeeping"]}     # data facts, not judgement: always from the rules
+          "data_to_fix": rules["data_to_fix"],       # data facts, not judgement: always from the rules
+          "housekeeping": rules["housekeeping"]}
     for name, s in fb["sections"].items():
-        s["housekeeping"] = rules["sections"][name]["housekeeping"]
+        rs = rules["sections"][name]
+        s["data_to_fix"] = rs["data_to_fix"]
+        s["housekeeping"] = rs["housekeeping"]
+        if rs.get("notes"):
+            s["notes"] = rs["notes"]
     return fb

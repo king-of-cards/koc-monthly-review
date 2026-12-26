@@ -30,11 +30,14 @@ AGGS = {"sum", "average", "count_rows", "distinct_count"}
 #   ratio    recomputed as sum(numerator) / sum(denominator), never averaged
 #   last     snapshots (headcount, pending at month end): the period's last month
 COMBINES = {"sum", "average", "ratio", "last"}
-FILTER_OPS = {"eq", "ne", "in", "not_in", "not_blank", "blank"}
+# before_month_end / from_month_end: a second date column cut at the end of the month (e.g. a job
+# finished by 30 Nov: last_modified_date < 1 Dec), so a status changed later is not counted.
+FILTER_OPS = {"eq", "ne", "in", "not_in", "not_blank", "blank", "before_month_end", "from_month_end"}
+MAX_HEADLINE = 5
 # in_month: date in the month; up_to_month_end: everything up to the month end;
 # snapshot: no date filter, today's value, shown for the last fetched month only
 DATE_FILTERS = {"in_month", "up_to_month_end", "snapshot"}
-DEFAULT_STEADY_PCT = 5.0        # within ±5% of the usual level = Steady
+DEFAULT_STEADY_PCT = 5.0        # within ±5% of the comparison month = About the same
 # Fields that belonged to the old target-based scoring: refused with a clear message.
 REMOVED_FIELDS = ("target", "target_source", "target_basis", "warn_pct", "ask_target")
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -88,9 +91,11 @@ class KPI:
     name: str                               # plain display name ("Walk-ins not attended")
     key: str = ""                           # snake_case, stable ("store_walkins_not_attended")
     tip: str = ""                           # one line: what this means (dashboard tooltip)
+    how: str = ""                           # "how this is counted" ({month}, {month_end}, {today}); default
+                                            # built from tip, date column, filters (analysis/checks.py)
     format: str = "number"
     direction: str = "higher"               # higher | lower | neutral
-    steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the usual level = Steady
+    steady_pct: float = DEFAULT_STEADY_PCT  # within ±this % of the comparison month = About the same
     measure: str | None = None              # Power BI measure name
     dax: str | None = None                  # scalar DAX expression (aggregate)
     # --- Power BI source and placement ---
@@ -115,6 +120,9 @@ class KPI:
     alternative_to: str = ""                # hidden variant of another KPI, fetched to compare
     settle_months: int = 0                  # a month is judged only once it is this many months old
     priority: bool = False                  # key KPI: listed first (max 3 per department)
+    headline: bool = False                  # one of the department's 3-5 headline numbers on the dashboard
+    action: str = ""                        # why it matters / what to do, shown when it got worse
+    notice: str = ""                        # hidden helper: a note shown when its month value is above 0
     checks: list[dict] = field(default_factory=list)   # verify.md cross-checks (see `check` in kpis.yaml)
     note: str = ""
 
@@ -283,14 +291,14 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
     old = [f for f in REMOVED_FIELDS if f in k]
     if old:
         raise ValueError(f"{where}: {', '.join(old)} no longer exist(s): KPIs are compared with their own "
-                         "history (usual level), not targets. Remove the field(s).")
+                         "history (the comparison month), not targets. Remove the field(s).")
     get = lambda key, fallback=None: k.get(key, defaults.get(key, fallback))  # noqa: E731
     ratio = None
     if k.get("ratio"):
         ratio = RatioSource(_list(k["ratio"]["numerator"]), _list(k["ratio"]["denominator"]))
     judged = k.get("judged", k.get("scored"))           # `scored` is the old name
     kpi = KPI(
-        name=k["name"], key=str(k.get("key") or ""), tip=str(k.get("tip") or ""),
+        name=k["name"], key=str(k.get("key") or ""), tip=str(k.get("tip") or ""), how=str(k.get("how") or ""),
         format=get("format", "number"), measure=k.get("measure"), dax=k.get("dax"),
         page=k.get("page", ""), block=str(k.get("block") or ""),
         direction=k.get("direction") or defaults.get("direction", "higher"),
@@ -313,6 +321,8 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         source_error=k.get("source_error", ""),
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
         settle_months=k.get("settle_months", 0), priority=bool(k.get("priority", False)),
+        headline=bool(k.get("headline", False)), action=str(k.get("action") or ""),
+        notice=str(k.get("notice") or ""),
         checks=_checks(k.get("check")),
     )
     _check_key(kpi.key, where)
@@ -347,11 +357,27 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
                          "can't be judged")
     if not kpi.page and not kpi.hidden:
         raise ValueError(f"{where}: needs a page")
+    if kpi.headline and kpi.hidden:
+        raise ValueError(f"{where}: a hidden KPI can't be a headline number")
+    if kpi.notice and not kpi.hidden:
+        raise ValueError(f"{where}: notice is for hidden helper KPIs")
     for c in kpi.checks:
-        if not isinstance(c, dict) or not c.get("label") or not (isinstance(c.get("values"), dict) or c.get("kpi")):
-            raise ValueError(f"{where}: check needs label and values ({{YYYY-MM: number}}) or kpi (another KPI's key)")
-        if c.get("values") is not None and c.get("kpi"):
-            raise ValueError(f"{where}: a check has either values or kpi, not both")
+        kinds = [x for x in ("values", "kpi", "value") if c.get(x) is not None] if isinstance(c, dict) else []
+        if not isinstance(c, dict) or not c.get("label") or len(kinds) != 1 or (c.get("values") is not None
+                                                                                and not isinstance(c["values"], dict)):
+            raise ValueError(f"{where}: check needs label and one of values ({{YYYY-MM: number}}), kpi (another "
+                             "KPI's key) or value with from / to (YYYY-MM-DD, a date range)")
+        if c.get("value") is not None:
+            if not (_DAY.match(str(c.get("from", ""))) and _DAY.match(str(c.get("to", "")))) \
+                    or not isinstance(c["value"], (int, float)) or str(c["from"]) > str(c["to"]):
+                raise ValueError(f"{where}: a range check needs value (a number) and from <= to (YYYY-MM-DD)")
+            if kpi.ratio:
+                raise ValueError(f"{where}: a range check needs a KPI fetched from Power BI, not a ratio")
+            c["from"], c["to"] = str(c["from"]), str(c["to"])
+        elif c.get("from") or c.get("to"):
+            raise ValueError(f"{where}: from / to belong to a range check (value)")
+        if not isinstance(c.get("info", False), bool):
+            raise ValueError(f"{where}: check info must be true or false")
         for m, v in (c.get("values") or {}).items():
             if not _MONTH.match(str(m)) or not isinstance(v, (int, float)):
                 raise ValueError(f"{where}: check values must be YYYY-MM: number")
@@ -488,6 +514,10 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
         if len(key) > MAX_PRIORITY:
             raise ValueError(f"{d['name']}: {len(key)} KPIs have priority: true ({', '.join(key)}); "
                              f"at most {MAX_PRIORITY} per department")
+        heads = [k.name for k in kpis if k.headline]
+        if len(heads) > MAX_HEADLINE:
+            raise ValueError(f"{d['name']}: {len(heads)} KPIs have headline: true ({', '.join(heads)}); "
+                             f"at most {MAX_HEADLINE} per department")
         hidden_key = [k.name for k in kpis if k.priority and k.hidden]
         if hidden_key:
             raise ValueError(f"{d['name']}: hidden KPI(s) can't be priority: {', '.join(hidden_key)}")

@@ -24,7 +24,7 @@ def data():
         {"name": "Shop", "owner": "Store manager", "kpis": [
             kpi("A", [10, 10, 10, 10, 12]), kpi("B", [10, 10, 10, 10, 5]), kpi("C", [10, 10, 10, 10, 10]),
             kpi("D", [1, 2, 3, 4, 5], confirm=True), kpi("E", [10, 10, 10, 10, 14])]},
-        {"name": "HR <&>", "owner": "HR head", "kpis": [kpi("Attrition", [10, 10, 10, 10, 9], dir="lower")]},
+        {"name": "HR <&>", "owner": "HR head", "kpis": [kpi("Staff leaving", [10, 10, 10, 10, 9], dir="lower")]},
     ]}
 
 
@@ -35,9 +35,10 @@ def settings():
 
 
 def fb():
-    return {"source": "rules", "overall_summary": "Summary <b>text</b>.", "top_priorities": ["Fix B."],
-            "action_plan": [{"priority": "High", "department": "Shop", "action": "Bring B back.", "owner": "Store manager"},
-                            {"priority": "Low", "department": "HR <&>", "action": "Keep it up.", "owner": "HR head"}]}
+    return {"format": 3, "source": "rules", "in_30_seconds": ["Summary <b>text</b>."],
+            "went_well": ["Shop · E: 14, higher than October (10)."],
+            "needs_work": [{"text": "Shop · B: 5, lower than October (10).", "action": "Bring B back."}],
+            "data_to_fix": ["Shop · D: 5 – to confirm against Power BI."]}
 
 
 def read(path):
@@ -52,27 +53,33 @@ def test_management_email_dry_run(data, settings, tmp_path):
     out = M.send(msg, settings, dry_run=True, eml=tmp_path / "email" / "2026-11.eml")
     assert out.startswith("dry run: written to")
     m = read(tmp_path / "email" / "2026-11.eml")
-    # Shop: A +20% better, B −50% worse, C steady, E +40% better (D to confirm); HR: 9 vs 10, lower = better
-    assert m["Subject"] == "KOC Monthly Review – November 2026 – Better 3 · Steady 1 · Worse 1"
+    # Shop: A +20% better, B −50% worse, C same, E +40% better (D to confirm); HR: 9 vs 10, lower = better
+    assert m["Subject"] == "KOC Monthly Review – November 2026 – 3 better · 1 about the same · 1 worse than October"
     assert m["To"] == "ceo@example.com, coo@example.com" and m["From"] == "review@example.com"
     body = m.get_body(("html",)).get_content()
-    assert "Mostly better than usual (each KPI vs its own usual level)" in body
+    assert ">Report for November 2026 (1–30 Nov)</h1>" in body and "Compared with October 2026" in body
+    assert "Covers the last complete month" in body or "Covers an earlier month" in body
+    assert "numbers checked against Power BI" in body
+    assert "Mostly better" in body
     assert "HR &lt;&amp;&gt;" in body and "Summary &lt;b&gt;text&lt;/b&gt;" in body      # escaped
-    assert "Better than usual, nothing below its usual level" in body                   # HR's verdict
-    assert "Few KPIs" in body and "Judged on fewer than 3 KPIs: HR &lt;&amp;&gt;" in body
-    assert "<th " in body and ">Usual level</th>" in body and ">October 2026</th>" in body
-    assert "10 (+0.0%)" in body and "10 (−50.0%)" in body and ">Worse</span>" in body
-    assert "Fix B." in body and "Bring B back." in body and "Keep it up." in body       # full action plan
-    assert "Reports that failed this month" in body and "Sales Calls: report failed (HTTP 500)" in body
-    assert "How to read this: Usual level = the average of the 3 months before." in body
-    for word in ("target", "Health", "/100", "on track", "Off track", "points"):
+    assert "Better, nothing worse" in body                                             # HR's verdict
+    assert body.index("November in 30 seconds") < body.index("✅ What went well") < body.index("⚠️ What needs work") \
+        < body.index("🧹 Data to fix") < body.index(">Shop</h3>")
+    assert "Lower than October (10)" in body
+    assert "<i>Bring B back.</i>" in body
+    assert "Sales Calls: report failed (HTTP 500)" in body
+    assert "Each number is compared with October 2026" in body                         # the legend
+    for word in ("target", "Health", "/100", "on track", "Off track", "points", "usual", "KPI", "average",
+                 "3-month", "last 3 months", "momentum", "Steady", "attrition", "neither good nor bad"):
         assert word not in body, word
     (att,) = list(m.iter_attachments())
     assert att.get_filename() == "2026-11-dashboard.html" and b"dashboard" in att.get_content().encode()
     text = m.get_body(("plain",)).get_content()
-    assert "  HR <&>: Better 1 · Steady 0 · Worse 0 – Better than usual, nothing below its usual level (few KPIs)" in text
-    assert "    - B: 5 | previous 10 (−50.0%) | usual 10 (−50.0%) | Worse" in text
-    assert "target" not in text.lower()
+    assert "HR <&>: Better, nothing worse (1 better · 0 about the same · 0 worse)" in text
+    assert "  - B: 5 – Worse. Lower than October (10)" in text
+    assert "  - Shop · B: 5, lower than October (10).\n    Action: Bring B back." in text
+    for word in ("target", "usual", "KPI", "average", "3-month"):
+        assert word not in text, word
 
 
 def test_failure_email_for_an_expired_login(settings, tmp_path):
@@ -132,59 +139,85 @@ def test_settings_from_env():
     assert M.load_mail_settings({"SMTP_PORT": "abc"}).port == 587
 
 
-def test_priority_groups_wins_and_housekeeping_last(data, settings, tmp_path):
+def test_three_lists_and_housekeeping(data, settings, tmp_path):
     res = analyze_period(data, 4, 4, "prev")
-    f = fb() | {"priority_groups": [{"title": "Worse than usual", "items": ["Shop · B · 5 vs usual 10 (−50.0%)"]}],
-                "wins": ["Shop · E · 14 vs usual 10 (+40.0%)"],
-                "housekeeping": [{"title": "Fix in the source data (Alert report)", "owner": "store manager",
+    f = fb() | {"in_30_seconds": ["Fewer people visited.", "More of them bought."],
+                "housekeeping": [{"key": "action", "title": "Fix in the store records (Alert report)", "owner": "store manager",
                                   "count": 2, "items": ["Shop · A", "HR · H"]},
-                                 {"title": "Confirm against Power BI", "owner": "report owner", "count": 1,
+                                 {"key": "confirm", "title": "To confirm against Power BI", "owner": "report owner", "count": 1,
                                   "items": ["Shop · D"]},
-                                 {"title": "No data this month", "owner": "FYI", "count": 0, "items": []}]}
+                                 {"key": "no_data", "title": "No data this month", "owner": "FYI", "count": 0, "items": []}]}
     msg = M.build_management_email(data, res, f, settings, None)
     html = msg.get_body(("html",)).get_content()
-    assert html.index("Worse than usual") < html.index("Shop · B · 5 vs usual 10") < html.index(">Wins<")
-    assert html.index(">Wins<") < html.index("Shop · E · 14 vs usual 10 (+40.0%)")
-    assert html.index("Data housekeeping") > html.index("Action plan")
-    assert html.index("Data housekeeping") < html.index("Fix in the source data (Alert report) (2)") \
-        < html.index("Confirm against Power BI (1)")
+    assert html.index("Fewer people visited.") < html.index("What went well") < html.index("Shop · E: 14")
+    assert html.index("What needs work") < html.index("Bring B back.") < html.index("Data to fix")
+    assert html.index("Data housekeeping") < html.index("Fix in the store records (Alert report) (2)") \
+        < html.index("To confirm against Power BI (1)")
     assert "· store manager" in html and "Shop · D" in html
     assert "No data this month" not in html                                      # empty group hidden
-    assert "<h3" not in html[html.index("Data housekeeping"):]                  # the last section
     text = msg.get_body(("plain",)).get_content()
-    assert "  Worse than usual:\n    1. Shop · B · 5 vs usual 10 (−50.0%)" in text
-    assert "Wins:\n  - Shop · E · 14 vs usual 10 (+40.0%)" in text
-    assert text.index("Data housekeeping:") > text.index("Top priorities:")
-    assert "  Fix in the source data (Alert report) (2) · store manager:\n    - Shop · A\n    - HR · H" in text
-    assert "  Confirm against Power BI (1) · report owner:\n    - Shop · D" in text
+    assert "November in 30 seconds:\n  - Fewer people visited.\n  - More of them bought." in text
+    assert "What went well:\n  - Shop · E: 14" in text
+    assert "Data to fix:\n  - Shop · D: 5" in text
+    assert "  Fix in the store records (Alert report) (2) · store manager:\n    - Shop · A\n    - HR · H" in text
     assert "No data this month" not in text
+    empty = M.build_management_email(data, res, {"source": "rules"}, settings, None).get_body(("plain",)).get_content()
+    assert "Nothing was better." in empty and "Nothing was worse." in empty and "Nothing to fix." in empty
 
 
-def test_kpis_listed_key_first_with_momentum_and_trust(settings, tmp_path):
-    data = {"months_full": ["Sep 2026", "October 2026", "November 2026"],
-            "month_keys": ["2026-09", "2026-10", "2026-11"], "depts": [
+def test_hidden_blocks_are_listed(data, settings):
+    data["hidden_blocks"] = ["Store Sales (POS) / Google listing"]
+    msg = M.build_management_email(data, analyze_period(data, 4, 4, "prev"), fb(), settings, None)
+    assert "No November 2026 data, so not shown: Store Sales (POS) / Google listing" in msg.get_body(("plain",)).get_content()
+
+
+def test_headline_numbers_first_with_comparison_and_what_to_do(settings, tmp_path):
+    data = {"months_full": ["August 2026", "September 2026", "October 2026", "November 2026"],
+            "month_keys": ["2026-08", "2026-09", "2026-10", "2026-11"], "depts": [
                 {"name": "Shop", "owner": "Store manager", "kpis": [
-                    kpi("Falling", [30, 20, 12]), kpi("Rising", [5, 8, 12], priority=True, verified=True),
-                    kpi("Flat", [10, 10, 10]), kpi("Secret", [1, 2, 3], hidden=True)]}]}
-    res = analyze_period(data, 2, 2, "prev")
+                    kpi("Flat", [10, 10, 10, 10]),
+                    kpi("Falling", [40, 30, 20, 12], headline=True, tip="People who came in.",
+                        action="Check the opening hours."),
+                    kpi("Rising", [4, 5, 8, 12], headline=True, verified=True),
+                    kpi("Shipments", [60, 62, 68, 73], headline=True, dir="neutral"),
+                    kpi("Secret", [1, 2, 3, 4], hidden=True)]}]}
+    res = analyze_period(data, 3, 3, "prev")
     msg = M.build_management_email(data, res, fb(), settings, None)
     body = msg.get_body(("html",)).get_content()
     text = msg.get_body(("plain",)).get_content()
-    assert "KPIs by department" in body and "Secret" not in body                      # hidden KPIs left out
-    assert body.index(">Rising") < body.index(">Falling") < body.index(">Flat")   # key KPI first
-    assert ">Key</span>" in body and "▲ 2 months" in body and "▼ 2 months" in body
-    assert "1 ▲ · 1 ▼" in body
-    assert "Trust: 1 of 3 KPIs verified<" in body                                 # hidden not counted
-    assert "- Rising [Key]: 12 ▲ 2 months | previous 8 (+50.0%) | usual 6.50 (+84.6%) | Better" in text
-    assert text.index("Rising [Key]") < text.index("- Falling")
-    assert "    Trust: 1 of 3 KPIs verified" in text
+    assert "Secret" not in body                                                   # hidden left out
+    assert body.index(">Falling<") < body.index(">Rising<") < body.index(">Flat<")  # headline first
+    assert "Lower than October (20)" in body and "People who came in." in body
+    assert "<b>What to do:</b> Check the opening hours." in body                  # worse headline only
+    assert "Lowest since August 2026 · Falling for 3 months" in body   # 4 months of data: "since"
+    assert "Highest since August 2026 · Rising for 3 months" in body
+    assert "More than October (68)" in body                                       # neutral: grey, not judged
+    assert "Other numbers" in body
+    assert "· 1 of 4 numbers checked against Power BI</p>" in body                     # hidden not counted
+    assert ("  * Falling: 12 – Worse. Lower than October (20). Lowest since August 2026. Falling for 3 months. "
+            "What to do: Check the opening hours.") in text
+    assert "  * Shipments: 73 – More than October (68). Highest since August 2026" in text
+    assert "  - Flat: 10 – About the same. About the same as October (10)" in text
     assert "Pilot" not in msg["Subject"] and "Pilot" not in body
+
+
+def test_same_month_last_year_only_when_it_has_data(settings):
+    keys = [f"2025-{m:02d}" for m in range(11, 13)] + [f"2026-{m:02d}" for m in range(1, 12)]
+    full = [f"M{i}" for i in range(len(keys) - 2)] + ["October 2026", "November 2026"]
+    data = {"months_full": full, "month_keys": keys, "depts": [{"name": "Shop", "kpis": [
+        kpi("Orders", [100] + [None] * 10 + [80, 90], headline=True),
+        kpi("Calls", [None] * 11 + [80, 90], headline=True)]}]}
+    res = analyze_period(data, 12, 12, "prev")
+    text = M.build_management_email(data, res, fb(), settings, None).get_body(("plain",)).get_content()
+    assert "  * Orders: 90 – Better. Higher than October (80). Same month last year: 100" in text
+    calls = next(line for line in text.splitlines() if line.startswith("  * Calls"))
+    assert "last year" not in calls
 
 
 def test_pilot_label_in_subject_and_body(data, settings):
     data["pilot"] = True
     res = analyze_period(data, 4, 4, "prev")
     msg = M.build_management_email(data, res, fb(), settings, None)
-    assert msg["Subject"] == "KOC Monthly Review (pilot) – November 2026 – Better 3 · Steady 1 · Worse 1"
-    assert "Pilot – numbers being verified" in msg.get_body(("html",)).get_content()
-    assert M.subject("November 2026", None) == "KOC Monthly Review – November 2026 – not enough history yet"
+    assert msg["Subject"] == "KOC Monthly Review (pilot) – November 2026 – 3 better · 1 about the same · 1 worse than October"
+    assert "Pilot – numbers being checked" in msg.get_body(("html",)).get_content()
+    assert M.subject("November 2026", None) == "KOC Monthly Review – November 2026 – nothing to compare with yet"

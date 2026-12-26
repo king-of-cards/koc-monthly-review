@@ -1,56 +1,65 @@
-"""Rule-based written feedback for one period (also the fallback when the AI feedback fails).
+"""Rule-based written feedback for one month (also the fallback when the AI feedback fails).
 
-Built only from numbers the dashboard shows. Every KPI is compared with its OWN history:
+Written for department heads and management, in plain words. Built only from numbers the dashboard
+shows. Every number is compared with the comparison month (by default last month): there is no
+average and no target.
 
-- One sentence per judged KPI: the value against its usual level (average of the 3 months before),
-  with the change vs the compare period and, when true, a record ("best month since May 2026"):
-  "Walk-ins 1,132, below its usual level of 1,465 (−22.7%); down 36.3% from October's 1,778."
-- Wins = KPIs that are Better than usual; priorities = KPIs that are Worse (biggest gaps first). Steady
-  KPIs are in neither. Neutral KPIs are never judged: they only appear as "rose / fell X%".
-- Data housekeeping (to confirm, not enough history, not settled yet, no data, source errors, no source,
-  and the Alert report's action items such as orders missing in POS) is listed only in `housekeeping`,
-  grouped by the action it needs ([{title, owner, count, items}]).
-- Cross-department and Store Sales insights are fixed rules over named KPIs (analysis/store.py); each
-  fires only when its numbers exist.
-- No invented causes: where the rules can't know why, the recommendation is a question to investigate.
-- Never the words target, goal, on track or missed: there are no targets.
+Shape (FORMAT 3; the AI is asked for the same):
+- in_30_seconds: 3-5 sentences on what happened and why (overall picture, the Store footfall vs
+  buying story, the biggest moves elsewhere, the records to fix).
+- went_well: numbers Better than the comparison month, biggest improvement first.
+- needs_work: [{text, action}] numbers Worse than the comparison month, biggest drop first, each with
+  a concrete action (`action` in kpis.yaml, else a question for the department head).
+- data_to_fix: records to fix (Alert report), numbers to confirm against Power BI, problems reading
+  the data, notes such as Banjara Hills.
+- sections: the same three lists per department (headline numbers first), plus `housekeeping` (every
+  number that can't be compared and why, grouped) and, for Store Sales, `notes` (branch / staff /
+  lead source lines).
+A number appears in only one list: About the same and not-judged (More / Less / Same) numbers are in none.
+Never the words average, usual level, baseline, KPI, momentum, settled, target, goal, on track or
+missed (see PLAIN_RULES, which the AI follows too).
 """
 from __future__ import annotations
 
 import re
 
-from ..analysis.period import STATE_LABELS, period_value, summary_text
+from ..analysis.period import SIX, STATE_LABELS, history_words
 from ..analysis.store import store_insights
-from ..powerbi.fetch import fmt_value
+from ..powerbi.fetch import fmt_plain
 
+FORMAT = 3               # feedback shape; stored feedback of older shapes is not shown on the dashboard
 JUDGED = ("better", "worse", "steady")
 MOVE_MIN = 0.05          # changes smaller than this (in %) count as unchanged
-HIGH_GAP = 20.0          # worse than usual by this much (in %) -> High priority
-RECORD_MIN = 3           # "best month since X" only when X is at least this many months back
+MAX_30S = 5
 
-# Areas for the executive summary, matched on words of the department name.
+# The plain-language rules both the rule-based and the AI feedback follow (the AI prompt quotes them;
+# ai.check_wording rejects the words they forbid).
+PLAIN_RULES = (
+    "Write for department heads who are not data people: short sentences, everyday words.",
+    "Compare each number with the comparison month only, e.g. \"lower than October (1,778)\". Never "
+    "mention an average or a span of months: no \"average\", \"usual level\", \"3-month\" or \"baseline\".",
+    "Say \"better\", \"about the same\" or \"worse\" than the comparison month; for numbers that are not "
+    "judged (e.g. shipments) say only \"more than\", \"less than\" or \"the same as\"; \"rising / falling for N months\" "
+    "for a run of months; \"highest / lowest in 6 months\"; \"too early to judge\" for a month still filling in.",
+    "Never use the words KPI, momentum, settled, Stw, conv or db: say \"number\" or the number's name.",
+)
+
+# Areas for the stories, matched on words of the department name.
 AREAS = (("store", "Store", ("store", "pos")), ("social", "Social", ("social",)),
          ("support", "Support", ("support",)), ("ops", "Logistics and HR", ("logistic", "hr")))
 
-# Recommendations that can point at related KPIs of the same department: (related keys, what to review).
-RELATED = {
-    "social_leads": (("social_ad_spend",), "review the campaigns and audiences"),
-    "social_cost_per_lead": (("social_ad_spend", "social_leads"), "review where the spend went"),
-    "social_ctr": (("social_paid_reach",), "review the ad creatives and audiences"),
-    "social_profile_visit_rate": (("social_paid_reach",), "review which posts and ads bring profile visits"),
-    "store_orders": (("store_walkins", "store_conversion_rate"),
-                     "how much is footfall and how much is in-store conversion? Review"),
-    "store_sales": (("store_walkins", "store_conversion_rate"),
-                    "is it fewer walk-ins or fewer of them ordering? Review"),
-    "store_walkins": ((), "what changed in footfall (ads, Google listing, season)? Review"),
-    "store_conversion_rate": ((), "which branches and executives slipped? Review the branch and staff tables"),
-    "store_budget_captured": ((), "are customers buying below the budget they gave? Review"),
-    "support_chat_conversion": (("support_chats",), "is the chat volume affecting follow-up? Review"),
+# What to ask when a number got worse and kpis.yaml has no `action` for it.
+ASK = {
+    "social_leads": "Ask the {owner} what changed in the campaigns and audiences.",
+    "social_cost_per_lead": "Ask the {owner} where the extra spend went.",
+    "store_orders": "Check whether it is fewer visitors or fewer of them buying.",
+    "store_conversion_rate": "Look at the branch and staff tables to see who slipped.",
+    "support_chat_conversion": "Check how the chats are followed up.",
 }
 
 
 def _v(k: dict, v: float | None) -> str:
-    return fmt_value(v, k["format"]) if v is not None else "no data"
+    return fmt_plain(v, k["format"]) if v is not None else "no data"
 
 
 def _area(dept_name: str) -> str | None:
@@ -61,29 +70,8 @@ def _area(dept_name: str) -> str | None:
     return None
 
 
-def _signed(p: float) -> str:
-    return f"{'+' if p > 0 else '−'}{abs(p):.1f}%"
-
-
-def record_text(k: dict, b: int, months_full: list[str]) -> str | None:
-    """'best month since May 2026' / 'lowest since March 2026' / 'best month on record' for month b.
-    A high is "best month" for higher-is-better KPIs, else "highest"; a low is "best month" for
-    lower-is-better KPIs, else "lowest". Only when the record reaches back RECORD_MIN+ months."""
-    cur = period_value(k, b, b)["value"]
-    if cur is None:
-        return None
-    have = [(j, period_value(k, j, j)["value"]) for j in range(b - 1, -1, -1)]
-    have = [(j, v) for j, v in have if v is not None]
-    if len(have) < RECORD_MIN:
-        return None
-    for high in (True, False):
-        beaten = next((j for j, v in have if (v >= cur if high else v <= cur)), None)
-        if beaten is not None and b - beaten <= RECORD_MIN:
-            continue
-        good = k["dir"] == ("higher" if high else "lower")
-        word = "best month" if good else ("highest" if high else "lowest")
-        return f"{word} on record" if beaten is None else f"{word} since {months_full[beaten]}"
-    return None
+def _cap(s: str) -> str:
+    return s[:1].upper() + s[1:]
 
 
 # ---------- the context everything is phrased in ----------
@@ -97,64 +85,97 @@ class Ctx:
         rng = res.get("compare_range")
         self.rng = rng if rng and 0 <= rng[0] <= rng[1] < len(mf) else None
         self.base_label = None          # "October" / "November 2025" / "Aug 26–Oct 26"
-        self.base_month = None          # index, when the compare period is one month
+        self.base_full = None           # "October 2026"
+        self.base_month = None          # index, when the comparison is one month
         if self.rng:
             j0, j1 = self.rng
             if j0 == j1:
                 self.base_month = j0
                 same_year = mf[j0].split()[-1] == mf[b].split()[-1]
                 self.base_label = mf[j0].split()[0] if same_year else mf[j0]
+                self.base_full = mf[j0]
             else:
                 ms = data.get("months") or mf
-                self.base_label = f"{ms[j0]}–{ms[j1]}"
+                self.base_label = self.base_full = f"{ms[j0]}–{ms[j1]}"
+
+    def compare(self, k: dict, r: dict) -> str | None:
+        """'lower than October (1,778)' / 'about the same as October (1,778)' / 'more than October (68)'."""
+        if r["base"] is None or r["value"] is None or not self.base_label:
+            return None
+        base = f"{self.base_label} ({_v(k, r['base'])})"
+        if r["state"] in ("steady", "same"):
+            return f"{'the same as' if k['dir'] == 'neutral' else 'about the same as'} {base}"
+        up = r["value"] > r["base"]
+        if k["dir"] == "neutral":
+            return f"{'more' if up else 'less'} than {base}"
+        return f"{'higher' if up else 'lower'} than {base}"
 
     def change(self, k: dict, r: dict) -> str | None:
-        """'down 32.3% from October's ₹1,23,93,531'."""
+        """'down 32.3% from October's ₹1.24 crore' (no judgement)."""
         p, base = r["delta_pct"], r["base"]
         if p is None or base is None or not self.base_label:
             return None
+        of = f"{self.base_label}'s {_v(k, base)}" if self.base_month is not None else f"{_v(k, base)} in {self.base_label}"
         if abs(p) < MOVE_MIN:
-            return f"unchanged from {self._of(k, base)}"
-        return f"{'up' if p > 0 else 'down'} {abs(p):.1f}% from {self._of(k, base)}"
-
-    def _of(self, k: dict, base: float) -> str:
-        if self.base_month is not None:
-            return f"{self.base_label}'s {_v(k, base)}"
-        return f"{_v(k, base)} in {self.base_label}"
+            return f"unchanged from {of}"
+        return f"{'up' if p > 0 else 'down'} {abs(p):.1f}% from {of}"
 
     def moved(self, k: dict, r: dict) -> str:
-        """Plain direction, no judgement: 'Ad spend rose 154.3% to ₹2,74,013' (neutral-safe)."""
+        """Plain direction, no judgement: 'Ad spend rose 154.3% to ₹2.7 lakh' (safe for neutral numbers)."""
         p = r["delta_pct"]
         if abs(p) < MOVE_MIN:
             return f"{k['name']} was unchanged at {_v(k, r['value'])}"
         return f"{k['name']} {'rose' if p > 0 else 'fell'} {abs(p):.1f}% to {_v(k, r['value'])}"
 
-    def record(self, k: dict) -> str | None:
-        return record_text(k, self.b, self.data["months_full"]) if self.res["from"] == self.res["to"] else None
+
+def six_text(r: dict, b: int | None = None, months_full: list[str] | None = None) -> str | None:
+    """'highest in 6 months' / 'highest since May 2026' / 'first month of data' (fitted to the
+    number's history, analysis.period.history_words), lower case for a sentence."""
+    if b is None or months_full is None:          # no month context: the plain six-month words
+        six = r.get("six")
+        if six and (six["at_high"] or six["at_low"]):
+            return f"{'highest' if six['at_high'] else 'lowest'} in {SIX} months"
+        return None
+    w = history_words(r, b, months_full)
+    return w[0].lower() + w[1:] if w else None
 
 
-def usual_phrase(k: dict, r: dict) -> str:
-    """'below its usual level of 1,465 (−22.7%)' / 'at its usual level of 1,465 (+1.2%)'."""
-    gap = r["vs_usual"]
-    where = ("at" if r["state"] == "steady" else "above" if gap > 0 else "below")
-    return f"{where} its usual level of {_v(k, r['usual'])} ({_signed(gap)})"
+def run_text(r: dict) -> str | None:
+    """'rising for 3 months' / 'falling for 2 months' (the way the value itself went)."""
+    m = r.get("momentum")
+    if not m:
+        return None
+    return f"{'rising' if m['moves'] == 'up' else 'falling'} for {m['months']} months"
+
+
+def line(ctx: Ctx, k: dict, r: dict) -> str:
+    """'Walk-ins: 1,132, lower than October (1,778); lowest in 6 months; falling for 2 months.'"""
+    text = f"{k['name']}: {_v(k, r['value'])}"
+    extra = [e for e in (ctx.compare(k, r), six_text(r, ctx.b, ctx.data['months_full']) if not k.get('housekeeping') else None,
+                              run_text(r)) if e]
+    if extra:
+        text += ", " + extra[0] + "".join(f"; {e}" for e in extra[1:])
+    return text + "."
 
 
 # ---------- housekeeping ----------
-# (key, title, who acts), in the order they are shown; empty groups are left out.
+# (key, title, who acts, shown under "Data to fix"), in the order they are shown; empty groups are left out.
 HK_GROUPS = (
-    ("action", "Fix in the source data (Alert report)", "store manager"),
-    ("confirm", "Confirm against Power BI", "report owner"),
-    ("history", "Not enough history yet", "FYI"),
-    ("settle", "Not settled yet", "FYI"),
-    ("no_data", "No data this month", "FYI"),
-    ("errors", "Source errors – fix in Power BI", "report owner"),
-    ("no_source", "No Power BI source yet", "FYI"),
+    ("action", "Fix in the store records (Alert report)", "store manager", True),
+    ("notes", "Good to know", "FYI", True),
+    ("confirm", "To confirm against Power BI", "report owner", True),
+    ("errors", "Problem reading the data – fix in Power BI", "report owner", True),
+    ("no_base", "Nothing to compare with", "FYI", False),
+    ("settle", "Too early to judge", "FYI", False),
+    ("no_data", "No data this month", "FYI", False),
+    ("no_source", "No data source yet", "FYI", False),
 )
+FIX_HINT = {"action": "fix in the store records", "confirm": "to confirm against Power BI",
+            "errors": "fix in Power BI", "notes": None}
 
 
 def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, str | None] | None:
-    """(group key, detail or None) for a KPI that needs housekeeping; None when it doesn't."""
+    """(group key, detail or None) for a number that needs housekeeping; None when it doesn't."""
     s = r["state"]
     if s == "no_source":
         return "no_source", None
@@ -162,7 +183,7 @@ def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, st
         msg = str(k.get("error") or "").strip().rstrip(".")
         return "errors", msg[:80] or None
     if s == "to_confirm":
-        return "confirm", (k.get("note") or "")[:120] or None
+        return "confirm", _v(k, r["value"]) if r["value"] is not None else None
     if s == "info":
         return None
     if s == "action":
@@ -174,199 +195,187 @@ def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, st
     if r["value"] is None:
         return "no_data", None
     if s == "not_settled":
-        return "settle", "latest month still open"
-    if s == "no_usual":
-        return "history", f"{r['usual_have']} of the 3 months before have data"
+        return "settle", "this month's figures are still coming in"
+    if s == "no_base":
+        label = ctx.base_label if ctx and ctx.base_label else "the comparison month"
+        return "no_base", f"no data for {label}"
     return None
 
 
 def _groups(items: list[tuple[str, str]], owners: dict[str, str] | None = None) -> list[dict]:
-    """[(group key, text)] -> [{title, owner, count, items}] in HK_GROUPS order, empty groups left out."""
+    """[(group key, text)] -> [{key, title, owner, count, items}] in HK_GROUPS order, empty groups left out."""
     out = []
-    for key, title, owner in HK_GROUPS:
+    for key, title, owner, _ in HK_GROUPS:
         xs = [text for g, text in items if g == key]
         if xs:
-            out.append({"title": title, "owner": (owners or {}).get(key, owner), "count": len(xs), "items": xs})
+            out.append({"key": key, "title": title, "owner": (owners or {}).get(key, owner),
+                        "count": len(xs), "items": xs})
+    return out
+
+
+def _to_fix(items: list[tuple[str, str]]) -> list[str]:
+    """The housekeeping items someone has to act on, as 'Data to fix' lines."""
+    out = []
+    for key, _, _, shown in HK_GROUPS:
+        if not shown:
+            continue
+        for g, text in items:
+            if g == key:
+                hint = FIX_HINT[key]
+                out.append(f"{text} – {hint}." if hint else (text if text.endswith(".") else text + "."))
     return out
 
 
 # ---------- build ----------
 def build_feedback(data: dict, res: dict) -> dict:
     ctx = Ctx(data, res)
-    rows = []                         # every visible KPI: dict(d, rd, k, r, area, hk, judged)
+    rows = []                         # every visible number: dict(d, k, r, area, hk)
     hk_all, hk_by_dept = [], {}       # (group key, text)
     for d, rd in zip(data["depts"], res["depts"]):
         mine = hk_by_dept[d["name"]] = []
         if d.get("error"):
             text = f"the Power BI report could not be read ({str(d['error'])[:80]})"
-            hk_all.append(("errors", f"{d['name']}: {text}"))
-            mine.append(("errors", text[0].upper() + text[1:]))
+            hk_all.append(("errors", f"{d['name']} · {text}"))
+            mine.append(("errors", _cap(text)))
         for k, r in zip(d["kpis"], rd["kpis"]):
             if k.get("hidden"):
                 continue
             hk = housekeeping_item(k, r, ctx)
-            rows.append({"d": d, "rd": rd, "k": k, "r": r, "area": _area(d["name"]),
-                         "hk": bool(hk), "judged": r["state"] in JUDGED})
+            rows.append({"d": d, "k": k, "r": r, "area": _area(d["name"]), "hk": bool(hk)})
             if hk:
                 group, detail = hk
                 tail = f": {detail}" if detail else ""
                 hk_all.append((group, f"{d['name']} · {k['name']}{tail}"))
                 mine.append((group, f"{k['name']}{tail}"))
+    for n in data.get("notices") or []:          # e.g. Banjara Hills' missing orders, not counted
+        hk_all.append(("notes", f"{n['dept']} · {n['text']}"))
+        hk_by_dept.setdefault(n["dept"], []).append(("notes", n["text"]))
     owners = {"action": next((d.get("owner") for d in data["depts"]
                               if any(k.get("housekeeping") for k in d["kpis"])), None) or "store manager"}
-    housekeeping = _groups(hk_all, owners)
 
-    def usable(area: str, key: str) -> dict | None:
-        """A KPI whose change may be described (insights): not a data problem, has a change."""
-        for x in rows:
-            if x["area"] == area and x["k"].get("key") == key and not x["hk"] and not x["k"].get("info") \
-                    and x["r"]["value"] is not None and x["r"]["delta_pct"] is not None:
-                return x
-        return None
+    def gain(x: dict) -> float:       # signed change, positive = better
+        return x["r"]["better"] or 0
 
-    def mv(x: dict) -> str:
-        return ctx.moved(x["k"], x["r"])
+    def head_first(x: dict) -> bool:
+        return not x["k"].get("headline")
 
-    def sign(x: dict) -> int:
-        p = x["r"]["delta_pct"]
-        return 0 if abs(p) < MOVE_MIN else (1 if p > 0 else -1)
+    def action(x: dict) -> str:
+        k, owner = x["k"], x["d"].get("owner") or "department head"
+        text = (k.get("action") or "").strip() or ASK.get(k.get("key"), "").format(owner=owner)
+        if not text:
+            since = f" since {ctx.base_label}" if ctx.base_label else ""
+            text = f"Ask the {owner} what changed{since}."
+        return text
 
-    def joiner(x: dict, y: dict) -> str:
-        return " and " if sign(x) == sign(y) else " while "
+    better = [x for x in rows if x["r"]["state"] == "better"]
+    worse = [x for x in rows if x["r"]["state"] == "worse"]
+    went_well = [f"{x['d']['name']} · {line(ctx, x['k'], x['r'])}" for x in sorted(better, key=gain, reverse=True)]
+    needs_work = [{"text": f"{x['d']['name']} · {line(ctx, x['k'], x['r'])}", "action": action(x)}
+                  for x in sorted(worse, key=gain)]
 
-    def kpi_line(x: dict) -> str:
-        k, r = x["k"], x["r"]
-        text = f"{k['name']} {_v(k, r['value'])}, {usual_phrase(k, r)}"
-        extra = [e for e in (ctx.record(k), ctx.change(k, r)) if e]
-        return text + (f"; {'; '.join(extra)}." if extra else ".")
-
-    def gap(x: dict) -> float:      # vs usual, signed so that negative = worse
-        g = x["r"]["vs_usual"] or 0
-        return -g if x["k"]["dir"] == "lower" else g
-
-    # ---- cross-department insights (each fires only when its numbers exist) ----
-    insights, stories = [], {}
     store = store_insights(data, res, ctx.base_label)
-    if ctx.base_label:
-        on = f" (change vs {ctx.base_label})"
-        ad, leads, cpl = (usable("social", n) for n in ("social_ad_spend", "social_leads", "social_cost_per_lead"))
-        if ad and leads:
-            text = mv(ad) + joiner(ad, leads) + mv(leads)
-            if cpl:
-                text += f"; {mv(cpl)}"
-            insights.append(f"Spend vs results{on}: {text}.")
-            stories["social"] = f"Social: {mv(ad)}{joiner(ad, leads)}{mv(leads)}."
-        reach = usable("social", "social_paid_reach")
-        if reach and leads:
-            insights.append(f"Reach vs leads{on}: {mv(reach)}{joiner(reach, leads)}{mv(leads)}.")
-        chats = usable("support", "support_chats")
-        outcome = [x for x in (usable("support", "support_chat_conversion"), usable("support", "support_reply_minutes")) if x]
-        if chats and outcome:
-            insights.append(f"Support load vs outcome{on}: {mv(chats)}; " + " and ".join(mv(x) for x in outcome) + ".")
-            stories["support"] = f"Support: {mv(chats)}{joiner(chats, outcome[0])}{mv(outcome[0])}."
-        wi, sales = usable("store", "store_walkins"), usable("store", "store_sales")
-        if wi and sales and leads:
-            insights.append(f"Ads vs store footfall{on}: {mv(leads)}{joiner(leads, wi)}{mv(wi)}; {mv(sales)}.")
-    insights += [f"Store: {line}" for line in store["lines"]]
-    if store["lines"]:
-        stories["store"] = f"Store: {store['lines'][0]}"
-    worst = sorted((x for x in rows if x["r"]["state"] == "worse"), key=gap)
-    if worst:
-        x = worst[0]
-        insights.append(f"Furthest from its usual level, the wrong way: {x['d']['name']} · {x['k']['name']} "
-                        f"{_v(x['k'], x['r']['value'])} vs a usual {_v(x['k'], x['r']['usual'])} ({_signed(x['r']['vs_usual'])}).")
+    sections = {}
+    for d in data["depts"]:
+        mine = [x for x in rows if x["d"] is d]
+        sec = {
+            "went_well": [line(ctx, x["k"], x["r"]) for x in
+                          sorted((x for x in mine if x["r"]["state"] == "better"), key=lambda x: (head_first(x), -gain(x)))],
+            "needs_work": [{"text": line(ctx, x["k"], x["r"]), "action": action(x)} for x in
+                           sorted((x for x in mine if x["r"]["state"] == "worse"), key=lambda x: (head_first(x), gain(x)))],
+            "data_to_fix": _to_fix(hk_by_dept.get(d["name"], [])),
+            "housekeeping": _groups(hk_by_dept.get(d["name"], []), owners),
+        }
+        if store["lines"] and _area(d["name"]) == "store":
+            sec["notes"] = list(store["lines"])
+        sections[d["name"]] = sec
 
-    # ---- priorities (Worse, biggest gap first) and wins (Better) ----
-    def item(x: dict) -> str:
-        k, r = x["k"], x["r"]
-        ch = ctx.change(k, r)
-        rec = ctx.record(k)
-        return (f"{x['d']['name']} · {k['name']} · {_v(k, r['value'])} vs usual {_v(k, r['usual'])} "
-                f"({_signed(r['vs_usual'])})" + (f" · {rec}" if rec else "") + (f" · {ch}" if ch else ""))
-    priorities = [item(x) for x in worst]
-    wins = [item(x) for x in sorted((x for x in rows if x["r"]["state"] == "better"), key=gap, reverse=True)]
-    groups = [{"title": "Worse than usual", "items": priorities}] if priorities else []
-
-    # ---- departments ----
-    sections, plan = {}, []
-    for d, rd in zip(data["depts"], res["depts"]):
-        sm = rd["summary"]
-        if sm["judged"]:
-            few = f" (only {sm['judged']} KPI{'' if sm['judged'] == 1 else 's'} judged)" if sm["few"] else ""
-            line = f"{summary_text(sm)}: {sm['verdict']}{few}."
-        else:
-            line = "Not judged yet: not enough history."
-        mine = [x for x in rows if x["d"] is d and x["judged"]]
-        key_first = lambda x: not x["k"].get("priority")  # noqa: E731
-        well = [kpi_line(x) for x in sorted((x for x in mine if x["r"]["state"] == "better"), key=key_first)]
-        attention_rows = sorted((x for x in mine if x["r"]["state"] == "worse"), key=lambda x: (key_first(x), gap(x)))
-        attention = [kpi_line(x) for x in attention_rows]
-        owner = d.get("owner") or "the department owner"
-        recs = []
-        for x in attention_rows:
-            recs.append(_recommendation(x, owner, usable, ctx))
-            k, r = x["k"], x["r"]
-            plan.append({"priority": "High" if gap(x) <= -HIGH_GAP else "Medium", "department": d["name"],
-                         "action": f"Investigate {k['name']}: {_v(k, r['value'])} vs a usual {_v(k, r['usual'])} "
-                                   f"({_signed(r['vs_usual'])}).",
-                         "owner": d.get("owner") or ""})
-        sections[d["name"]] = {"summary": line, "went_well": well, "needs_attention": attention,
-                               "recommendations": recs, "housekeeping": _groups(hk_by_dept[d["name"]], owners)}
-    plan.sort(key=lambda a: a["priority"] != "High")
-
-    summary = _summary(ctx, rows, stories, sections, len(hk_all), gap)
-    return {"source": "rules", "period": ctx.period, "overall_summary": summary,
-            "top_priorities": priorities, "priority_groups": groups, "wins": wins,
-            "cross_department_insights": insights, "action_plan": plan, "sections": sections,
-            "housekeeping": housekeeping}
+    quick = _in_30_seconds(ctx, rows)
+    return {"format": FORMAT, "source": "rules", "period": ctx.period, "compared_with": ctx.base_full,
+            "in_30_seconds": quick, "overall_summary": " ".join(quick),
+            "went_well": went_well, "needs_work": needs_work, "data_to_fix": _to_fix(hk_all),
+            "sections": sections, "housekeeping": _groups(hk_all, owners)}
 
 
-def _and(xs: list[str]) -> str:
-    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
+def _find(rows: list[dict], key: str) -> dict | None:
+    return next((x for x in rows if x["k"].get("key") == key and x["r"]["value"] is not None), None)
 
 
-def _recommendation(x: dict, owner: str, usable, ctx: Ctx) -> str:
-    """One question-style line per Worse KPI: the gap to its usual level, related numbers, the owner."""
-    k, r = x["k"], x["r"]
-    head = f"{k['name']} {_v(k, r['value'])} vs a usual {_v(k, r['usual'])} ({_signed(r['vs_usual'])})"
-    rel, ask = RELATED.get(k.get("key"), ((), None))
-    related = [y for y in (usable(x["area"], n) for n in rel) if y]
-    if ask and related and len(related) == len(rel) and ctx.base_label:
-        parts = [f"{y['k']['name']} {_signed(y['r']['delta_pct'])} vs {ctx.base_label}" for y in related]
-        return f"{head}, with {_and(parts)}: {ask} with {owner}."
-    if ask:
-        return f"{head}: {ask} with {owner}."
-    since = f" since {ctx.base_label}" if ctx.base_label else ""
-    return f"{head}: what changed{since}? Review with {owner}."
+def _judged(x: dict | None) -> bool:
+    return bool(x) and x["r"]["state"] in JUDGED and x["r"]["base"] is not None
 
 
-def _summary(ctx: Ctx, rows: list[dict], stories: dict, sections: dict, n_hk: int, gap) -> str:
+def _usable(rows: list[dict], area: str, key: str) -> dict | None:
+    """A number whose change may be described: not a data problem, has a change."""
+    for x in rows:
+        if x["area"] == area and x["k"].get("key") == key and not x["hk"] and not x["k"].get("info") \
+                and x["r"]["value"] is not None and x["r"]["delta_pct"] is not None:
+            return x
+    return None
+
+
+def _in_30_seconds(ctx: Ctx, rows: list[dict]) -> list[str]:
+    """3-5 plain sentences: the overall picture, why (Store footfall vs buying, other links), the
+    biggest moves of headline numbers elsewhere, and the records to fix."""
     sm = ctx.res["summary"]
-    n_depts = len(sections)
-    if sm["judged"]:
-        out = [f"{ctx.period}: across {n_depts} department{'' if n_depts == 1 else 's'}, {sm['better']} "
-               f"{'KPI is' if sm['better'] == 1 else 'KPIs are'} better than usual, {sm['steady']} steady and "
-               f"{sm['worse']} worse ({sm['verdict'].lower()})."]
+    out = []
+    if sm["judged"] and ctx.base_full:
+        out.append(f"{ctx.period} compared with {ctx.base_full}: {sm['better']} better, {sm['steady']} about the "
+                   f"same and {sm['worse']} worse ({sm['verdict'][0].lower() + sm['verdict'][1:]}).")
     else:
-        out = [f"{ctx.period}: nothing can be judged yet because there isn't enough history."]
-    for key, _, _ in AREAS:
-        if key in stories:
-            out.append(stories[key])
+        out.append(f"{ctx.period}: there is no earlier month with data to compare with.")
+    taken = set()
+    # Store: fewer / more visitors and how many of them bought
+    wi, cr = _find(rows, "store_walkins"), _find(rows, "store_conversion_rate")
+    if _judged(wi) and _judged(cr):
+        w_up, c_up = wi["r"]["value"] > wi["r"]["base"], cr["r"]["value"] > cr["r"]["base"]
+        mark = six_text(wi["r"], ctx.b, ctx.data["months_full"])
+        visits = (f"{'More' if w_up else 'Fewer'} people visited the stores ({_v(wi['k'], wi['r']['value'])} against "
+                  f"{_v(wi['k'], wi['r']['base'])} in {ctx.base_label}{'; ' + mark if mark else ''})")
+        now, then = round(cr["r"]["value"] * 100), round(cr["r"]["base"] * 100)
+        if cr["r"]["state"] == "steady":
+            buy, joiner = f"about as many of them bought ({now} of every 100)", "and"
+        else:
+            buy = f"{'more' if c_up else 'fewer'} of them bought: {now} of every 100, against {then} in {ctx.base_label}"
+            joiner = "and" if w_up == c_up else "but"
+        sales = _find(rows, "store_sales")
+        tail = f" Store sales were {_v(sales['k'], sales['r']['value'])}, {ctx.compare(sales['k'], sales['r'])}." \
+            if _judged(sales) else ""
+        out.append(f"{visits}, {joiner} {buy}.{tail}")
+        taken.add("store")
+    # Social: spend and what it brought; Support: chats and results
+    if ctx.base_label:
+        ad, leads = _usable(rows, "social", "social_ad_spend"), _usable(rows, "social", "social_leads")
+        if ad and leads:
+            same = (ad["r"]["delta_pct"] > 0) == (leads["r"]["delta_pct"] > 0)
+            out.append(f"Social media: {ctx.moved(ad['k'], ad['r'])}{' and ' if same else ' while '}"
+                       f"{ctx.moved(leads['k'], leads['r'])} compared with {ctx.base_label}.")
+            taken.add("social")
+        chats, conv = _usable(rows, "support", "support_chats"), _usable(rows, "support", "support_chat_conversion")
+        if chats and conv and len(out) < MAX_30S - 1:
+            out.append(f"Customer support: {ctx.moved(chats['k'], chats['r'])} and "
+                       f"{ctx.moved(conv['k'], conv['r'])} compared with {ctx.base_label}.")
+            taken.add("support")
+    # the biggest move among the other departments' headline numbers
+    moves = sorted((x for x in rows if x["k"].get("headline") and x["r"]["state"] in ("better", "worse")
+                    and x["area"] not in taken), key=lambda x: -abs(x["r"]["better"] or 0))
+    seen = set()
+    for x in moves:
+        if len(out) >= MAX_30S - 1:
+            break
+        if x["d"]["name"] in seen:
             continue
-        bits = []
-        for name in sections:
-            if _area(name) != key:
-                continue
-            mine = sorted((x for x in rows if x["d"]["name"] == name and x["r"]["state"] == "worse"), key=gap)
-            if mine:
-                x = mine[0]
-                bits.append(f"{name}: {x['k']['name']} is worse than usual ({_v(x['k'], x['r']['value'])} vs a usual "
-                            f"{_v(x['k'], x['r']['usual'])})")
-        if bits:
-            out.append("; ".join(bits) + ".")
-    if n_hk:
-        out.append(f"{n_hk} item{'' if n_hk == 1 else 's'} {'is' if n_hk == 1 else 'are'} listed under Data housekeeping.")
-    return " ".join(out[:6])
+        seen.add(x["d"]["name"])
+        k, r = x["k"], x["r"]
+        out.append(f"{x['d']['name']}: {k['name']} was {r['state']} at {_v(k, r['value'])}, {ctx.compare(k, r)}.")
+    # records to fix
+    awaiting = _find(rows, "store_missing_awaiting_reason")
+    missing = _find(rows, "store_orders_missing_in_pos")
+    if missing and missing["r"]["value"]:
+        text = f"{_v(missing['k'], missing['r']['value'])} store orders are missing from the billing system"
+        if awaiting and awaiting["r"]["value"]:
+            text += f"; {_v(awaiting['k'], awaiting['r']['value'])} of them still have no reason written"
+        out.append(text + ".")
+    return out[:MAX_30S]
 
 
 # kept for callers that label states

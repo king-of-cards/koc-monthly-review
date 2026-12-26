@@ -6,7 +6,7 @@ aggregate tables). Each rule fires only when its numbers exist. Staff are never 
 
   footfall vs conversion  walk-ins and conversion rate vs the compare period: fewer walk-ins but higher
                           conversion -> a footfall problem, not selling (and the other three cases)
-  budget captured         budget captured % vs the compare period and its usual level
+  budget captured         budget captured % vs the compare period
   branch gaps             best / weakest branch conversion (branches with enough walk-ins), and the
                           biggest mover in store sales vs the compare period
   lead sources            the lead source that converts best / worst (enough walk-ins)
@@ -16,7 +16,7 @@ aggregate tables). Each rule fires only when its numbers exist. Staff are never 
 """
 from __future__ import annotations
 
-from ..powerbi.fetch import fmt_value
+from ..powerbi.fetch import fmt_plain, fmt_value
 from .period import segment_period
 
 MOVE = 1.0        # a change under 1% counts as flat for these rules
@@ -47,7 +47,7 @@ def _usable(x: tuple[dict, dict] | None) -> bool:
 
 
 def _v(k: dict, v: float | None) -> str:
-    return fmt_value(v, k["format"]) if v is not None else "no data"
+    return fmt_plain(v, k["format"]) if v is not None else "no data"
 
 
 def _n(v: float | None) -> str | None:
@@ -83,7 +83,7 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
     a, b = res["from"], res["to"]
     rng = res.get("compare_range")
     rng = rng if rng and rng[0] >= 0 else None
-    since = f" vs {base_label}" if base_label else ""
+    since = f" compared with {base_label}" if base_label else ""
     lines: list[str] = []
     facts: dict = {}
     get = lambda key: _find(data, res, key)  # noqa: E731
@@ -97,17 +97,17 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
                 f"{abs(wr['delta_pct']):.1f}% to {_v(wk, wr['value'])}" if w else f"walk-ins held at {_v(wk, wr['value'])}")
         conv = f"conversion rate {_v(ck, crr['base'])} → {_v(ck, crr['value'])}"
         if w < 0 and c > 0:
-            text = f"Fewer walk-ins but higher conversion{since}: {walk}, {conv}. A footfall problem, not a selling one."
+            text = f"Fewer visitors, but more of them bought{since}: {walk}, {conv}. The issue is getting people into the stores, not selling to them."
         elif w > 0 and c < 0:
-            text = f"More walk-ins but lower conversion{since}: {walk}, {conv}. The stores turned fewer visitors into orders: a selling question, not footfall."
+            text = f"More visitors, but fewer of them bought{since}: {walk}, {conv}. The stores turned fewer visitors into orders: look at selling, not at bringing people in."
         elif w < 0 and c < 0:
-            text = f"Walk-ins and conversion both fell{since}: {walk}, {conv}. Both footfall and selling need a look."
+            text = f"Fewer visitors, and fewer of them bought{since}: {walk}, {conv}. Both bringing people in and selling need a look."
         elif w > 0 and c > 0:
-            text = f"Walk-ins and conversion both rose{since}: {walk}, {conv}."
+            text = f"More visitors, and more of them bought{since}: {walk}, {conv}."
         elif w == 0 and c:
-            text = f"Footfall flat, conversion {'up' if c > 0 else 'down'}{since}: {walk}, {conv}."
+            text = f"About as many visitors, and {'more' if c > 0 else 'fewer'} of them bought{since}: {walk}, {conv}."
         elif c == 0 and w:
-            text = f"Conversion flat, {walk}{since} ({conv}): sales follow footfall."
+            text = f"The same share of visitors bought, {walk}{since} ({conv}): sales follow the number of visitors."
         else:
             text = None
         if text:
@@ -122,8 +122,6 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
         if r["base"] is not None and base_label:
             parts.append(f"{'up' if r['value'] > r['base'] else 'down' if r['value'] < r['base'] else 'unchanged'} "
                          f"from {_v(k, r['base'])} in {base_label}")
-        if r["usual"] is not None:
-            parts.append(f"usual level {_v(k, r['usual'])}")
         lines.append(", ".join(parts) + " (budget won ÷ the budget walk-ins gave).")
 
     # ---- branches
@@ -143,8 +141,8 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
             if moves:
                 r, p = max(moves, key=lambda m: abs(m[0]["store_sales"] - m[1]["store_sales"]))
                 ch = (r["store_sales"] - p["store_sales"]) / abs(p["store_sales"]) * 100
-                lines.append(f"Biggest branch move in store sales{since}: {r['key']} {fmt_value(r['store_sales'], 'currency')} "
-                             f"({'up' if ch > 0 else 'down'} {abs(ch):.1f}% from {fmt_value(p['store_sales'], 'currency')}).")
+                lines.append(f"Biggest branch move in store sales{since}: {r['key']} {fmt_plain(r['store_sales'], 'currency')} "
+                             f"({'up' if ch > 0 else 'down'} {abs(ch):.1f}% from {fmt_plain(p['store_sales'], 'currency')}).")
         facts["branches"] = [{"branch": r["key"], "walk_ins": _n(r.get("walkins")),
                               "customers_who_ordered": _n(r.get("customers_ordered")),
                               "conversion_rate": fmt_value(r["conversion_rate"], "percent") if r.get("conversion_rate") is not None else None,
@@ -178,9 +176,8 @@ def store_insights(data: dict, res: dict, base_label: str | None = None) -> dict
     # ---- follow-up backlog
     carts, wait, todo = get("store_carts"), get("store_carts_awaiting"), get("store_carts_to_contact")
     if _usable(carts) and _usable(wait) and carts[1]["value"]:
-        share = wait[1]["value"] / carts[1]["value"] * 100
         text = (f"Follow-up backlog: {_v(wait[0], wait[1]['value'])} of {_v(carts[0], carts[1]['value'])} abandoned "
-                f"online carts ({share:.0f}%) still await a reply")
+                f"online carts still await a reply")
         if _usable(todo):
             text += f"; {_v(todo[0], todo[1]['value'])} have not been contacted at all"
         lines.append(text + ".")

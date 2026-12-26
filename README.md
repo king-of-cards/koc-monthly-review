@@ -2,7 +2,8 @@
 
 Automated monthly performance review for King of Cards. Every month it pulls KPIs from
 the 8 Power BI reports in **Internal Reports**, compares every KPI with the store's own
-history (its usual level, last month, its best and lowest month), calls it Better / Steady / Worse,
+history (last month by default, its highest and lowest month of the last 6), calls it Better /
+About the same / Worse,
 writes feedback, and emails management one interactive dashboard plus a PDF-ready report.
 There are no targets.
 
@@ -22,7 +23,7 @@ backend/                 Python pipeline
   config/kpis.yaml       KPIs, owners, Power BI measures, tables (no code changes needed)
   src/koc_review/
     powerbi/             Step 1  fetch data (auth, DAX queries, discovery)
-    analysis/            Steps 2-4  any From-To period: combine months, usual level, trend words,
+    analysis/            Steps 2-4  any From-To period: combine months, comparison, trend words,
                          Store Sales insights (store.py)
     feedback/            Step 5  rule-based + AI feedback
     render/              fill the dashboard template with the month's data
@@ -109,25 +110,61 @@ MISMATCH there and in the run log.
 - A period is any From-To range of months. Months combine per KPI (`combine` in kpis.yaml):
   sum, average, ratio (sum of numerators / sum of denominators) or last. Months without data
   are skipped, never counted as 0; a period with no data shows "no data".
-- **Usual level** = the average of the 3 months before the period (ratios recomputed from their
-  parts). With fewer than 2 of those months there is no usual level ("Not enough history").
-- **Better / Steady / Worse** vs the usual level, using the KPI's direction. Steady = within ±5%
-  (`steady_pct` per KPI; 25% for small-volume KPIs). Neutral KPIs show **Up / Down** in grey, never
-  Better / Worse.
-- **Momentum** ▲ / ▼ = moved the better / worse way 2+ months in a row. Each KPI also shows last
-  month (or the chosen comparison: previous period, same period last year, custom range) with the
-  % change, and its highest and lowest month in the last 6 months.
-- Department summary "Better 4 · Steady 2 · Worse 3" plus a one-line verdict from the counts; the
-  same overall. Fewer than 3 judged KPIs is tagged **Few KPIs**.
+- There are **no averages**. Every number is compared with one other month: **last month** by
+  default, or the same month last year (only when it has data), or any chosen earlier month
+  (ratios recomputed from their parts). Without data for that month: "Nothing to compare with".
+- **Better / About the same / Worse** vs that month, using the KPI's direction (lower-is-better:
+  fewer = Better). About the same = within ±5% (`steady_pct` per KPI; 25% for small-volume KPIs).
+  Neutral KPIs (Shipments, Ad spend) show only **More than / Less than / Same as October** in grey.
+- Context: ▲ / ▼ % change, "Highest / Lowest in 6 months", "Rising / Falling for N months" (2+
+  moves the same way) and "Same month last year: X" when that month has data.
+- Department summary "4 better · 2 about the same · 3 worse" plus a one-line verdict from the
+  counts; the same overall. Fewer than 3 judged KPIs is tagged **Few KPIs**.
 - Not judged: KPIs marked `confirm`, `info_only`, `hidden`, `unavailable`, `judged: false`, with a
   `source_error`, without data or history; months not settled yet (`settle_months`). Data
   housekeeping KPIs (Alert report items) are action items, never trends.
-- Priorities = the Worse KPIs, biggest gap first; wins = the Better KPIs.
+- Feedback (format 3): "<Month> in 30 seconds", then ✅ What went well (Better, biggest change
+  first) · ⚠️ What needs work (Worse, each with an action) · 🧹 Data to fix (records, numbers to
+  confirm, read errors, notes), for the company and per department. No item limits; a number is in
+  one list only.
 
-### History schema 2
+### Strictly one month, in plain words (from `feature/simple-ui`)
 
-`kpi_values` gained `kpi_key`, `usual`, `vs_usual` and `basis` ('usual'; rows from before have
-'target' and keep their old target / status / points columns). New table `dept_summary` (run, dept,
+- Every number is filtered to its month. Counts that depend on a status (production jobs completed,
+  in progress, cancelled; turnaround steps) use the status at the month's end
+  (`before_month_end` / `from_month_end` filter ops), not today's. HR headcount uses the month's own
+  record (`Employee Master Data[Status]`), not today's status.
+- Snapshot numbers (`date_filter: snapshot`, today's value) are recorded only when the run is within 3
+  days of the month's end; later they are left out with a warning (run log: "Left out ...").
+- A details block with no data for the report month shows "No November 2026 data" and is listed in
+  the run log ("Blocks hidden for no ... data"). `tests/test_render_month.py` renders the page with a
+  marker month after the report month and fails if anything changes.
+- The page and the email are written for managers. At the top of the page: the **Month** dropdown
+  (report month by default, any earlier month with data) and **Compare with** (Last month, Same month
+  last year – disabled without data – or any earlier month). All 25 fetched months are embedded, so
+  both recompute everything at once (numbers, ▲/▼ %, colours, 6-month high / low, counts, tables);
+  every section header and the print view name the selection. Then the written feedback (stored for
+  the selected month in `output/history/<month>.json` when that month was run, else "No written
+  feedback for <month>"; it always compares with the month before, which the page says when another
+  comparison is picked), then one card per department: its three lists, 3-5 headline numbers
+  ("Lower than October (1,778) ▼ 36.3%", a 6-month mini chart, what to do when worse), and "See
+  details". The AI and the rules follow `PLAIN_RULES` (feedback/rules.py); the AI answer is rejected
+  if it says "average" (outside a number's name), "usual level", "3-month", "baseline", "attrition",
+  "momentum", "settled", "KPI", "Stw", "conv" or "db". Data to fix always comes from the rules; an AI
+  item about a not-judged number is dropped, and a Better / Worse number the AI left out gets the
+  rule-based line.
+- A new month-end calculation with no Power BI card to check it against (Production "Jobs in
+  progress on 30 Nov") is marked "To confirm" and not judged until it is confirmed.
+- An AI provider answering HTTP 503 or 429 is retried after 30 s, 60 s and 120 s (each attempt
+  logged) before the rule-based feedback is used.
+
+### History schema 3
+
+Schema 3 adds `kpi_values.base` (the comparison month's value) and `change_pct`, with basis 'prev';
+rows written with the 3-month average (schema 2, basis 'usual') keep `usual` / `vs_usual`. The first
+run after the upgrade copies the database to `koc_review.pre-v3.db`. Schema 2 added `kpi_key`,
+`usual`, `vs_usual` and `basis` (rows from before have 'target' and keep their old target / status /
+points columns). New table `dept_summary` (run, dept,
 better, steady, worse, up, down, judged, verdict). The old `scores` table is kept, never written;
 `history` shows those runs as "old score N/100". The first run after the upgrade copies the database
 to `koc_review.pre-v2.db`, and an old-style month snapshot is kept as `<month>.targets.json`.
@@ -147,17 +184,22 @@ Version 3, built by `analysis/dashboard.py` from a fetch: `month_keys` / `months
 `depts[]` (name, report, owner, `pages[]`, `kpis[]` with monthly `values` (null = no data),
 `num`/`den` for ratios, `key`, `tip`, `block`, `steady`, flags and `src`, `breakdowns[]` and
 `segments[]` (per-branch / per-executive tables) with `rows`), and `fb`
-(feedback for the default period). See `frontend/src/sample-data.json` for a full example.
+(feedback for the default period). Each KPI also has `checked` (✓ matched against Power BI this run),
+`basis` / `why` and `how` ("how this is counted"). The data also has `generated_on`, `last_complete` and
+`checked [n, of]`. At render time only (not saved in the history) the run adds `feedback_by_month` and `so_far` (the
+current month to yesterday vs the same days of the report month). See `frontend/src/sample-data.json`
+for a full example.
 
 ## Status
 
 - [x] Repo scaffold, dashboard UI, config loader, template rendering
 - [x] Power BI auth + discovery + fetch (read-only)
-- [x] Analysis for any period (usual level, Better / Steady / Worse, momentum, 6-month high / low, settling)
+- [x] Analysis for any period (comparison month, Better / About the same / Worse, rising / falling, 6-month high / low, settling)
 - [x] 34 KPIs verified against Power BI by hand
 - [x] Store Sales (POS) insights: branches, staff, lead sources, Google listing, follow-ups, housekeeping
 - [x] Rule-based feedback; AI feedback (claude / gemini / ollama) with a number guard rail and fallback
 - [x] History (SQLite + JSON snapshots), management + admin emails, `run` command with lock and log
 - [x] Deployment + operations docs (cron on the 3rd at 09:00 IST, Windows Task Scheduler)
+- [x] ✓ Checked / ⚠ Not checked badges, how-counted tooltips, numbers-to-confirm xlsx, data coverage, month so far
 - [ ] KPIs still "to confirm" (e.g. Card text awaiting approval) checked against Power BI
 - [ ] Server set up, SMTP + recipients in `.env`, AI provider chosen (see docs/DEPLOY.md)

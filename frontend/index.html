@@ -8,42 +8,21 @@
 <body>
 <div class="app">
   <aside class="side">
-    <div class="brand"><div class="logo">K</div><div><b>King of Cards</b><span>Monthly Review</span></div></div>
-    <div class="mbox">
-      <label>Period</label>
-      <div class="prange"><select id="pfrom" aria-label="From month"></select><span>to</span><select id="pto" aria-label="To month"></select></div>
-      <div class="qp" id="quick"></div>
-      <div class="avail" id="avail"></div>
-    </div>
+    <div class="brand"><div class="logo">K</div><div><b>King of Cards</b><span>Monthly review</span></div></div>
+    <div class="mbox"><label>Month</label><div class="mname" id="mname">…</div><div class="mrange" id="mrange"></div></div>
     <nav class="nav" id="nav1"></nav>
     <div class="navh">Departments</div>
     <nav class="nav" id="nav2"></nav>
     <div class="side-foot">
       <button class="sbtn" id="theme"><span>☾ Dark mode</span></button>
-      <button class="sbtn gold" id="pdf">⤓ Export report as PDF</button>
+      <button class="sbtn gold" id="pdf">⤓ Print or save as PDF</button>
     </div>
   </aside>
   <div class="main">
-    <div class="bar" id="bar">
-      <h2 id="vtitle"></h2>
-      <div class="fg" id="f-dept">
-        <div class="dd" id="dd"><button class="ddb" id="ddb"></button><div class="ddp" id="ddp"></div></div>
-      </div>
-      <div class="fg" id="f-status"><span class="flabel">Status</span><div class="seg" id="seg-status"></div></div>
-      <div class="fg" id="f-cmp"><span class="flabel">Compare</span>
-        <select class="sel" id="cmp" aria-label="Compare with">
-          <option value="prev">Previous period</option><option value="ly">Same period last year</option>
-          <option value="custom">Custom…</option>
-        </select>
-        <span id="cmp-custom" class="fg"><select class="sel" id="cfrom" aria-label="Compare from"></select>–<select class="sel" id="cto" aria-label="Compare to"></select></span>
-      </div>
-      <div class="fg" id="f-range"><span class="flabel">Trend</span><div class="seg" id="seg-range"></div></div>
-      <input class="search" id="q" type="search" placeholder="Search KPIs…">
-    </div>
-    <div class="view" id="view"></div>
+    <div class="topbar"><button id="menu" aria-label="Menu">☰</button><b>KOC Monthly Review</b></div>
+    <main class="view" id="view"></main>
   </div>
 </div>
-<div id="tip"></div>
 <script id="data" type="application/json">__KOC_DATA__</script>
 <script type="module" src="/src/main.js"></script>
 </body>

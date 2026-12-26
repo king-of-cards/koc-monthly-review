@@ -12,7 +12,8 @@ Shape (version 3):
   problems[]                          reports / KPIs that failed in a `run` (shown as a notice); optional
   depts[].error                       the whole report failed to fetch (its KPIs carry the error too)
   depts[].data_starts                 YYYY-MM-DD when the source's data begins (that month is partial)
-           kpis[]  name, key, tip, page, block, format, dir, combine, steady (%), judged, confirm, verified,
+           kpis[]  name, key, tip, how (how this is counted), page, block, format, dir, combine, steady (%),
+                   judged, confirm, verified = checked (✓ matched against Power BI this run), basis / why,
                    priority, snapshot, info, housekeeping, settle (months), settled_to (last month index that
                    is settled; null = all), unavailable, error, note, values[], num[]/den[] (ratios),
                    src {detail, filters, date_column, date_guessed}
@@ -28,7 +29,40 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from ..config import Config
-from .period import analyze_period
+from ..powerbi.fetch import check_status, checked_summary, last_full_month, notices
+from .checks import how_texts
+from .period import period_value, segment_period, analyze_period
+
+# Details blocks with a plain title (frontend/src/views.js BLOCK_INFO); other blocks go under "More numbers".
+BLOCK_TITLES = {"Footfall & conversion": "Visitors and buying", "Sales value": "Sales and budgets",
+                "Google listing": "Google listing", "Follow-ups": "Follow-ups", "Data housekeeping": "Records to fix",
+                "Branches": "Branches", "Staff": "Staff", "Where customers come from": "Where customers come from"}
+OTHER_TITLE = "More numbers"
+
+
+def hidden_blocks(data: dict, b: int) -> list[str]:
+    """'Department / block' for every details block with no data in month b (shown as one line,
+    "No November 2026 data"). Same grouping as the dashboard: headline numbers are not in a block;
+    known blocks keep their plain title, the rest go under "More numbers"; each breakdown is its own."""
+    out = []
+    for d in data["depts"]:
+        groups: dict[str, list[bool]] = {}
+        order = [BLOCK_TITLES[n] for n in d.get("blocks") or [] if n in BLOCK_TITLES]
+        for t in order:
+            groups.setdefault(t, [])
+
+        def put(block: str, has: bool) -> None:
+            t = BLOCK_TITLES.get(block, OTHER_TITLE)
+            groups.setdefault(t, []).append(has)
+        for k in d["kpis"]:
+            if not k.get("headline"):
+                put(k.get("block") or k.get("page"), period_value(k, b, b)["value"] is not None)
+        for s in d.get("segments") or []:
+            put(s.get("block") or s.get("page"), not s.get("error") and bool(segment_period(s, b, b)))
+        for x in d.get("breakdowns") or []:
+            groups.setdefault(x["name"], []).append(not x.get("error") and any(i == b and v is not None for i, _, v in x["rows"]))
+        out += [f"{d['name']} / {t}" for t, has in groups.items() if has and not any(has)]
+    return out
 
 
 def _label(key: str, full: bool) -> str:
@@ -42,8 +76,19 @@ def _data_range(depts: list[dict], n: int) -> dict:
     return {"first": min(have), "last": max(have)} if have else {"first": None, "last": None}
 
 
+def _generated_on(result: dict) -> date:
+    """The local date of the fetch (the 'status as of' date)."""
+    try:
+        return datetime.fromisoformat(result["generated"]).astimezone().date()
+    except (KeyError, TypeError, ValueError):
+        return date.today()
+
+
 def build_dashboard_data(result: dict, config: Config, with_feedback: bool = True) -> dict:
     keys = result["months"]
+    today = _generated_on(result)
+    status = check_status(result)
+    hows = how_texts(config, keys[-1], today)
     by_name = {d["name"]: d for d in result["departments"]}
     depts = []
     for cd in config.departments:
@@ -54,12 +99,17 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
             if k.hidden:
                 continue
             r = fk.get(k.key) or {"values": None, "error": fd.get("error") or "not fetched"}
+            st = status.get((cd.name, k.key)) or {"checked": False, "basis": None, "why": "not fetched"}
             kpis.append({
                 "name": k.name, "key": k.key, "tip": k.tip or None, "page": k.page, "block": k.block or k.page,
                 "format": k.format, "dir": k.direction, "combine": k.combine, "steady": k.steady_pct,
                 "judged": k.judged,
-                "confirm": bool(r.get("confirm") or k.confirm), "verified": bool(r.get("verified", k.verified)),
-                "priority": k.priority, "housekeeping": k.housekeeping,
+                "confirm": bool(r.get("confirm") or k.confirm),
+                # ✓ Checked this run (matched in verify.md); trust counts use it
+                "verified": st["checked"], "checked": st["checked"], "basis": st["basis"], "why": st["why"],
+                "how": hows.get((cd.name, k.key)) or "",
+                "priority": k.priority, "headline": k.headline, "action": k.action or None,
+                "housekeeping": k.housekeeping,
                 "snapshot": k.date_filter == "snapshot", "info": k.info_only, "unavailable": k.unavailable,
                 "error": k.source_error or r.get("error"), "note": k.note,
                 "settle": k.settle_months or None,
@@ -110,7 +160,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                       "pages": pages, "blocks": blocks, "kpis": kpis, "breakdowns": bds, "segments": segs})
 
     rng = _data_range(depts, len(keys))
-    last = rng["last"] if rng["last"] is not None else len(keys) - 1
+    last = len(keys) - 1                # the report month: the last month fetched, data or not
     data = {
         "version": 3,
         "month_keys": keys,
@@ -118,11 +168,40 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
         "months_full": [_label(k, True) for k in keys],
         "month_label": _label(keys[last], True),
         "generated": result.get("generated") or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "generated_on": today.isoformat(),                 # "Generated 26 Dec 2026"
+        "last_complete": last_full_month(today),           # "Covers the last complete month" when it is the report month
+        "checked": list(checked_summary(status)),          # [checked, shown]: "32 of 45 numbers checked"
         "data_range": rng,
         "default": {"from": last, "to": last, "compare": "prev"},
         "depts": depts,
+        "notices": notices(result),
     }
+    data["hidden_blocks"] = hidden_blocks(data, last)
     if with_feedback:
         from ..feedback.rules import build_feedback
         data["fb"] = build_feedback(data, analyze_period(data, last, last, "prev"))
     return data
+
+
+def _range_words(a: str, b: str) -> str:
+    """'1–25 Dec' for 2026-12-01..2026-12-25."""
+    x, y = date.fromisoformat(a), date.fromisoformat(b)
+    return f"{x.day}–{y.day} {y:%b}" if x != y else f"{y.day} {y:%b}"
+
+
+def so_far_page(so_far: dict | None, data: dict) -> dict | None:
+    """What the page shows for the current month so far (fetch_so_far's result), or None.
+
+    {month, name 'December 2026', range '1–25 Dec', prev_name 'November', prev_range '1–25 Nov',
+     as_of '25 Dec', values {"dept/key": [current, same days before]}}. Shown only: never judged,
+    never in the written feedback, never saved in the history."""
+    if not so_far or not so_far.get("values"):
+        return None
+    if so_far.get("prev_month") != data["month_keys"][-1]:
+        return None
+    cur = date.fromisoformat(so_far["to"])
+    prev = date.fromisoformat(so_far["prev_from"])
+    return {"month": so_far["month"], "name": cur.strftime("%B %Y"),
+            "range": _range_words(so_far["from"], so_far["to"]),
+            "prev_name": prev.strftime("%B"), "prev_range": _range_words(so_far["prev_from"], so_far["prev_to"]),
+            "as_of": f"{cur.day} {cur:%b}", "values": so_far["values"]}

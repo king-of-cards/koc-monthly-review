@@ -29,6 +29,26 @@ python -m koc_review run --month 2026-11
 A re-run replaces that month in the history; the old run is kept and marked `superseded`. To
 rebuild the files without emailing anyone, add `--no-email`.
 
+**What else each run writes and prints:**
+
+- **Checked count**: "37 of 87 numbers checked against Power BI". A number is ✓ Checked when a Power BI card or
+  table in `verify.md` agrees with it this run (equal, or within its tolerance), or when it is ticked ☑ there.
+  Everything else is ⚠ Not checked, and the reason is given: a month-end status, a calculated average or
+  ratio, to confirm, a mismatch, or no value. The same list is at the end of `backend/output/fetch/verify.md`
+  under "Checked this run". The dashboard shows the badge, and a "how this is counted" ⓘ tooltip, on every number.
+- **Numbers to confirm**: `backend/output/confirm/<YYYY-MM>-numbers-to-confirm.xlsx`, one sheet per
+  department with every ⚠ Not checked / To confirm number, its value, how it is counted and why it is
+  not checked. Send each sheet to the department head. They fill in "Correct? (Y/N)", "Right value"
+  and "Comments". A confirmed number can then get a `check:` or `verified: true` in kpis.yaml.
+- **Coverage table**: the first month with data per number, in the run output and in
+  `backend/output/coverage/<YYYY-MM>-coverage.md` (see docs/DATA_COVERAGE.md).
+- **The month so far**: the run also reads the current month up to yesterday (for example, 1–25 Dec)
+  and the same days of the report month. It appears in the dashboard's Month list as "December 2026 – so far".
+  It shows numbers only: it is never judged, never in the feedback or email, and never saved in the history.
+  It appears only when the report month is the last complete month.
+- **How a number is counted**: generated from kpis.yaml (tip, ratio, date column, month-end filters).
+  A KPI can override it with `how:`, using {month_full}, {month}, {month_end} and {today}.
+
 ---
 
 ## The Power BI login has expired
@@ -72,10 +92,11 @@ as a run problem.
 
 ## How a KPI is judged (there are no targets)
 
-Every KPI is compared with its own history: its usual level (the average of the 3 months before),
-last month and its best / lowest month of the last 6. A KPI is Better / Worse when it is more than
-`steady_pct` (default 5%, 25% for small numbers) away from its usual level, the good or the bad way,
-otherwise Steady. Nothing has to be agreed or imported.
+Every KPI is compared with one other month: last month by default (the dashboard's Compare with
+dropdown also offers the same month last year and any earlier month). There are no averages. A KPI
+is Better / Worse when it is more than `steady_pct` (default 5%, 25% for small numbers) away from
+that month, the good or the bad way, otherwise About the same. Neutral KPIs only say More / Less /
+Same. Nothing has to be agreed or imported.
 
 To change how sensitive a KPI is, set `steady_pct:` on it in `kpis.yaml`. To stop judging a KPI,
 set `judged: false` or `direction: neutral` (shown as Up / Down in grey). The old fields `target`,
@@ -115,7 +136,7 @@ Internal Reports workspace.
    the value in `backend/output/fetch/fetch.md` (and `verify.md`) with the Power BI report.
 4. When it matches, replace `confirm: true` with `verified: true`. Give it a plain `name`, a
    one-line `tip` ("what this means") and, for the dashboard, a `block`. It is judged against its
-   own usual level once it has 2 months of history; leave it unjudged with `info_only: true`,
+   previous month once that month has data; leave it unjudged with `info_only: true`,
    `judged: false` or `direction: neutral`. Add the rename to `docs/KPI_NAMES.md`.
 5. Commit, then `git pull` on the server. If `frontend/` changed, also run `npm run build`.
 
@@ -128,7 +149,7 @@ Month/Week/Day, Growth %).
 ## AI feedback
 
 Set `FEEDBACK_PROVIDER` (`claude`, `gemini` or `ollama`) and its key or model in `.env`. The AI
-gets only the computed summary (department and KPI names, values, usual levels, trend words,
+gets only the computed summary (department and KPI names, values, the comparison month's value and change, trend words,
 changes, momentum, notes, Store Sales aggregates), never row-level data or people's names. Its text
 is checked: every number in it must appear in the input, it may not talk about targets (target,
 goal, on / off track, missed), and trend words must match the input. If it fails (after one retry), or the call fails, the rule-based feedback is used

@@ -14,7 +14,7 @@ Rows marked *(part)* are the hidden parts of a ratio: never shown, only used to 
 | Total Orders | Amazon orders | `amazon_orders` |
 | Delivered % | Orders delivered % | `amazon_delivered_pct` |
 | Cancelled Orders | Cancelled orders | `amazon_cancelled_orders` |
-| RTO | Orders returned (RTO) | `amazon_rto` |
+| RTO | Orders returned undelivered (was "Orders returned (RTO)" until Dec 2026) | `amazon_rto` |
 | Delivered Value | Delivered order value | `amazon_delivered_value` |
 | Delivered Orders *(part)* | Delivered orders | `amazon_delivered_orders` |
 
@@ -42,7 +42,7 @@ Rows marked *(part)* are the hidden parts of a ratio: never shown, only used to 
 |---|---|---|
 | Total Orders | Orders received | `production_orders` |
 | Orders Completed | Jobs completed | `production_jobs_completed` |
-| In Progress | Jobs still in progress | `production_jobs_in_progress` |
+| In Progress | Jobs in progress at month end (page: "on 30 Nov") | `production_jobs_in_progress` |
 | Cancelled | Jobs cancelled | `production_jobs_cancelled` |
 | Avg Turnaround | Average turnaround time | `production_turnaround_days` |
 | Avg Order Delay | Average delay in placing orders | `production_order_delay_days` |
@@ -64,7 +64,7 @@ Over view page.
 | AOV | Average order value | `store_aov` | Sales value |
 | Delivered % | WhatsApp messages delivered % | `store_wa_delivered_pct` | Follow-ups |
 | Net Total Converted Value | Sales from WhatsApp campaigns | `store_wa_sales` | Follow-ups |
-| POS to GMB conv% | Google listing → walk-in % | `store_gmb_walkin_pct` | Google listing (GMB) |
+| POS to GMB conv% | Google listing → walk-in % | `store_gmb_walkin_pct` | Google listing |
 | Photographer's conversion | Photographer referrals converted | `store_photo_converted` | Follow-ups |
 | Total Abandoned Carts | Abandoned online carts | `store_carts` | Follow-ups |
 
@@ -92,12 +92,14 @@ New in Store Sales:
 | Budget captured % | `store_budget_captured` | Sales value |
 | Cards ordered (measure `Converted Quantity (Stw)`; was "Cards quantity ordered" from `Quantity db` until Dec 2026) | `store_cards_ordered` | Sales value |
 | Cards on POS orders *(part: Quantity db, for the verify.md check)* | `store_cards_quantity_db` | |
-| Google profile count | `store_gmb_profile_count` | Google listing (GMB) |
-| Google listing walk-ins | `store_gmb_walkins` | Google listing (GMB) |
+| Google profile count | `store_gmb_profile_count` | Google listing |
+| Google listing walk-ins | `store_gmb_walkins` | Google listing |
 | Carts awaiting reply | `store_carts_awaiting` | Follow-ups |
 | Carts – not interested | `store_carts_not_interested` | Follow-ups |
 | Carts converted | `store_carts_converted` | Follow-ups |
 | Carts to be contacted | `store_carts_to_contact` | Follow-ups |
+| Sales from WhatsApp campaigns, POS orders *(hidden: measure `Net Total Value db`, for the verify.md info check)* | `store_wa_sales_db` | |
+| Banjara Hills orders missing in POS *(hidden: a note under Data housekeeping when above 0)* | `store_missing_banjara` | |
 | WhatsApp messages sent (Kwik Engage) | `store_wa_sent` | Follow-ups |
 | Customers who bought after a message | `store_wa_buyers` | Follow-ups |
 | Photographer referrals | `store_photo_referrals` | Follow-ups |
@@ -122,7 +124,7 @@ New tables (aggregates per group; shown on the dashboard, not judged):
 | Staff | `store_staff` | Staff (names on the dashboard only, never sent to the AI) |
 | Walk-ins by lead source | `store_lead_sources` | Where customers come from |
 | Walk-ins by budget band | `store_budget_bands` | Where customers come from |
-| Google listing by branch | `store_gmb_branches` | Google listing (GMB) |
+| Google listing by branch | `store_gmb_branches` | Google listing |
 | Bitespeed enquiries by reason | `store_bitespeed_reasons` | Follow-ups |
 
 ## Customer Support
@@ -179,3 +181,20 @@ New tables (aggregates per group; shown on the dashboard, not judged):
 | New Joiners | New joiners | `hr_new_joiners` |
 | Early Resignations | Early resignations | `hr_early_resignations` |
 | On Notice Period | Staff on notice | `hr_on_notice` |
+
+## Headline numbers (dashboard and email, from `feature/simple-ui`)
+
+`headline: true` in kpis.yaml (at most 5 per department) puts a number on the department card; the
+rest go under "See details". A headline number may carry `action:` (why it matters / what to do),
+shown when it is worse than the comparison month.
+
+| Department | Headline numbers |
+|---|---|
+| Amazon | `amazon_orders`, `amazon_delivered_pct`, `amazon_cancelled_orders`, `amazon_delivered_value` |
+| Logistics | `logistics_shipments`, `logistics_delivery_days`, `logistics_cost_per_shipment_domestic`, `logistics_profit` |
+| Production Workflow | `production_orders`, `production_jobs_completed`, `production_jobs_cancelled`, `production_turnaround_days` |
+| Store Sales (POS) | `store_walkins`, `store_conversion_rate`, `store_sales`, `store_aov`, `store_budget_captured` |
+| Customer Support | `support_chats`, `support_reply_minutes`, `support_chat_conversion`, `support_website_sales` |
+| Sales Calls | `calls_total`, `calls_answered_pct`, `calls_missed`, `calls_new_callers_sales` |
+| Social Media Ads | `social_ad_spend`, `social_leads`, `social_cost_per_lead`, `social_paid_reach` |
+| HR | `hr_headcount`, `hr_attrition`, `hr_new_joiners`, `hr_early_resignations` |

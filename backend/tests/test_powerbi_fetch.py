@@ -257,7 +257,7 @@ def test_verify_checklist_headline_kpis_and_alternative():
     assert "# Check against Power BI — Nov 2026" in md
     assert "| ☐ | POS report | Main | Store Sales | ₹4,00,000 |  | D[Date] = Nov 2026 (date column guessed) |" in md
     assert "| ☐ | POS report | Main | Store Sales (store orders) (alternative) | ₹3,90,000 |  |" in md
-    assert "| Bills | 532 |" in md and "AOV" not in md
+    assert "| Bills | 532 |" in md and "AOV" not in md.split("## Checked this run")[0]
     assert "| Walk-ins | no data |" in md                    # missing stays "no data", never 0
     assert '| Broken | error |  | D[Date] = Nov 2026; T[x] = "y" |' in md
     assert "Sales by branch: Nakoda | ₹63,35,253 |" in md and "Sales by branch: HSR" in md and "Small" not in md
@@ -284,7 +284,8 @@ def test_snapshot_kpi_is_recorded_for_the_last_month_only():
         def execute_query(self, ws, ds, dax, name):
             calls.append(dax)
             return [{"Y": 2026, "M": 11, "Value": 30}]
-    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"])
+    recs, _, _ = fetch_department(C(), "w", "d", "D", Department("D", "R", kpis=[k]), ["2026-09", "2026-10", "2026-11"],
+                                  today=date(2026, 12, 2))
     assert recs[0]["values"] == [None, None, 30.0] and recs[0]["warnings"] == []
     assert len(calls) == 1 and "{2026, 9}" not in calls[0]
 

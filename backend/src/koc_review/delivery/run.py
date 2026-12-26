@@ -2,8 +2,10 @@
 
   python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]
 
-Steps: lock -> Power BI login check (silent, never interactive) -> fetch 25 months -> analyze ->
-feedback (AI or rules) -> render dashboard -> save history -> email.
+Steps: lock -> Power BI login check (silent, never interactive) -> fetch 25 months (+ the current
+month so far) -> coverage table -> analyze -> numbers to confirm (xlsx) -> feedback (AI or rules) ->
+render dashboard -> save history -> email. The current month so far is shown on the page only: it is
+never judged, never in the feedback or email, and never saved in the history.
 
   - One report failing doesn't stop the others: it is listed on the dashboard and in the email,
     and the admin gets a failure email too. The run is then "partial".
@@ -51,6 +53,8 @@ class RunResult:
     summary: str | None = None             # 'Better 4 · Steady 2 · Worse 3' (all departments)
     feedback_source: str | None = None
     feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
+    hidden_blocks: list[str] = field(default_factory=list)  # blocks hidden for no report-month data
+    confirm_file: Path | None = None        # output/confirm/<month>-numbers-to-confirm.xlsx
 
     @property
     def status(self) -> str:
@@ -130,7 +134,7 @@ def default_fetcher(month: str, config) -> dict:
     """Silent login check, then the read-only fetch. Never prompts."""
     from ..powerbi.auth import get_token
     from ..powerbi.client import PowerBIClient
-    from ..powerbi.fetch import fetch
+    from ..powerbi.fetch import fetch, fetch_so_far
     from ..settings import load_powerbi_settings
 
     settings = load_powerbi_settings()
@@ -138,14 +142,21 @@ def default_fetcher(month: str, config) -> dict:
         raise ValueError("Missing in .env: POWERBI_WORKSPACE_ID")
     get_token(settings)                              # raises AuthError if the login expired
     client = PowerBIClient(lambda: get_token(settings))
-    return fetch(client, settings.workspace_id, config, month, N_MONTHS)
+    result = fetch(client, settings.workspace_id, config, month, N_MONTHS)
+    try:                                             # the current month so far: shown, never judged or saved
+        result["so_far"] = fetch_so_far(client, settings.workspace_id, config, result)
+    except Exception as e:  # noqa: BLE001 - the month's report must not depend on it
+        result["so_far"] = {"error": f"{type(e).__name__}: {e}"}
+    return result
 
 
 def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 out_dir: Path = OUTPUT_DIR, template: Path = TEMPLATE_FILE,
                 fetcher: Callable[[str, Any], dict] | None = None, config=None,
-                env: dict | None = None, feedback_callers: dict | None = None) -> RunResult:
-    from ..analysis.dashboard import build_dashboard_data
+                env: dict | None = None, feedback_callers: dict | None = None,
+                feedback_sleep: Callable[[float], None] = time.sleep) -> RunResult:
+    from ..analysis.checks import coverage, coverage_markdown, coverage_table
+    from ..analysis.dashboard import build_dashboard_data, so_far_page
     from ..analysis.period import analyze_period, summary_text
     from ..config import load_config
     from ..feedback import ai
@@ -154,6 +165,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     from ..settings import read_env, report_pilot
     from . import email as mail
     from . import history
+    from .confirm import write_confirm_xlsx
 
     month_list(month, 1)                              # validates YYYY-MM
     log, log_file = make_logger(out_dir / "logs")
@@ -216,6 +228,15 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 (log.info if c["mismatches"] == 0 else log.warning)(
                     "Check %s / %s %s (%s): %s", c["dept"], c["segment"], c["column"], c["month"], c["result"])
 
+        cov = coverage(result, config)
+        log.info("Data coverage (first month with data per number, up to %s):", month)
+        for line in coverage_table(cov):
+            log.info("  %s", line)
+        cov_file = out_dir / "coverage" / f"{month}-coverage.md"
+        cov_file.parent.mkdir(parents=True, exist_ok=True)
+        cov_file.write_text(f"# Data coverage - {month}\n\n" + coverage_markdown(cov, month), encoding="utf-8")
+        log.info("Coverage: %s", cov_file)
+
         # 3. analyze the run month vs the month before
         data = build_dashboard_data(result, config, with_feedback=False)
         i = data["month_keys"].index(month)
@@ -223,16 +244,42 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         data["month_label"] = data["months_full"][i]
         data["problems"] = rr.problems
         data["pilot"] = report_pilot(env)
+        label = data["months_full"][i]
+        for d in result["departments"]:
+            for k in d["kpis"]:
+                if k.get("left_out"):
+                    log.warning("Left out (not %s's value): %s / %s: %s", label, d["name"], k["name"], "; ".join(k["warnings"]))
+        n_ok, n_all = data["checked"]
+        log.info("%d of %d numbers checked against Power BI", n_ok, n_all)
+        rr.confirm_file = write_confirm_xlsx(data, out_dir)
+        log.info("Numbers to confirm: %s", rr.confirm_file)
+        sf = result.get("so_far")
+        page_so_far = so_far_page(sf, data) if isinstance(sf, dict) else None
+        if page_so_far:
+            log.info("%s so far (%s): %d numbers shown, not judged and not saved", page_so_far["name"],
+                     page_so_far["range"], len(page_so_far["values"]))
+            for err in sf.get("errors") or []:
+                log.warning("So far: %s", err)
+        elif isinstance(sf, dict) and sf.get("error"):
+            log.warning("So far not fetched: %s", sf["error"])
+        rr.hidden_blocks = list(data.get("hidden_blocks") or [])
+        if rr.hidden_blocks:
+            log.info("Blocks hidden for no %s data (%d): %s", label, len(rr.hidden_blocks), "; ".join(rr.hidden_blocks))
+        else:
+            log.info("Blocks hidden for no %s data: none", label)
+        for n in data.get("notices") or []:
+            log.info("Note for Data housekeeping: %s: %s", n["dept"], n["text"])
         if data["pilot"]:
             log.info("Pilot run (REPORT_PILOT=true): emails and dashboard are labelled as a pilot")
         res = analyze_period(data, i, i, "prev")
         rr.summary = summary_text(res["summary"])
-        log.info("Overall vs usual level: %s (%s)", rr.summary, res["summary"]["verdict"])
+        log.info("Overall, compared with %s: %s (%s)", data["months_full"][res["compare_range"][0]] if res.get("compare_range") and res["compare_range"][0] >= 0 else "nothing", rr.summary, res["summary"]["verdict"])
         for rd in res["depts"]:
             log.info("  %s: %s", rd["name"], summary_text(rd["summary"]))
 
         # 4. feedback
-        fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs")
+        fb = ai.build(data, res, env=env, callers=feedback_callers, log_dir=out_dir / "logs",
+                      log=lambda line: log.warning("AI provider busy: %s", line), sleep=feedback_sleep)
         data["fb"] = fb
         rr.feedback_source, rr.feedback_model = fb["source"], fb.get("ai_model")
         if fb.get("ai_provider"):
@@ -250,7 +297,12 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("Feedback by %s", fb["source"])
 
         # 5. dashboard
-        rr.dashboard = render_dashboard(data, out_dir / "reports" / f"{month}-dashboard.html", template)
+        # the written feedback of earlier months that were run, for the Month dropdown (not saved in the snapshot)
+        stored = history.stored_feedback(data["month_keys"], skip=month, db=db)
+        if stored:
+            log.info("Written feedback of earlier runs in the page: %s", ", ".join(sorted(stored)))
+        rr.dashboard = render_dashboard({**data, "feedback_by_month": stored, "so_far": page_so_far},
+                                        out_dir / "reports" / f"{month}-dashboard.html", template)
         log.info("Dashboard: %s", rr.dashboard)
 
         # 6. history

@@ -1,5 +1,6 @@
-"""Run history: SQLite tables, JSON snapshot, superseding re-runs, the history listing, and the schema 2
-migration that keeps every row written in the target era."""
+"""Run history: SQLite tables, JSON snapshot, superseding re-runs, the history listing, the schema
+migration that keeps every row written before (target era, 3-month average era), and the stored
+feedback of earlier months for the dashboard's Month dropdown."""
 import json
 import sqlite3
 
@@ -33,20 +34,20 @@ def test_a_run_stores_values_summaries_feedback_and_a_snapshot(db):
     assert snap == db.parent / "2026-11.json"
     assert json.loads(snap.read_text(encoding="utf-8"))["analysis"]["summary"]["better"] == 1
     con = sqlite3.connect(db)
-    rows = con.execute("SELECT dept, kpi, kpi_key, month, value, num, den, usual, vs_usual, status, basis, target, points "
-                       "FROM kpi_values WHERE run_id = ? ORDER BY kpi", (rid,)).fetchall()
-    assert rows == [("Shop", "Orders", "orders", "2026-11", 12, None, None, 10, 20.0, "better", "usual", None, None),
-                    ("Shop", "Rate", "rate", "2026-11", 0.45, 9, 20, 0.5, pytest.approx(-10.0), "worse", "usual",
-                     None, None)]
+    rows = con.execute("SELECT dept, kpi, kpi_key, month, value, num, den, base, change_pct, usual, status, basis, "
+                       "target FROM kpi_values WHERE run_id = ? ORDER BY kpi", (rid,)).fetchall()
+    assert rows == [("Shop", "Orders", "orders", "2026-11", 12, None, None, 10, 20.0, None, "better", "prev", None),
+                    ("Shop", "Rate", "rate", "2026-11", 0.45, 9, 20, 0.5, pytest.approx(-10.0), None, "worse", "prev",
+                     None)]
     assert con.execute("SELECT dept, better, steady, worse, judged, verdict FROM dept_summary ORDER BY dept").fetchall() == \
-        [("Shop", 1, 0, 1, 2, "Mixed: some better, some worse than usual"),
-         ("overall", 1, 0, 1, 2, "Mixed: some better, some worse than usual")]
+        [("Shop", 1, 0, 1, 2, "Mixed: some better, some worse"),
+         ("overall", 1, 0, 1, 2, "Mixed: some better, some worse")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (0,)              # legacy table, never written
     assert json.loads(con.execute("SELECT json FROM feedback").fetchone()[0]) == {"overall_summary": "x"}
     (run,) = H.list_runs(db)
     assert (run["month"], run["status"], run["better"], run["worse"], run["feedback_source"]) == \
         ("2026-11", "ok", 1, 1, "rules")
-    assert H.overall_text(run) == "Better 1 · Steady 0 · Worse 1"
+    assert H.overall_text(run) == "1 better · 0 same · 1 worse"
     assert run["finished_at"] >= run["started_at"]
 
 
@@ -79,7 +80,8 @@ def test_a_failed_run_keeps_the_last_good_data(db):
     assert runs[good]["status"] == "ok" and runs[good]["better"] == 1
     assert runs[bad]["status"] == "failed" and runs[bad]["errors"] == "Power BI login expired"
     text = H.format_runs(H.list_runs(db))
-    assert "failed" in text and "! Power BI login expired" in text and "Better 1 · Steady 0 · Worse 1" in text
+    assert "failed" in text and "! Power BI login expired" in text and "1 better · 0 same · 1 worse" in text
+    assert "Overall (vs last month)" in text
 
 
 def test_bad_status_and_empty_history(db):
@@ -110,11 +112,11 @@ def test_migration_keeps_target_era_rows_and_backs_up_the_database(db):
     con.close()
     (old,) = H.list_runs(db)                                       # connecting migrates
     assert old["legacy_score"] == 75 and old["better"] is None and H.overall_text(old) == "old score 75/100"
-    backup = db.with_name("koc_review.pre-v2.db")
+    backup = db.with_name(f"koc_review.pre-v{H.SCHEMA_VERSION}.db")
     assert backup.exists()
     assert sqlite3.connect(backup).execute("SELECT COUNT(*) FROM kpi_values").fetchone() == (1,)
     con = sqlite3.connect(db)
-    assert con.execute("PRAGMA user_version").fetchone() == (2,)
+    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (3,)
     assert con.execute("SELECT kpi, target, target_source, status, points, basis FROM kpi_values").fetchall() == \
         [("Orders", 9, "baseline", "good", 1.0, "target")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (2,)
@@ -123,7 +125,7 @@ def test_migration_keeps_target_era_rows_and_backs_up_the_database(db):
     rid = H.start_run("2026-11", db)
     H.finish_run(rid, "ok", data=d, res=analyze_period(d, 3, 3, "prev"), db=db)
     assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE basis = 'target'").fetchone() == (1,)
-    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE basis = 'usual'").fetchone() == (2,)
+    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE basis = 'prev'").fetchone() == (2,)
     H.list_runs(db)                                                # a second connect changes nothing
     assert con.execute("SELECT COUNT(*) FROM kpi_values").fetchone() == (3,)
 
@@ -137,3 +139,15 @@ def test_a_target_era_snapshot_is_kept_beside_the_new_one(db):
     kept = json.loads((db.parent / "2026-11.targets.json").read_text(encoding="utf-8"))
     assert kept["analysis"]["score"]["score"] == 59
     assert "summary" in json.loads((db.parent / "2026-11.json").read_text(encoding="utf-8"))["analysis"]
+
+
+def test_stored_feedback_of_earlier_months_for_the_month_dropdown(db):
+    d = data()
+    for month, fb in (("2026-09", {"format": 3, "in_30_seconds": ["Sep."]}), ("2026-10", {"overall_summary": "old"}),
+                      ("2026-11", {"format": 3, "in_30_seconds": ["Nov."]})):
+        H.finish_run(H.start_run(month, db), "ok", data=d | {"fb": fb}, res=analyze_period(d, 3, 3, "prev"), fb=fb, db=db)
+    got = H.stored_feedback(d["month_keys"], skip="2026-11", db=db)
+    assert got == {"2026-09": {"format": 3, "in_30_seconds": ["Sep."]}}      # Oct: old format; Aug: never run
+    assert set(H.stored_feedback(d["month_keys"], db=db)) == {"2026-09", "2026-11"}
+    (db.parent / "2026-08.json").write_text("not json", encoding="utf-8")
+    assert "2026-08" not in H.stored_feedback(d["month_keys"], db=db)

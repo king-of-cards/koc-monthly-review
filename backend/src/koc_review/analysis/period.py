@@ -1,32 +1,33 @@
-"""Steps 2-4 for any From-To period, on the dashboard data object: compare each KPI with its own history.
+"""Steps 2-4 for any From-To period, on the dashboard data object: compare each number with another
+period of its own history (by default the month before). There is no average and no target.
 
 frontend/src/analysis.js is a line-by-line port of this module (the dashboard re-runs it in the
-browser when the period changes); tests/test_analysis_parity.py checks that both give the same
-answers on the sample data.
+browser when the month or the comparison changes); tests/test_analysis_parity.py checks that both
+give the same answers.
 
 Rules
   value      months combine by the KPI's rule: sum | average | ratio (sum num / sum den) | last.
              Months without data are skipped, never counted as 0; no months -> None ("no data").
-  compare    the change column: prev (same length, just before; for one month = last month) |
-             ly (12 months earlier) | custom range.
-  usual      usual level = the 3 months before the period, combined like a baseline: ratios are
-             recomputed from their parts (sum num / sum den), other KPIs take the mean of the monthly
-             values. Fewer than 2 of those months with data -> no usual level ("not enough history").
-             For summed KPIs over a longer period the monthly usual level is multiplied by the months
-             that have data in the period (3 months of sales vs 3 usual months).
-  trend      vs the usual level: gap = (value - usual) / |usual| * 100. Within ±steady_pct (default 5,
-             per KPI in kpis.yaml) -> "steady"; otherwise "better" / "worse" by the KPI's direction.
-             Neutral KPIs get "up" / "down" (shown grey, never better / worse).
+  compare    the comparison period: prev (same length, just before; for one month = last month,
+             the default) | ly (12 months earlier) | custom range (e.g. one chosen earlier month).
+  trend      vs the comparison: change = (value - base) / |base| * 100. Within ±steady_pct (default 5,
+             per KPI in kpis.yaml; 25 for small numbers) -> "steady" ("About the same"); otherwise
+             "better" / "worse" by the KPI's direction (lower-is-better: fewer = better). Numbers that
+             are neither good nor bad get "up" / "down" / "same" (More / Less / Same as, grey), never
+             better / worse, and never count in the summary.
   not judged no source, error in source, to confirm, info only, housekeeping (an action item, never a
-             trend), judged: false, no data, not settled yet (settle_months), no usual level.
-  six months best and lowest monthly value in the 6 months ending at the period's last month (with the
-             month); at_high / at_low when that last month is itself the 6-month high / low (needs 3+
+             trend), judged: false, no data, not settled yet (settle_months), nothing to compare with
+             (the comparison period has no data).
+  last year  the same period a year earlier, only when it has data (context, not judged).
+  six months highest and lowest monthly value in the 6 months ending at the period's last month (with
+             the month); at_high / at_low when that last month is itself the 6-month high / low (needs 3+
              months with data, and strictly above / below every other month).
-  momentum   indicator: "improving" / "worsening" when the KPI moved the better / worse way in each of
-             its last 2+ month-to-month changes up to the period's last month (months without data are
-             skipped; unsettled months are left out; the last month needs data). Neutral, info,
-             housekeeping and hidden KPIs get none.
-  summary    per department and overall: Better n · Steady n · Worse n and a one-line verdict.
+  momentum   "improving" / "worsening" when the number moved the better / worse way in each of its
+             last 2+ month-to-month changes up to the period's last month; moves = "up" / "down" is the
+             way the value itself went ("rising / falling for N months"). Neutral, info, housekeeping
+             and hidden KPIs get none.
+  summary    per department and overall: n better · n about the same · n worse and a one-line verdict,
+             all against the same comparison.
   trust      verified KPIs of all shown KPIs.
 """
 from __future__ import annotations
@@ -34,18 +35,17 @@ from __future__ import annotations
 import math
 from typing import Any
 
-TREND_STATES = ("better", "steady", "worse", "up", "down")
+TREND_STATES = ("better", "steady", "worse", "up", "down", "same")
 JUDGED_STATES = ("better", "steady", "worse")      # count toward the department summary
 # Why a KPI has no trend word, in the order they are checked
 STATE_LABELS = {
-    "better": "Better", "steady": "Steady", "worse": "Worse", "up": "Up", "down": "Down",
-    "no_source": "No source yet", "error": "Error in source", "to_confirm": "To confirm",
-    "info": "Info only", "action": "Action item", "not_judged": "Not judged",
-    "no_data": "No data", "not_settled": "Not settled yet", "no_usual": "Not enough history",
+    "better": "Better", "steady": "About the same", "worse": "Worse",
+    "up": "More", "down": "Less", "same": "Same",
+    "no_source": "No data source yet", "error": "Problem reading the data", "to_confirm": "To confirm",
+    "info": "For information", "action": "To fix in the records", "not_judged": "Not compared",
+    "no_data": "No data", "not_settled": "Too early to judge", "no_base": "Nothing to compare with",
 }
 COMPARE_MODES = ("prev", "ly", "custom")
-USUAL_MONTHS = 3          # the usual level is the average of the 3 months before
-USUAL_MIN = 2             # fewer months with data than this: no usual level
 SIX = 6                   # best / lowest month over this many months
 SIX_MIN = 3               # months with data needed before "6-month high / low" is claimed
 DEFAULT_STEADY = 5.0
@@ -103,35 +103,6 @@ def period_value(k: dict, a: int, b: int) -> dict:
     return {"value": value, "have": len(nums), "n": n, "settled": settled}
 
 
-def usual_level(k: dict, a: int, pv: dict) -> dict:
-    """{value, have, from, to}: the usual level for a period starting at month a (pv: its period_value).
-    value None when fewer than USUAL_MIN of the USUAL_MONTHS months before have data."""
-    lo, hi = a - USUAL_MONTHS, a - 1
-    used = []
-    if k["combine"] == "ratio":
-        nums, dens = [], []
-        for i in range(max(0, lo), hi + 1):
-            x, y = _at(k.get("num"), i), _at(k.get("den"), i)
-            if x is not None and y:
-                nums.append(x)
-                dens.append(y)
-                used.append(i)
-        value = sum(nums) / sum(dens) if used else None
-    else:
-        vals = []
-        for i in range(max(0, lo), hi + 1):
-            v = _at(k.get("values"), i)
-            if v is not None:
-                vals.append(v)
-                used.append(i)
-        value = sum(vals) / len(vals) if vals else None
-        if value is not None and k["combine"] == "sum" and pv["have"] > 1:
-            value = value * pv["have"]
-    if len(used) < USUAL_MIN:
-        value = None
-    return {"value": value, "have": len(used), "from": lo, "to": hi}
-
-
 def six_months(k: dict, b: int) -> dict | None:
     """Best / lowest monthly value over the SIX months ending at month b (by the KPI's direction).
     {high: {value, month}, low: {value, month}, best, worst, months, at_high, at_low}; None with < 2 months."""
@@ -175,7 +146,9 @@ def momentum(k: dict, i: int) -> dict | None:
         sign, run = s, run + 1
     if run < MOMENTUM_MIN:
         return None
-    return {"dir": "improving" if sign > 0 else "worsening", "months": run}
+    improving = sign > 0
+    up = improving == (k["dir"] == "higher")
+    return {"dir": "improving" if improving else "worsening", "moves": "up" if up else "down", "months": run}
 
 
 def trust(kpis: list[dict]) -> dict:
@@ -189,11 +162,11 @@ def add_trust(a: dict, b: dict) -> dict:
 
 
 def trust_text(t: dict) -> str:
-    """'5 of 8 KPIs verified'."""
-    return f"{t['verified']} of {t['kpis']} KPI{'' if t['kpis'] == 1 else 's'} verified"
+    """'5 of 8 numbers checked against Power BI'."""
+    return f"{t['verified']} of {t['kpis']} number{'' if t['kpis'] == 1 else 's'} checked against Power BI"
 
 
-def state(k: dict, pv: dict, usual: float | None) -> str:
+def state(k: dict, pv: dict, base: float | None) -> str:
     if k.get("unavailable"):
         return "no_source"
     if k.get("error"):
@@ -210,17 +183,20 @@ def state(k: dict, pv: dict, usual: float | None) -> str:
         return "no_data"
     if not pv["settled"]:
         return "not_settled"
-    if not usual:
-        return "no_usual"
-    gap = (pv["value"] - usual) / abs(usual) * 100
+    if base is None:
+        return "no_base"
+    if base == 0:
+        change = 0.0 if pv["value"] == 0 else math.copysign(math.inf, pv["value"])
+    else:
+        change = (pv["value"] - base) / abs(base) * 100
     steady = k.get("steady")
-    if abs(gap) <= (DEFAULT_STEADY if steady is None else steady):
-        return "steady"
+    if abs(change) <= (DEFAULT_STEADY if steady is None else steady):
+        return "same" if k["dir"] == "neutral" else "steady"
     if k["dir"] == "neutral":
-        return "up" if gap > 0 else "down"
+        return "up" if change > 0 else "down"
     if k["dir"] == "lower":
-        gap = -gap
-    return "better" if gap > 0 else "worse"
+        change = -change
+    return "better" if change > 0 else "worse"
 
 
 def summary(states: list[str]) -> dict:
@@ -231,25 +207,25 @@ def summary(states: list[str]) -> dict:
 
 
 def verdict(b: int, s: int, w: int) -> str:
-    """One line from the counts."""
+    """One line from the counts (the comparison is named in the section header)."""
     if b + s + w == 0:
-        return "Not enough history to judge yet"
+        return "Nothing to compare with yet"
     if b == 0 and w == 0:
-        return "Holding steady: everything at its usual level"
+        return "About the same"
     if w == 0:
-        return "Better than usual, nothing below its usual level"
+        return "Better, nothing worse"
     if b == 0:
-        return "Below usual: nothing better than its usual level"
+        return "Worse, nothing better"
     if b >= 2 * w:
-        return "Mostly better than usual"
+        return "Mostly better"
     if w >= 2 * b:
-        return "Mostly worse than usual"
-    return "Mixed: some better, some worse than usual"
+        return "Mostly worse"
+    return "Mixed: some better, some worse"
 
 
 def summary_text(sm: dict) -> str:
-    """'Better 4 · Steady 2 · Worse 3'."""
-    return f"Better {sm['better']} · Steady {sm['steady']} · Worse {sm['worse']}"
+    """'4 better · 2 about the same · 3 worse'."""
+    return f"{sm['better']} better · {sm['steady']} about the same · {sm['worse']} worse"
 
 
 def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = None) -> tuple[int, int] | None:
@@ -263,18 +239,44 @@ def compare_range(mode: str, a: int, b: int, custom: tuple[int, int] | None = No
     return None
 
 
+def first_month(k: dict, b: int) -> int | None:
+    """The first month index (up to b) with data, or None: "Data since May 2026", and whether "highest
+    in 6 months" can be said (6+ months of history), "highest since May 2026" (fewer) or "first month
+    of data" (only this month)."""
+    for i in range(b + 1):
+        if period_value(k, i, i)["value"] is not None:
+            return i
+    return None
+
+
+def history_words(r: dict, b: int, months_full: list[str], housekeeping: bool = False) -> str | None:
+    """The six-month context, fitted to the history the number has (frontend views.js historyWords):
+    only this month -> 'First month of data'; fewer than 6 months -> 'Highest since May 2026' /
+    'Lowest since May 2026'; 6+ months -> 'Highest in 6 months' / 'Lowest in 6 months'."""
+    first = r.get("first")
+    if first is None or housekeeping:
+        return None
+    span = b - first + 1
+    if span == 1:
+        return "First month of data"
+    six = r.get("six")
+    if not six or not r.get("trend") or not (six["at_high"] or six["at_low"]):
+        return None
+    word = "Highest" if six["at_high"] else "Lowest"
+    return f"{word} since {months_full[first]}" if span < SIX else f"{word} in {SIX} months"
+
+
 def analyze_kpi(k: dict, a: int, b: int, mode: str = "prev", custom: tuple[int, int] | None = None) -> dict:
     pv = period_value(k, a, b)
-    us = usual_level(k, a, pv)
-    st = state(k, pv, us["value"])
     rng = compare_range(mode, a, b, custom)
-    base = period_value(k, rng[0], rng[1])["value"] if rng else None
+    base = period_value(k, rng[0], rng[1])["value"] if rng and rng[1] >= 0 else None
+    st = state(k, pv, base)
     p = pct(pv["value"], base)
+    ly = period_value(k, a - 12, b - 12)["value"] if b - 12 >= 0 else None
     return {"name": k["name"], "key": k.get("key"), "value": pv["value"], "have": pv["have"], "n": pv["n"],
-            "base": base, "delta_pct": p, "better": better(k["dir"], p),
-            "usual": us["value"], "usual_have": us["have"], "vs_usual": pct(pv["value"], us["value"]),
+            "base": base, "delta_pct": p, "better": better(k["dir"], p), "ly": ly,
             "state": st, "trend": st if st in TREND_STATES else None,
-            "six": six_months(k, b), "momentum": momentum(k, b)}
+            "six": six_months(k, b), "momentum": momentum(k, b), "first": first_month(k, b)}
 
 
 def analyze_period(data: dict, a: int, b: int, mode: str = "prev",
