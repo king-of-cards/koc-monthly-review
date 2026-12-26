@@ -44,7 +44,7 @@ def test_real_config_shape():
 def test_prototype_kpis_come_first():
     first = {d.name: [k.name for k in d.kpis if not k.hidden][:3] for d in load_config().departments}
     assert first["Logistics"] == ["Shipments", "Average delivery time", "Shipments returned %"]
-    assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs in progress at month end"]
+    assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs still in progress"]
     assert first["Store Sales (POS)"] == ["Walk-ins", "Customers who ordered", "Conversion rate"]
     assert first["Sales Calls"] == ["Calls", "Calls answered %", "Missed calls"]
     assert first["Social Media Ads"] == ["Ad spend", "Leads (messages)", "Cost per lead"]
@@ -247,7 +247,11 @@ def test_nov_2026_verification_against_power_bi():
     pw = cfg["Production Workflow"]
     assert pw.kpi("production_jobs_completed").date_column == "order_line_items[Created date only]"
     assert any(f.op == "before_month_end" for f in pw.kpi("production_jobs_completed").filters)
-    assert any(f.op == "before_month_end" for f in pw.kpi("production_jobs_cancelled").filters)
+    # cancelled / in progress: the report's own definition (today's status); the step history has no
+    # cancellation dates, so a month-end count isn't supported
+    assert not any(f.op == "before_month_end" for f in pw.kpi("production_jobs_cancelled").filters)
+    assert pw.kpi("production_jobs_in_progress").dax is None
+    assert any("is_end_step" in (c.get("dax") or "") for c in pw.kpi("production_jobs_completed").checks)
     pma = pw.kpi("production_matter_pending")
     assert pma.date_filter == "snapshot" and pma.date_column is None
     assert any(f.op == "not_in" and f.value == ["CANCELLED", "COMPLETED"] for f in pma.filters)

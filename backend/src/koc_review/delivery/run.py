@@ -55,6 +55,7 @@ class RunResult:
     feedback_model: str | None = None      # the AI model used or tried (None: FEEDBACK_PROVIDER=rules)
     hidden_blocks: list[str] = field(default_factory=list)  # blocks hidden for no report-month data
     confirm_file: Path | None = None        # output/confirm/<month>-numbers-to-confirm.xlsx
+    reading_list: Path | None = None        # output/confirm/<month>-reading-list.md
 
     @property
     def status(self) -> str:
@@ -160,12 +161,13 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     from ..analysis.period import analyze_period, summary_text
     from ..config import load_config
     from ..feedback import ai
-    from ..powerbi.fetch import cross_checks, month_list, save as save_fetch, segment_checks
+    from ..powerbi.fetch import consistency_checks, cross_checks, month_list, save as save_fetch, segment_checks
     from ..render.dashboard import render_dashboard
     from ..settings import read_env, report_pilot
     from . import email as mail
     from . import history
     from .confirm import write_confirm_xlsx
+    from .reading_list import write_reading_list
 
     month_list(month, 1)                              # validates YYYY-MM
     log, log_file = make_logger(out_dir / "logs")
@@ -223,6 +225,11 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             (log.warning if c["result"].startswith("MISMATCH") else log.info)(
                 "Cross-check %s / %s %s: ours %s, %s %s -> %s", c["dept"], c["kpi"], c["month"],
                 c["ours_text"], c["label"], c["theirs_text"], c["result"])
+        cons = [c for c in consistency_checks(result) if c["month"] == month]
+        fails = [c for c in cons if c["ok"] is False]
+        log.info("Consistency checks (%s): %d of %d add up", month, sum(1 for c in cons if c["ok"]), len(cons))
+        for c in fails:
+            log.warning("CONSISTENCY FAILS %s / %s: %s", c["dept"], c["label"], c["result"])
         for c in segment_checks(result):
             if c["month"] == month:
                 (log.info if c["mismatches"] == 0 else log.warning)(
@@ -253,6 +260,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("%d of %d numbers match Power BI (confirmed independently)", n_ok, n_all)
         rr.confirm_file = write_confirm_xlsx(data, out_dir, config)
         log.info("Numbers to confirm: %s", rr.confirm_file)
+        rr.reading_list = write_reading_list(data, out_dir, config)
+        log.info("Reading list for hand checks: %s", rr.reading_list)
         sf = result.get("so_far")
         page_so_far = so_far_page(sf, data) if isinstance(sf, dict) else None
         if page_so_far:
