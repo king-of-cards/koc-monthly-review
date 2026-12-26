@@ -5,7 +5,7 @@ is `.venv/bin/python`; on the office PC it is `.venv\Scripts\python.exe`.
 
 ## Every month (normal case)
 
-The job runs on the 3rd at 09:00 IST and reports on the previous month. Management receives the
+The job runs on the 3rd of the next month at 09:00 IST and reports on the previous month (November on 3 December). It is set up with `backend/scripts/install_cron.sh` (Linux) or `backend\scripts\schedule_windows.cmd` (Windows); see docs/DEPLOY.md. Management receives the
 email with the dashboard attached. Check the result with:
 
 ```bash

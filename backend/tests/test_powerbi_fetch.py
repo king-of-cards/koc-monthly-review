@@ -324,7 +324,7 @@ def seg_cfg(tmp_path):
           date_column: "Dates[Date]"
           kpis:
           - {name: Orders, key: store_orders, page: Main, measure: Total order count,
-             check: {page: Over view, label: Orders (monthly table), values: {"2026-11": 538, "2026-10": 700}}}
+             check: {page: Over view, label: Orders (monthly table), measure: Order lines count}}
           segments:
           - key: staff
             name: Staff
@@ -369,6 +369,9 @@ def seg_handler(body):
             for k, w, o in rows]}]}]})
     if "[Total order count]" in dax:
         return ok(month_rows([500, 600, 700, 532]))
+    if "[Order lines count]" in dax:                    # the monthly table's card, queried live
+        assert "{2026, 9}, {2026, 10}, {2026, 11}" in dax and "{2026, 8}" not in dax    # last 3 months
+        return ok(month_rows([None, 600, 700, 538]))
     raise AssertionError(f"unexpected query: {dax}")
 
 
@@ -421,8 +424,9 @@ def test_segment_top_n_rolls_the_rest_into_others(seg_fetched):
 def test_verify_lists_the_orders_cross_check_and_the_staff_rate_check(seg_fetched):
     from koc_review.powerbi.fetch import cross_checks, segment_checks, to_verify_markdown
     checks = {c["month"]: c for c in cross_checks(seg_fetched)}
-    assert checks["2026-11"]["result"] == "MISMATCH (ours − theirs = -6, -1.1%)"
-    assert checks["2026-10"]["result"] == "match"
+    assert checks["2026-11"]["result"] == "MISMATCH (ours − theirs = -6, -1.1%; over ±1 / ±0.5%)"
+    assert checks["2026-10"]["result"] == "match" and checks["2026-09"]["result"] == "match"
+    assert set(checks) == {"2026-09", "2026-10", "2026-11"}
     sc = [c for c in segment_checks(seg_fetched) if c["month"] == "2026-11"]
     assert sc[0]["rows"] == 3 and sc[0]["mismatches"] == 0 and sc[0]["result"] == "match"
     md = to_verify_markdown(seg_fetched)
@@ -465,14 +469,14 @@ def test_a_check_against_another_kpi_compares_the_last_3_months():
     got = {(c["label"], c["month"]): c["result"] for c in cross_checks(result)}
     assert ("Quantity db", "2026-08") not in got                       # last 3 months only
     assert got[("Quantity db", "2026-09")] == "match"
-    assert got[("Quantity db", "2026-10")] == "MISMATCH (ours − theirs = -2, -2.0%)"
+    assert got[("Quantity db", "2026-10")] == "MISMATCH (ours − theirs = -2, -2.0%; over ±1 / ±0.5%)"
     result["departments"][0]["kpis"][0]["values"][1] = 165171                # Sep 2026, live
     result["departments"][0]["kpis"][1]["values"][1] = 165217
     small = next(c for c in cross_checks(result) if c["month"] == "2026-09" and c["label"] == "Quantity db")
-    assert small["result"] == "MISMATCH (ours − theirs = -46, -0.03%)"       # not "-0.0%"
-    assert got[("Quantity db (2%)", "2026-10")] == "info (ours − theirs = -2, -2.0%; within 2%)"
-    assert got[("Quantity db (2%)", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%; over 2%)"
-    assert got[("Quantity db", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%)"
+    assert small["result"] == "info (ours − theirs = -46, -0.03%; within ±0.5%)"   # not "-0.0%"; drift allowed
+    assert got[("Quantity db (2%)", "2026-10")] == "info (ours − theirs = -2, -2.0%; within ±2%)"
+    assert got[("Quantity db (2%)", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%; over ±1 / ±2%)"
+    assert got[("Quantity db", "2026-11")] == "MISMATCH (ours − theirs = -23,233, -14.9%; over ±1 / ±0.5%)"
     result["departments"][0]["kpis"][1]["values"][3] = None
     assert {c["result"] for c in cross_checks(result) if c["month"] == "2026-11"} == {"no value"}
     md = to_verify_markdown(result)
@@ -491,4 +495,4 @@ def test_a_check_against_several_kpis_compares_with_their_sum():
             k("missing", [10, 50, 46], [{"kpi": ["reason", "pending", "to_add"], "label": "sum"}]),
             k("reason", [5, 30, 38]), k("pending", [5, 10, 8]), k("to_add", [None, 11, 0])]}]}
     got = {c["month"]: c["result"] for c in cross_checks(result)}
-    assert got == {"2026-09": "no value", "2026-10": "MISMATCH (ours − theirs = -1, -2.0%)", "2026-11": "match"}
+    assert got == {"2026-09": "no value", "2026-10": "info (ours − theirs = -1, -2.0%; within ±1)", "2026-11": "match"}

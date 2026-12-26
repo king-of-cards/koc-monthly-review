@@ -128,7 +128,7 @@ def test_breakdowns_and_page_notes(tmp_path):
     ("{name: A, page: P, measure: M, ask_target: true}", "no longer exist"),
     ("{name: A, page: P, measure: M, steady_pct: 120}", "steady_pct must be between"),
     ("{name: A, key: Bad-Key, page: P, measure: M}", "snake_case"),
-    ("{name: A, page: P, measure: M, check: {label: x}}", "check needs label and one of values"),
+    ("{name: A, page: P, measure: M, check: {label: x}}", "needs one of measure / column / dax"),
     ("{name: A, measure: M}", "needs a page"),
     ("{name: A, page: P, measure: M, date_column: 'no brackets'}", r"expected 'Table\[Column\]'"),
     ("{name: A, page: P, measure: M, filter: [{column: 'T[c]', op: like}]}", "unknown filter op"),
@@ -225,8 +225,9 @@ def test_nov_2026_verification_against_power_bi():
     all_verified = {(d.name, k.key) for d in cfg.values() for k in d.kpis if k.verified}
     assert all_verified == {(d, n) for d, keys in verified.items() for n in keys}
     assert len(all_verified) == 40
+    cb = cfg["Sales Calls"].kpi("calls_callback_pct")          # hidden until confirmed (over 100%)
+    assert cb.hidden and cb.unavailable and "over 100%" in cb.note and cb.ratio is None
     still = {"Store Sales (POS)": ["store_bitespeed_enquiries"],
-             "Sales Calls": ["calls_callback_pct"],
              "Production Workflow": ["production_order_delay_days", "production_matter_pending"]}
     for dept, keys in still.items():
         for key in keys:
@@ -240,7 +241,8 @@ def test_nov_2026_verification_against_power_bi():
     assert pos.kpi("store_conversion_rate").ratio.numerator == ["store_customers_ordered"]
     assert pos.kpi("store_conversion_rate").ratio.denominator == ["store_walkins"]
     assert pos.kpi("store_orders").name == "Orders" and pos.kpi("store_orders").measure == "Total order count"
-    assert pos.kpi("store_orders").checks[0]["values"] == {"2026-11": 538}
+    oc = pos.kpi("store_orders").checks[0]
+    assert oc["measure"] == "Total order count" and "values" not in oc        # queried live, no hand reading
     assert all(k.name not in ("Resolved %", "Unattended Chats") for k in cfg["Customer Support"].kpis)
     pw = cfg["Production Workflow"]
     assert pw.kpi("production_jobs_completed").date_column == "order_line_items[Created date only]"
@@ -275,6 +277,9 @@ def test_store_sales_blocks_segments_and_privacy():
     banned = re.compile(r"phone|mobile|customer_name|\[name\]|email", re.I)
     for k in pos.kpis:
         assert not banned.search(" ".join(filter(None, [k.measure, k.dax, str(k.column), k.date_column]))), k.name
+        for c in k.checks:                                  # live check queries follow the same rule
+            assert not banned.search(" ".join(str(c.get(x) or "") for x in ("measure", "dax", "column", "filter",
+                                                                             "date_column"))), (k.name, c["label"])
     for s in pos.segments:
         assert not banned.search(s.by), s.key
     pages = {k.page for k in pos.kpis} | {s.page for s in pos.segments}
@@ -340,8 +345,8 @@ def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
     assert cards.name == "Cards ordered" and cards.measure == "Converted Quantity (Stw)"
     assert cards.verified and cards.judged and not cards.confirm
     assert cards.date_column == "Date Dimension[Date]" and not cards.date_guessed
-    hand, other = cards.checks
-    assert hand["values"] == {"2026-11": 133139}
+    card, other = cards.checks
+    assert card["measure"] == "Converted Quantity (Stw)" and "values" not in card
     assert other["kpi"] == "store_cards_quantity_db" and other["tolerance_pct"] == 20
     qdb = pos.kpi("store_cards_quantity_db")
     assert qdb.hidden and qdb.column.column == "Quantity db" and qdb.date_column == "Date Dimension[Date]"
@@ -352,12 +357,16 @@ def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
 @pytest.mark.parametrize("check, err", [
     ("{kpi: nope, label: x}", "check refers to unknown KPI 'nope'"),
     ("{kpi: a, label: x}", "check refers to unknown KPI 'a'"),                # not itself
-    ("{kpi: b, label: x, values: {'2026-11': 1}}", "check needs label and one of values"),
+    ("{kpi: b, label: x, values: {'2026-11': 1}}", "hand readings (values / value) are not used any more"),
+    ("{label: x, measure: C, kpi: b}", "needs one of measure / column / dax"),
+    ("{label: x, measure: C, filter: [{column: bad}]}", "expected 'Table[Column]'"),
     ("{kpi: b, label: x, tolerance_pct: -1}", "tolerance_pct"),
-    ("[{label: x, values: {'2026-11': 1}}, {label: y}]", "check needs label and one of values"),
-    ("{label: x, value: 5, from: '2026-05-10'}", "a range check needs value"),
-    ("{label: x, value: 5, from: '2026-12-18', to: '2026-05-10'}", "from <= to"),
-    ("{label: x, value: 5, from: '2026-05-10', to: '2026-12-18', info: 1}", "info must be true or false"),
+    ("[{label: x, measure: C}, {label: y}]", "needs one of measure / column / dax"),
+    ("{label: x, value: 5, from: '2026-05-10', to: '2026-12-18'}", "hand readings"),
+    ("{label: x, measure: C, from: '2026-05-10'}", "a range check needs a live source"),
+    ("{label: x, measure: C, from: '2026-12-18', to: '2026-05-10'}", "from <= to"),
+    ("{kpi: b, label: x, from: '2026-05-10', to: '2026-12-18'}", "a range check needs a live source"),
+    ("{label: x, measure: C, from: '2026-05-10', to: '2026-12-18', info: 1}", "info must be true or false"),
 ])
 def test_check_options_are_validated(tmp_path, check, err):
     p = tmp_path / "k.yaml"
@@ -398,13 +407,14 @@ def test_alert_report_cards_use_backend_created_date_and_the_koc_branch_group():
         assert k.name == name and k.housekeeping and k.verified and not k.date_guessed
         assert k.date_column == "Order Summary Table[Created Date]"
         assert [(f.column, f.value) for f in k.filters] == [("Order Summary Table[Branch (groups)]", "KOC")]
-        assert k.checks[0]["values"] == {"2026-11": nov}
+        assert k.checks[0]["dax"] == k.dax and k.checks[0]["filter"] == [
+            {"column": "Order Summary Table[Branch (groups)]", "value": "KOC"}]       # the card, queried live
         assert "LEN('Order Summary Table'[Present in POS]) = 0" in k.dax and k.dax.startswith("IF(COUNTROWS(")
     assert pos.kpi("store_orders_missing_in_pos").checks[1]["kpi"] == [
         "store_missing_with_reason", "store_missing_awaiting_reason", "store_orders_to_add"]
     c = pos.kpi("store_cancelled_orders")
     assert c.name == "Cancelled orders" and c.date_column == "order_order[Created Date]"
-    assert 'Cancelled Status] = "Yes"' in c.dax and c.checks[0]["values"] == {"2026-11": 10}
+    assert 'Cancelled Status] = "Yes"' in c.dax and c.checks[0]["dax"] == c.dax
     assert all(k.key != "store_cancellations_no_reason" for k in pos.kpis)
 
 

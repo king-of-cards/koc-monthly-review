@@ -1,0 +1,28 @@
+{
+  "about": "Numbers read off the Power BI report pages by hand up to 24 Dec 2026. Kept only as a one-off test fixture: kpis.yaml checks are queried live every run. Each reading names the KPI key and the check label that now queries that card.",
+  "readings": [
+    {"kpi": "store_orders", "label": "Orders (monthly table)", "period": "2026-11", "value": 538},
+    {"kpi": "store_cards_ordered", "label": "Converted Quantity (Stw) card", "period": "2026-11", "value": 133139},
+    {"kpi": "store_wa_sent", "label": "Total messages card", "period": "2026-10", "value": 166},
+    {"kpi": "store_wa_sent", "label": "Total messages card", "period": "2026-11", "value": 73},
+    {"kpi": "store_wa_sent", "label": "Total messages card (10 May – 18 Dec)", "period": "2026-05-10..2026-12-18", "value": 692},
+    {"kpi": "store_wa_delivered_pct", "label": "Delivered % card", "period": "2026-10", "value": 0.4036},
+    {"kpi": "store_wa_delivered_pct", "label": "Delivered % card", "period": "2026-11", "value": 0.6712},
+    {"kpi": "store_wa_delivered_pct", "label": "Delivered % card (10 May – 18 Dec)", "period": "2026-05-10..2026-12-18", "value": 0.5419},
+    {"kpi": "store_wa_buyers", "label": "Converted card", "period": "2026-10", "value": 83},
+    {"kpi": "store_wa_buyers", "label": "Converted card", "period": "2026-11", "value": 41},
+    {"kpi": "store_wa_buyers", "label": "Converted card (10 May – 18 Dec)", "period": "2026-05-10..2026-12-18", "value": 322},
+    {"kpi": "store_wa_sales", "label": "Net total conv card", "period": "2026-10", "value": 1310000},
+    {"kpi": "store_wa_sales", "label": "Net total conv card", "period": "2026-11", "value": 712370},
+    {"kpi": "store_wa_sales", "label": "Net total conv card (10 May – 18 Dec)", "period": "2026-05-10..2026-12-18", "value": 4020000},
+    {"kpi": "store_wa_sales_db", "label": "Net Total db card", "period": "2026-10", "value": 967480},
+    {"kpi": "store_wa_sales_db", "label": "Net Total db card", "period": "2026-11", "value": 356260},
+    {"kpi": "store_wa_sales_db", "label": "Net Total db card (10 May – 18 Dec)", "period": "2026-05-10..2026-12-18", "value": 2960000},
+    {"kpi": "store_orders_missing_in_pos", "label": "Non recorded orders card", "period": "2026-11", "value": 46},
+    {"kpi": "store_missing_with_reason", "label": "Reason updated card", "period": "2026-11", "value": 38},
+    {"kpi": "store_missing_awaiting_reason", "label": "Reason pending card", "period": "2026-11", "value": 8},
+    {"kpi": "store_orders_to_add", "label": "orders to be added card ((Blank) = 0)", "period": "2026-11", "value": 0},
+    {"kpi": "store_cancelled_orders", "label": "Count of Cancelled card", "period": "2026-11", "value": 10}
+  ],
+  "ours_on_26_dec": {"store_orders": 539, "store_wa_sent": 74, "store_wa_delivered_pct": 0.6622}
+}

@@ -45,7 +45,7 @@ def render(tmp_path, data, opts=None):
 def checked_result(result):
     """The fetch with Orders ticked ☑ in verify.md and Flat matched against a Power BI card."""
     kpi(result, "Orders")["verified"] = True
-    kpi(result, "Flat")["checks"] = [{"label": "Flat card", "values": {"2026-11": 7}}]
+    kpi(result, "Flat")["checks"] = [{"label": "Flat card", "measure": "Flat Card", "theirs": {"2026-11": 7}}]
     return result
 
 
@@ -214,7 +214,7 @@ def test_badge_counts_match_verify_md(tmp_path, fetched):
     late = next(k for k in ks if k["name"] == "Late")
     assert late["why"] == "no Nov 2026 value to compare"
     pct = next(k for k in ks if k["name"] == "Delivered %")
-    assert pct["why"] == "calculated from two numbers; Power BI has no card showing it"
+    assert pct["why"] == "worked out from Delivered, which is not checked"
     att = next(k for k in ks if k["name"] == "Attendance %")
     assert att["why"] == "no data source yet"
 
@@ -269,8 +269,8 @@ def test_confirm_workbook(tmp_path, fetched):
     assert set(names) == {"Delivered %", "Broken", "Broken %", "Late", "Attendance %"}
     row = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Delivered %")
     assert row[1].value == "90.0%" and "worked out as Delivered ÷ Orders" in row[2].value
-    assert row[3].value.startswith("calculated from two numbers")
-    assert all(c.value in (None, "") for c in row[4:])                        # left for the department head
+    assert row[3].value == "worked out from Delivered, which is not checked"
+    assert all(c.value in (None, "") for c in row[6:])                        # left for the department head
     assert sheet_name("Production Workflow: Orders [new] and more", set()) == "Production Workflow- Orders -ne"   # 31 characters
 
 
@@ -300,3 +300,40 @@ def test_coverage_rows_and_table(fetched):
     assert lines[0].startswith("Report") and "First month" in lines[0] and "Gaps" in lines[0]
     md = coverage_markdown(rows, "2026-11")
     assert "| Shop report | Shop | Aug 2026 | 4 |" in md
+
+
+def test_a_ratio_is_checked_when_both_parts_are(tmp_path, fetched):
+    result = checked_result(fetched[0])
+    kpi(result, "Delivered")["verified"] = True                    # the hidden numerator, ticked ☑
+    st = check_status(result)
+    assert st[("Shop", "delivered_pct")]["checked"]
+    assert st[("Shop", "delivered_pct")]["basis"] == "worked out from Delivered and Orders, both checked"
+    assert checked_summary(st) == (3, 8)
+    kpi(result, "Orders")["checks"] = [{"label": "Orders card", "measure": "C", "theirs": {"2026-11": 200}}]
+    st = check_status(result)                                      # a mismatch on a part un-checks both
+    assert not st[("Shop", "orders")]["checked"] and not st[("Shop", "delivered_pct")]["checked"]
+    assert st[("Shop", "delivered_pct")]["why"] == "worked out from Orders, which is not checked"
+
+
+def test_the_workbook_has_the_exact_dax(tmp_path, fetched):
+    from openpyxl import load_workbook
+    cfg = write_cfg(tmp_path)
+    data = build_dashboard_data(fetched[0], cfg, with_feedback=False)
+    p = write_confirm_xlsx(data, tmp_path, cfg)
+    ws = load_workbook(p)["Shop"]
+    late = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Late")
+    assert late[4].value == "AVERAGE(Jobs[Delay]); by Jobs[Day] (date column guessed)"
+    assert "AVERAGE('Jobs'[Delay])" in late[5].value and "{2026, 11}" in late[5].value
+    pct = next(r for r in ws.iter_rows(min_row=2) if r[0].value == "Delivered %")
+    assert "-- numerator: Delivered" in pct[5].value and "[Delivered Orders]" in pct[5].value
+
+
+def test_real_config_workbook_lists_order_delay_with_its_dax():
+    from koc_review.delivery.confirm import exact_dax
+    cfg = load_config()
+    q = exact_dax(cfg, "Production Workflow", "production_order_delay_days", "2026-11")
+    assert "AVERAGE('order_line_items'[Day Difference])" in q and "'order_line_items'[order_date] >= __start" in q
+    hr = next(d for d in cfg.departments if d.name == "HR")
+    k = next(k for k in hr.kpis if k.key == "hr_headcount")
+    assert how_text(k, hr, "2026-11", date(2026, 12, 26)).endswith("as of 30 Nov 2026.")
+    assert "26 Dec" not in how_text(k, hr, "2026-11", date(2026, 12, 26))

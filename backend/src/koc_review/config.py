@@ -362,31 +362,40 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
     if kpi.notice and not kpi.hidden:
         raise ValueError(f"{where}: notice is for hidden helper KPIs")
     for c in kpi.checks:
-        kinds = [x for x in ("values", "kpi", "value") if c.get(x) is not None] if isinstance(c, dict) else []
-        if not isinstance(c, dict) or not c.get("label") or len(kinds) != 1 or (c.get("values") is not None
-                                                                                and not isinstance(c["values"], dict)):
-            raise ValueError(f"{where}: check needs label and one of values ({{YYYY-MM: number}}), kpi (another "
-                             "KPI's key) or value with from / to (YYYY-MM-DD, a date range)")
-        if c.get("value") is not None:
-            if not (_DAY.match(str(c.get("from", ""))) and _DAY.match(str(c.get("to", "")))) \
-                    or not isinstance(c["value"], (int, float)) or str(c["from"]) > str(c["to"]):
-                raise ValueError(f"{where}: a range check needs value (a number) and from <= to (YYYY-MM-DD)")
-            if kpi.ratio:
-                raise ValueError(f"{where}: a range check needs a KPI fetched from Power BI, not a ratio")
+        if not isinstance(c, dict) or not c.get("label"):
+            raise ValueError(f"{where}: check needs a label")
+        if c.get("values") is not None or c.get("value") is not None:
+            raise ValueError(f"{where}: check '{c['label']}': hand readings (values / value) are not used any more. "
+                             "Give the card's measure, column or dax and the page's filters: it is queried live")
+        live = [x for x in ("measure", "column", "dax") if c.get(x)]
+        if len(live) + bool(c.get("kpi")) != 1:
+            raise ValueError(f"{where}: check '{c['label']}' needs one of measure / column / dax (the card, queried "
+                             "live with the page's filters) or kpi (another KPI's key)")
+        if c.get("from") or c.get("to"):
+            if not live or not (_DAY.match(str(c.get("from", ""))) and _DAY.match(str(c.get("to", "")))) \
+                    or str(c["from"]) > str(c["to"]):
+                raise ValueError(f"{where}: a range check needs a live source and from <= to (YYYY-MM-DD)")
             c["from"], c["to"] = str(c["from"]), str(c["to"])
-        elif c.get("from") or c.get("to"):
-            raise ValueError(f"{where}: from / to belong to a range check (value)")
+        if live:
+            if kpi.ratio and not c.get("date_column"):
+                raise ValueError(f"{where}: a live check on a ratio needs its own date_column")
+            check_source(kpi, c, where)                 # validates the source and filters
         if not isinstance(c.get("info", False), bool):
             raise ValueError(f"{where}: check info must be true or false")
-        for m, v in (c.get("values") or {}).items():
-            if not _MONTH.match(str(m)) or not isinstance(v, (int, float)):
-                raise ValueError(f"{where}: check values must be YYYY-MM: number")
-        if c.get("values") is not None:
-            c["values"] = {str(m): v for m, v in c["values"].items()}
         tol = c.setdefault("tolerance_pct", 0)
         if not isinstance(tol, (int, float)) or tol < 0:
             raise ValueError(f"{where}: check tolerance_pct must be a number ≥ 0")
     return kpi
+
+
+def check_source(kpi: KPI, c: dict, where: str = "") -> KPI:
+    """The card a live check queries: its measure / column / dax with the page's filters (`filter`), on
+    the check's date_column (default: the KPI's) and date_filter (default: the KPI's)."""
+    return KPI(name=f"{kpi.name} – {c['label']}", key=f"{kpi.key}__check", page=c.get("page") or kpi.page,
+               format=kpi.format, measure=c.get("measure"), dax=c.get("dax"),
+               column=_column(c.get("column"), where), filters=_filters(c.get("filter"), where),
+               date_column=c.get("date_column") or kpi.date_column,
+               date_filter=c.get("date_filter") or kpi.date_filter, hidden=True)
 
 
 def _checks(raw) -> list[dict]:
