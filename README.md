@@ -139,9 +139,12 @@ MISMATCH there and in the run log.
 - A details block with no data for the report month shows "No November 2026 data" and is listed in
   the run log ("Blocks hidden for no ... data"). `tests/test_render_month.py` renders the page with a
   marker month after the report month and fails if anything changes.
-- The page and the email are written for managers. At the top of the page: the **Month** dropdown
-  (report month by default, any earlier month with data) and **Compare with** (Last month, Same month
-  last year – disabled without data – or any earlier month). All 25 fetched months are embedded, so
+- The page and the email are written for managers. At the top of the page: two calendar buttons,
+  **📅 Month** (report month by default, any earlier month with data; months without data and future
+  months are greyed out, the current month shows "so far") and **vs 📅 Compare with** (quick buttons
+  Last month and Same month last year – disabled without data – or any month before the selected one).
+  Hover or click opens a popover calendar (a bottom sheet on phones; keyboard: Tab, Enter, arrows, Esc);
+  printed, only the sentence "November 2026 compared with October 2026" shows. All 25 fetched months are embedded, so
   both recompute everything at once (numbers, ▲/▼ %, colours, 6-month high / low, counts, tables);
   every section header and the print view name the selection. Then the written feedback (stored for
   the selected month in `output/history/<month>.json` when that month was run, else "No written

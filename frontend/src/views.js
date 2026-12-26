@@ -1,14 +1,14 @@
 // KOC Monthly Review – the page, as HTML strings (no DOM here, so node can render it in a test).
 //
 // Written for department heads and management who are not data people:
-//   1. the Month and Compare with dropdowns, the month in big letters and a short legend;
+//   1. the Month and Compare with calendar buttons, the month in big letters and a short legend;
 //   2. the written feedback first: "November in 30 seconds", then What went well / What needs work
 //      (each with an action) / Data to fix, for the whole company;
 //   3. one card per department: the same three lists for the department, its 3-5 headline numbers
 //      (kpis.yaml `headline: true`) and everything else under a closed "See details".
 // Every number is compared with one other month (last month by default, or the same month last year,
 // or any chosen earlier month); there are no averages. All fetched months are in the page, so both
-// dropdowns recompute the page at once. Strictly one month: nothing after the selected month is read.
+// calendars recompute the page at once. Strictly one month: nothing after the selected month is read.
 // The written feedback is the one stored for the selected month (it always compares that month with
 // the month before); a month that was never run has none.
 // Every number has a ✓ Matches Power BI / ⚠ Not confirmed badge: ✓ only when confirmed independently (a saved
@@ -71,7 +71,7 @@ export function monthHasData(D, i) {
   if (i < 0 || i >= D.month_keys.length) return false;
   return D.depts.some(d => d.kpis.some(k => !k.hidden && periodValue(k, i, i).value != null));
 }
-// the Month dropdown: the current month so far (when fetched), the report month and every earlier
+// the months that can be picked: the current month so far (when fetched), the report month and every earlier
 // month with data, newest first
 export function monthOptions(D) {
   const out = [];
@@ -79,7 +79,7 @@ export function monthOptions(D) {
   for (let i = reportMonth(D); i >= 0; i--) if (i === reportMonth(D) || monthHasData(D, i)) out.push({ value: i, label: monthName(D, i) });
   return out;
 }
-// the Compare with dropdown for month b
+// the comparison choices for month b
 export function compareOptions(D, b) {
   const out = [];
   out.push({ value: "prev", label: b > 0 ? `Last month (${monthName(D, b - 1)})` : "Last month", disabled: b < 1 });
@@ -348,25 +348,102 @@ function deptCard(D, d, di, a, M, C, fb, hidden) {
   </section>`;
 }
 
+// ---------- the month pickers: two calendar buttons (no dropdowns), filled in by main.js ----------
+// "📅 November 2026" and "vs 📅 October 2026"; each opens a popover calendar (monthCalendar /
+// compareCalendar below build its HTML). Printed, only the plain sentence shows.
 function picker(D, b, C) {
-  const mo = monthOptions(D).map(o => `<option value="${o.value}"${o.value === b ? " selected" : ""}>${esc(o.label)}</option>`).join("");
   if (b === "sofar") {
     const S = D.so_far;
-    return `<form class="pick" id="pick" onsubmit="return false">
-    <label>Month <select id="selMonth" name="month">${mo}</select></label>
-    <label>Compare with <select id="selCompare" name="compare" disabled><option>Same days of ${esc(S.prev_name)} (${esc(S.prev_range)})</option></select></label>
-    <span class="pick-now">Showing ${esc(S.name)} so far (${esc(S.range)}) next to the same days of ${esc(S.prev_name)}</span>
-  </form>`;
+    const line = `${S.name} so far (${S.range}) compared with the same days of ${S.prev_name} (${S.prev_range})`;
+    return `<div class="pick" id="pick">
+    <div class="pick-btns">
+      <button type="button" class="cal-btn" id="calMonth" data-cal="month" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${esc(S.name)} so far. Choose a month">📅 ${esc(S.name)} <span class="sofar-tag">so far</span></button>
+      <button type="button" class="cal-btn cmp" id="calCompare" disabled aria-label="Compared with the same days of ${esc(S.prev_name)}">vs 📅 same days of ${esc(S.prev_name)}</button>
+    </div>
+    <div class="pick-now">Showing ${esc(line)}</div>
+    <div class="pick-print">${esc(line)}</div>
+    <div class="cal-back" aria-hidden="true"></div>
+    <div class="cal-pop" id="calPop" role="dialog" hidden></div>
+  </div>`;
   }
-  const cv = compareValue(C);
-  const co = compareOptions(D, b);
-  const fixed = co.slice(0, 2), months = co.slice(2);
-  const opt = o => `<option value="${o.value}"${o.value === cv ? " selected" : ""}${o.disabled ? " disabled" : ""}>${esc(o.label)}${o.disabled && o.value === "ly" ? " – no data" : ""}</option>`;
-  return `<form class="pick" id="pick" onsubmit="return false">
-    <label>Month <select id="selMonth" name="month">${mo}</select></label>
-    <label>Compare with <select id="selCompare" name="compare">${fixed.map(opt).join("")}${months.length ? `<optgroup label="A chosen month">${months.map(opt).join("")}</optgroup>` : ""}</select></label>
-    <span class="pick-now">Showing ${esc(monthName(D, b))} compared with ${esc(C.name)}</span>
-  </form>`;
+  const mn = monthName(D, b), cn = C.i >= 0 ? C.name : "the month before";
+  return `<div class="pick" id="pick">
+    <div class="pick-btns">
+      <button type="button" class="cal-btn" id="calMonth" data-cal="month" aria-haspopup="dialog" aria-expanded="false" aria-label="Month: ${esc(mn)}. Choose a month">📅 ${esc(mn)}</button>
+      <button type="button" class="cal-btn cmp" id="calCompare" data-cal="compare" aria-haspopup="dialog" aria-expanded="false"${C.i >= 0 ? "" : " disabled"} aria-label="Compared with ${esc(cn)}. Choose a month to compare with">vs 📅 ${esc(cn)}</button>
+    </div>
+    <div class="pick-now">Showing ${esc(mn)} compared with ${esc(cn)}</div>
+    <div class="pick-print">${esc(mn)} compared with ${esc(cn)}</div>
+    <div class="cal-back" aria-hidden="true"></div>
+    <div class="cal-pop" id="calPop" role="dialog" hidden></div>
+  </div>`;
+}
+
+const keyOf = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
+// the first and last year the Month calendar can show: the first month with data, up to the report month
+// (or the current month so far)
+export function calendarYears(D) {
+  const rep = reportMonth(D);
+  let first = rep;
+  for (let i = 0; i <= rep; i++) if (monthHasData(D, i)) { first = i; break; }
+  const last = D.so_far ? D.so_far.month : D.month_keys[rep];
+  return { first: +D.month_keys[first].slice(0, 4), last: +last.slice(0, 4) };
+}
+// one tile per month of year y: {key, label, i (month index or "sofar"), enabled, why, sofar}
+export function monthTiles(D, y) {
+  const rep = reportMonth(D), lastKey = D.so_far ? D.so_far.month : D.month_keys[rep];
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const key = keyOf(y, m), name = `${MONTHS[m - 1]} ${y}`, i = D.month_keys.indexOf(key);
+    if (D.so_far && key === D.so_far.month) { out.push({ key, m, name, i: "sofar", enabled: true, sofar: true, why: "" }); continue; }
+    if (key > lastKey) { out.push({ key, m, name, i: -1, enabled: false, why: "future month" }); continue; }
+    const ok = i >= 0 && i <= rep && (i === rep || monthHasData(D, i));
+    out.push({ key, m, name, i: ok ? i : -1, enabled: ok, why: ok ? "" : "no data" });
+  }
+  return out;
+}
+const yearHead = (y, yrs, kind) => `<div class="cal-head">
+    <button type="button" class="cal-yr" data-year="${y - 1}" data-for="${kind}" aria-label="Previous year, ${y - 1}"${y - 1 < yrs.first ? " disabled" : ""}>◀</button>
+    <b class="cal-y" aria-live="polite">${y}</b>
+    <button type="button" class="cal-yr" data-year="${y + 1}" data-for="${kind}" aria-label="Next year, ${y + 1}"${y + 1 > yrs.last ? " disabled" : ""}>▶</button>
+  </div>`;
+function calTile(t, cls, label, attrs) {
+  const dis = !t.enabled;
+  return `<button type="button" class="cal-t${cls}" role="gridcell" ${attrs} tabindex="-1"${dis ? ' aria-disabled="true" disabled' : ""} aria-label="${esc(label)}">${MONTHS[t.m - 1].slice(0, 3)}${t.sofar ? '<span class="sofar-tag">so far</span>' : ""}</button>`;
+}
+// The Month calendar for year y; `sel` is the selected month index or "sofar"
+export function monthCalendar(D, sel, y) {
+  const yrs = calendarYears(D);
+  y = Math.min(Math.max(y, yrs.first), yrs.last);
+  const tiles = monthTiles(D, y).map(t => {
+    const on = t.enabled && t.i === sel;
+    const label = `${t.name}${t.sofar ? " so far" : ""}${on ? ", selected" : ""}${t.enabled ? "" : `, ${t.why}, not available`}`;
+    return calTile(t, on ? " sel" : "", label, `data-pick="month" data-i="${t.i}" aria-selected="${on}"`);
+  }).join("");
+  return `<div class="cal" data-kind="month" data-year="${y}" aria-label="Choose a month">${yearHead(y, yrs, "month")}
+    <div class="cal-grid" role="grid">${tiles}</div></div>`;
+}
+// The Compare calendar for month b: quick buttons, then the months before b (b outlined, the compare
+// month filled with the second colour)
+export function compareCalendar(D, b, C, y) {
+  const yrs = { first: calendarYears(D).first, last: +D.month_keys[b].slice(0, 4) };
+  y = Math.min(Math.max(y, yrs.first), yrs.last);
+  const prevOk = b >= 1, lyOk = monthHasData(D, b - 12);
+  const quick = `<div class="cal-quick">
+    <button type="button" class="cal-q${C.mode === "prev" ? " on" : ""}" data-pick="prev" aria-pressed="${C.mode === "prev"}"${prevOk ? "" : " disabled"}>Last month${prevOk ? ` <small>${esc(monthName(D, b - 1))}</small>` : ""}</button>
+    <button type="button" class="cal-q${C.mode === "ly" ? " on" : ""}" data-pick="ly" aria-pressed="${C.mode === "ly"}"${lyOk ? "" : ' disabled aria-disabled="true"'}>Same month last year <small>${b >= 12 ? esc(monthName(D, b - 12)) : ""}${lyOk ? "" : " – no data"}</small></button>
+  </div>`;
+  const tiles = monthTiles(D, y).map(t => {
+    const isSel = t.i === b;
+    const ok = t.enabled && typeof t.i === "number" && t.i < b && monthHasData(D, t.i);
+    const on = ok && t.i === C.i;
+    const tt = { ...t, enabled: ok };
+    const why = isSel ? "the selected month" : t.i === "sofar" || (typeof t.i === "number" && t.i >= b) || t.key > D.month_keys[b] ? "not before the selected month" : "no data";
+    const label = `${t.name}${on ? ", compared with" : ""}${ok ? "" : `, ${why}, not available`}`;
+    return calTile(tt, (on ? " cmp" : "") + (isSel ? " ref" : ""), label, `data-pick="compare" data-i="${t.i}" aria-selected="${on}"`);
+  }).join("");
+  return `<div class="cal" data-kind="compare" data-year="${y}" aria-label="Choose a month to compare with">${quick}${yearHead(y, yrs, "compare")}
+    <div class="cal-grid" role="grid">${tiles}</div></div>`;
 }
 
 // "Report for November 2026 (1–30 Nov)" / "Generated 26 Dec 2026 · Covers the last complete month"

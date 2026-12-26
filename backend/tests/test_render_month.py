@@ -1,6 +1,6 @@
 """The dashboard page (needs node): strictly one month – a month after the report month, full of marker
 values, must change nothing on the page; a block with no data for the month shows one line and is listed,
-the same list the run prints (analysis/dashboard.py hidden_blocks). The Month / Compare with dropdowns
+the same list the run prints (analysis/dashboard.py hidden_blocks). The Month / Compare with calendars
 recompute the page from the embedded data; the written feedback is the stored one for the month; no
 average anywhere; numbers that are not judged say More / Less / Same in grey."""
 import copy
@@ -120,7 +120,7 @@ def test_the_default_is_the_report_month_against_last_month(sample, tmp_path):
     assert sample["months_full"][b - 3] in labels
 
 
-def test_the_dropdowns_recompute_the_page_from_the_embedded_data(sample, tmp_path):
+def test_the_pickers_recompute_the_page_from_the_embedded_data(sample, tmp_path):
     b = len(sample["month_keys"]) - 1
     j = b - 3                                                     # e.g. November against August
     out = render(tmp_path, sample, b, f"m:{j}")
