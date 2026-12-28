@@ -10,14 +10,19 @@ Shape (FORMAT 4; the AI is asked for the same):
   buying story, the biggest moves elsewhere, the records to fix.
 - went_well: numbers Better than the comparison month, biggest improvement first.
 - needs_work: [{text, action}] numbers Worse than the comparison month, biggest drop first, each with
-  a concrete action (`action` in kpis.yaml, else a question for the department head).
-- data_to_fix: records to fix (Alert report), numbers to confirm against Power BI, problems reading
-  the data, notes such as Banjara Hills.
+  its specific action (`action` in kpis.yaml; none when there is no specific one: action "").
+  When a root cause explains other drops of its department (`follow_on` in kpis.yaml: walk-ins ->
+  orders, sales, ...), they are one item: the cause's sentence, "Because of that, X (n), Y (n) and Z (n)
+  also fell.", and one action. The same for went_well ("also rose").
+- data_to_fix: what is still open in the records (Alert report), with the specific fix ("46 orders
+  are still missing from POS (62 in October). Add them in POS."), numbers to confirm against Power
+  BI, problems reading the data, notes such as Banjara Hills.
 - sections: the same three lists per department (headline numbers first), plus `housekeeping` (every
   number that can't be compared and why, grouped) and, for Store Sales, `notes` (branch / staff /
   lead source lines).
 - this_month_only: the "No comparison" version: in_30_seconds and sections {dept: {this_month}}, each
-  number's say_only sentence (no better / worse, no comparison month).
+  number's say_only sentence (no better / worse, no comparison month, no highs, lows or runs), the
+  departments in order of importance (kpis.yaml `importance`: stores first, Amazon last).
 A number appears in only one list: About the same and not-judged (More / Less / Same) numbers are in none.
 """
 from __future__ import annotations
@@ -25,8 +30,8 @@ from __future__ import annotations
 import re
 
 from ..analysis.period import STATE_LABELS, analyze_period
-from ..analysis.say import (compare_sentence, fmt_read, history, month_word, only_sentence, per100, say, say_name,
-                            summary_sentence, values)
+from ..analysis.say import (compare_sentence, fill, fmt_read, history, month_word, only_sentence, per100, say,
+                            say_name, summary_sentence, values)
 from ..analysis.store import store_insights
 
 FORMAT = 4               # feedback shape; stored feedback of older shapes (3 and up) is still shown
@@ -40,17 +45,22 @@ PLAIN_RULES = (
     "Start with what happened, in plain words. Never start with the number's name and a colon "
     "(not \"Walk-ins: 1,132\", but \"Fewer people visited our stores: 1,132 in November\").",
     "One idea per sentence, about 20 words at most and never more than 30. No semicolons. No brackets "
-    "around numbers.",
+    "around numbers, except in the list of numbers that fell (or rose) with their root cause: \"Because "
+    "of that, orders (539) and store sales (₹84.7 L) also fell.\"",
     "Write shares as \"44 out of every 100\" (or \"56 out of every ₹100\" for money) where that reads "
     "better, otherwise as a whole-number per cent. Round for reading: counts as whole numbers, money as "
     "₹84.7 L or ₹1.45 Cr. Write each number exactly as the input gives it.",
     "Compare each number with the comparison month only (\"down from 1,778 in October\"). Never mention "
     "an average level or a span of months as a yardstick.",
-    "Say runs and records in words: \"it has improved every month since July\", \"the highest in 6 "
-    "months\", \"the lowest since May\".",
+    "Say runs and records only as the number's card says them, word for word (its card_context, e.g. "
+    "\"That's the highest in 7 months. It has improved every month since June.\"), and never in the "
+    "this-month-only version.",
     "For numbers where lower is better, or that are neither good nor bad, use natural verbs: \"Parcels "
     "reached customers faster\", \"Each parcel cost more to send\", \"We booked more parcels\".",
-    "Add why it matters, or what to do, only when it is not obvious.",
+    "Add why it matters, or what to do, only when it is not obvious. Give an action only when there is a "
+    "specific one; never a general \"ask the manager what changed\".",
+    "When one number explains other drops in its department (the input's follow_on), write ONE item: "
+    "the cause's sentence, then \"Because of that, X (n), Y (n) and Z (n) also fell.\", and one action.",
     "No jargon: never \"KPI\", \"measure\", \"conv\", \"db\", \"Stw\", \"usual level\", \"baseline\", "
     "\"momentum\", \"settled\" or \"ratio\". Never \"average\" (\"on average\" and a number's own name are fine) "
     "and never \"3-month\".",
@@ -60,10 +70,10 @@ PLAIN_RULES = (
 AREAS = (("store", "Store", ("store", "pos")), ("social", "Social", ("social",)),
          ("support", "Support", ("support",)), ("ops", "Logistics and HR", ("logistic", "hr")))
 
-# What to ask when a number got worse and kpis.yaml has no `action` for it.
+# A specific action for numbers kpis.yaml gives none (there is no general one: no action is shown).
 ASK = {
-    "social_leads": "Ask the {owner} what changed in the campaigns and audiences.",
-    "social_cost_per_lead": "Ask the {owner} where the extra spend went.",
+    "social_leads": "Check which campaigns and audiences brought fewer enquiries.",
+    "social_cost_per_lead": "Check where the extra ad spend went.",
     "store_orders": "Check whether it is fewer visitors or fewer of them buying.",
     "store_conversion_rate": "Look at the branch and staff tables to see who slipped.",
     "support_chat_conversion": "Check how the chats are followed up.",
@@ -139,7 +149,22 @@ HK_GROUPS = (
     ("no_data", "No data this month", "FYI", False),
     ("no_source", "No data source yet", "FYI", False),
 )
-FIX_HINT = {"action": "Fix this in the store records.", "confirm": None, "errors": "Fix it in Power BI.", "notes": None}
+FIX_HINT = {"action": None, "confirm": None, "errors": "Fix it in Power BI.", "notes": None}
+
+
+def open_item(k: dict, r: dict, ctx: Ctx | None) -> str:
+    """'46 orders are still missing from POS (62 in October). Add them in POS.': what is still open in the
+    records (kpis.yaml say_open), the comparison month's figure when there is one, and the fix."""
+    if not ctx:
+        return f"{_cap(say_name(k))} is {fmt_read(r['value'], k['format'])}."
+    vals = values(k, r, ctx.b, ctx.mf, ctx.base_month)
+    text = fill(k["say_open"], vals) if k.get("say_open") else None
+    if not text:
+        text = f"{_cap(say_name(k))} is still {vals['value']}"
+    if r.get("base") is not None and ctx.base_month is not None:
+        text += f" ({fmt_read(r['base'], k['format'])} in {ctx.base_label})"
+    fix = (k.get("fix") or "").strip() or "Fix this in the store records."
+    return f"{_cap(text)}. {fix}"
 
 
 def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, str] | None:
@@ -160,7 +185,7 @@ def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, st
     if s == "action":
         if not r["value"]:
             return None                              # nothing to fix (0 or no data)
-        return "action", ctx.sentence(k, r) if ctx else f"{_cap(name)} is {fmt_read(r['value'], k['format'])}."
+        return "action", open_item(k, r, ctx)
     if r["value"] is None:
         return "no_data", f"There is no {ctx.mf[ctx.b] if ctx else 'month'} figure for {name}."
     if s == "not_settled":
@@ -233,28 +258,42 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
         return not x["k"].get("headline")
 
     def action(x: dict) -> str:
+        """The number's specific action; "" when there is none (no general fallback)."""
         k, owner = x["k"], x["d"].get("owner") or "department head"
-        text = (k.get("action") or "").strip() or ASK.get(k.get("key"), "").format(owner=owner)
-        if not text:
-            since = f" since {ctx.base_label}" if ctx.base_label else ""
-            text = f"Ask the {owner} what changed{since}."
-        return text
+        return (k.get("action") or "").strip() or ASK.get(k.get("key"), "").format(owner=owner)
 
-    better = [x for x in rows if x["r"]["state"] == "better"]
-    worse = [x for x in rows if x["r"]["state"] == "worse"]
-    went_well = [f"{x['d']['name']} · {line(ctx, x['k'], x['r'])}" for x in sorted(better, key=gain, reverse=True)]
-    needs_work = [{"text": f"{x['d']['name']} · {line(ctx, x['k'], x['r'])}", "action": action(x)}
-                  for x in sorted(worse, key=gain)]
+    groups = follow_on_groups(data, rows)           # id(cause row) -> (effect rows, action)
+    in_group = {id(e) for effs, _ in groups.values() for e in effs}
+
+    def text(x: dict) -> str:
+        t = line(ctx, x["k"], x["r"])
+        if id(x) in groups:
+            t += " " + because(x, groups[id(x)][0])
+        return t
+
+    def act(x: dict) -> str:
+        return (groups[id(x)][1] if id(x) in groups else "") or action(x)
+
+    def rank(x: dict) -> float:     # a group goes where its biggest move would
+        members = [x] + (groups[id(x)][0] if id(x) in groups else [])
+        gains = [gain(m) for m in members]
+        return min(gains) if x["r"]["state"] == "worse" else max(gains)
+
+    better = [x for x in rows if x["r"]["state"] == "better" and id(x) not in in_group]
+    worse = [x for x in rows if x["r"]["state"] == "worse" and id(x) not in in_group]
+    better_ids, worse_ids = {id(x) for x in better}, {id(x) for x in worse}
+    went_well = [f"{x['d']['name']} · {text(x)}" for x in sorted(better, key=rank, reverse=True)]
+    needs_work = [{"text": f"{x['d']['name']} · {text(x)}", "action": act(x)} for x in sorted(worse, key=rank)]
 
     store = store_insights(data, res, ctx.base_label)
     sections = {}
     for d in data["depts"]:
         mine = [x for x in rows if x["d"] is d]
         sec = {
-            "went_well": [line(ctx, x["k"], x["r"]) for x in
-                          sorted((x for x in mine if x["r"]["state"] == "better"), key=lambda x: (head_first(x), -gain(x)))],
-            "needs_work": [{"text": line(ctx, x["k"], x["r"]), "action": action(x)} for x in
-                           sorted((x for x in mine if x["r"]["state"] == "worse"), key=lambda x: (head_first(x), gain(x)))],
+            "went_well": [text(x) for x in
+                          sorted((x for x in mine if id(x) in better_ids), key=lambda x: (head_first(x), -rank(x)))],
+            "needs_work": [{"text": text(x), "action": act(x)} for x in
+                           sorted((x for x in mine if id(x) in worse_ids), key=lambda x: (head_first(x), rank(x)))],
             "data_to_fix": _to_fix(hk_by_dept.get(d["name"], [])),
             "housekeeping": _groups(hk_by_dept.get(d["name"], []), owners),
         }
@@ -268,13 +307,52 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
         forms = [fmt_read(v, k["format"])] + ([f"{per100(v)} out of every 100", f"{per100(v)} out of every ₹100"]
                                               if k["format"] == "percent" else [])
         return say_name(k), forms
-    mentions = {"went_well": [mention(x) for x in sorted(better, key=gain, reverse=True)],
-                "needs_work": [mention(x) for x in sorted(worse, key=gain)]}
+    mentions = {"went_well": [mention(x) for x in sorted(better, key=rank, reverse=True)],
+                "needs_work": [mention(x) for x in sorted(worse, key=rank)],
+                # the follow-on items, for putting them back together in the AI's lists
+                "groups": [{"dept": x["d"]["name"], "list": "needs_work" if id(x) in worse_ids else "went_well",
+                            "text": text(x), "action": act(x), "cause": mention(x),
+                            "effects": [mention(e) for e in groups[id(x)][0]]}
+                           for x in better + worse if id(x) in groups]}
     return {"format": FORMAT, "source": "rules", "period": ctx.period, "compared_with": ctx.base_full,
             "in_30_seconds": quick, "overall_summary": " ".join(quick),
             "went_well": went_well, "needs_work": needs_work, "data_to_fix": _to_fix(hk_all),
             "sections": sections, "housekeeping": _groups(hk_all, owners),
             "this_month_only": build_this_month_only(data, res), **({"_mentions": mentions} if with_mentions else {})}
+
+
+def follow_on_groups(data: dict, rows: list[dict]) -> dict[int, tuple[list[dict], str]]:
+    """id(cause row) -> (effect rows, action) for each kpis.yaml follow_on group that applies: the cause is
+    Better or Worse, and the effects moved with it the same way (same state, same direction)."""
+    out = {}
+    for d in data["depts"]:
+        mine = {x["k"].get("key"): x for x in rows if x["d"] is d}
+        for g in d.get("follow_on") or []:
+            c = mine.get(g["cause"])
+            if not c or c["r"]["state"] not in ("better", "worse") or c["r"]["base"] is None:
+                continue
+            down = c["r"]["value"] < c["r"]["base"]
+            effs = [e for e in (mine.get(key) for key in g["effects"])
+                    if e and e["r"]["state"] == c["r"]["state"] and e["r"]["base"] is not None
+                    and e["r"]["value"] is not None and (e["r"]["value"] < e["r"]["base"]) == down]
+            if effs:
+                out[id(c)] = (effs, g.get("action") or "")
+    return out
+
+
+def _and(parts: list[str]) -> str:
+    return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def because(cause: dict, effects: list[dict]) -> str:
+    """'Because of that, orders (539), store sales (₹84.7 L) and cards ordered (1.3 L) also fell.' (at most five
+    numbers a sentence, evenly split; the rest follow as 'So did ...')."""
+    verb = "fell" if cause["r"]["value"] < cause["r"]["base"] else "rose"
+    parts = [f"{say_name(e['k'])} ({fmt_read(e['r']['value'], e['k']['format'])})" for e in effects]
+    n = -(-len(parts) // 5)                              # sentences of at most 5 numbers, evenly split
+    size = -(-len(parts) // n)
+    chunks = [parts[i:i + size] for i in range(0, len(parts), size)]
+    return " ".join([f"Because of that, {_and(chunks[0])} also {verb}."] + [f"So did {_and(c)}." for c in chunks[1:]])
 
 
 def build_this_month_only(data: dict, res: dict) -> dict:
@@ -348,7 +426,7 @@ def _records_to_fix(rows: list[dict]) -> str | None:
         return None
     one = missing["r"]["value"] == 1
     n = fmt_read(missing["r"]["value"], missing["k"]["format"])
-    text = f"{n} store order{' is' if one else 's are'} missing from the billing system."
+    text = f"{n} order{' is' if one else 's are'} still missing from POS."
     if awaiting and awaiting["r"]["value"]:
         text += f" {fmt_read(awaiting['r']['value'], awaiting['k']['format'])} of them still have no reason written down."
     return text
@@ -405,29 +483,27 @@ def _in_30_seconds(ctx: Ctx, rows: list[dict]) -> list[str]:
 
 
 def _in_30_seconds_only(ctx: Ctx, rows: list[dict]) -> list[str]:
-    """The this-month-only version: what happened in the month, from the say_only sentences."""
+    """The this-month-only version: what happened in the month, from the say_only sentences (no highs,
+    lows or runs), departments in order of importance (kpis.yaml importance: stores first, Amazon last),
+    then the records to fix."""
     out = []
-    wi, cr = _shown(rows, "store", "store_walkins"), _shown(rows, "store", "store_conversion_rate")
-    if wi and cr:
-        out.append(f"{ctx.only(wi['k'], wi['r'], False)} {ctx.only(cr['k'], cr['r'], False)}")
-    elif wi:
-        out.append(ctx.only(wi["k"], wi["r"]))
-    sales = _shown(rows, "store", "store_sales")
-    if sales:
-        out.append(ctx.only(sales["k"], sales["r"]))
-    ad, leads = _shown(rows, "social", "social_ad_spend"), _shown(rows, "social", "social_leads")
-    if ad and leads:
-        out.append(f"{ctx.only(ad['k'], ad['r'], False)} {ctx.only(leads['k'], leads['r'], False)}")
-    # elsewhere: a headline number at a high or low, or on a run, one per department
-    seen: set[str] = set()
-    for x in rows:
+    depts = sorted({id(x["d"]): x["d"] for x in rows}.values(), key=lambda d: d.get("importance", 99))
+    for d in depts:
         if len(out) >= MAX_30S - 1:
             break
-        if x["area"] in ("store", "social") or x["d"]["name"] in seen or x["hk"]:
-            continue
-        if x["k"].get("headline") and x["r"]["value"] is not None and history(x["k"], x["r"], ctx.b, ctx.mf, runs=False):
-            seen.add(x["d"]["name"])
-            out.append(ctx.only(x["k"], x["r"]))
+        heads = [x for x in rows if x["d"] is d and x["k"].get("headline") and not x["hk"]
+                 and x["r"]["value"] is not None and not x["k"].get("unavailable")]
+        if _area(d["name"]) == "store":
+            wi, cr = _shown(rows, "store", "store_walkins"), _shown(rows, "store", "store_conversion_rate")
+            if wi or cr:
+                out.append(" ".join(ctx.only(x["k"], x["r"]) for x in (wi, cr) if x))
+            sales = _shown(rows, "store", "store_sales")
+            if sales and len(out) < MAX_30S - 1:
+                out.append(ctx.only(sales["k"], sales["r"]))
+            if wi or cr or sales:
+                continue
+        if heads:
+            out.append(ctx.only(heads[0]["k"], heads[0]["r"]))
     fix = _records_to_fix(rows)
     if fix:
         out.append(fix)

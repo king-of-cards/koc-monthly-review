@@ -122,6 +122,7 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                     "num_format": k.num_format or None, "den_format": k.den_format or None} if k.ratio else {}),
                 # plain sentences (analysis/say.py): the KPI's templates and its always-visible card line
                 "say": dict(k.say) or None, "meaning": k.meaning or None,
+                "say_open": k.say_open or None, "fix": k.fix or None,
                 "src": {"detail": r.get("source") or "", "filters": r.get("filters") or [],
                         "date_column": k.date_column, "date_guessed": bool(r.get("date_guessed", k.date_guessed))},
             })
@@ -163,7 +164,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
         blocks = list(dict.fromkeys([k["block"] for k in kpis] + [s["block"] for s in segs]))
         depts.append({"name": cd.name, "report": cd.report, "owner": cd.owner, "error": fd.get("error"),
                       "data_starts": cd.data_starts or None, "note": cd.note or None,
-                      "pages": pages, "blocks": blocks, "kpis": kpis, "breakdowns": bds, "segments": segs})
+                      "pages": pages, "blocks": blocks, "kpis": kpis, "breakdowns": bds, "segments": segs,
+                      "follow_on": cd.follow_on, "importance": cd.importance})
 
     rng = _data_range(depts, len(keys))
     last = len(keys) - 1                # the report month: the last month fetched, data or not

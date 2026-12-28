@@ -147,7 +147,7 @@ function tile(D, k, r, M, C, owner) {
   const asOf = isSnapshot(k) && r.value != null && name === k.name ? `<span class="asof">as of ${esc(M.end)}</span>` : "";
   const ch = !none && r.trend && r.base != null ? changeText(r.delta_pct) : "";
   const ly = none ? "" : lastYearText(D, k, r, M);
-  const todo = !none && st === "worse" ? `<div class="todo"><b>What to do:</b> ${esc(k.action || `Ask the ${owner || "team"} what changed this month.`)}</div>` : "";
+  const todo = !none && st === "worse" && k.action ? `<div class="todo"><b>What to do:</b> ${esc(k.action)}</div>` : "";   // no general action
   const line = none ? "" : `<div class="tc ${cls(st) === "neu" ? "neu" : ""}">${esc(cardSentence(D, k, r, M, C))}${ch ? ` <span class="chg ${cls(st)}">${esc(ch)}</span>` : ""}</div>`;
   return `<div class="tile st-${cls(st)}">
     <div class="th"><span class="tn">${esc(name)}</span><span class="thr">${none ? "" : pill(st)}${marks(k)}</span></div>

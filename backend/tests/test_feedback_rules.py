@@ -68,7 +68,7 @@ def test_feedback_has_the_three_lists_for_the_company_and_each_department():
 def test_kpi_line_says_value_comparison_month_and_six_month_context():
     fb = feedback(kpi("Walk-ins", [1500, 1500, 1500, 1465, 1452, 1778, 1132]))
     line = "Walk-ins went down to 1,132 in November, from 1,778 in October. That's the lowest in 7 months."
-    assert fb["sections"]["D"]["needs_work"] == [{"text": line, "action": "Ask the Owner what changed since October."}]
+    assert fb["sections"]["D"]["needs_work"] == [{"text": line, "action": ""}]     # no general action
     assert fb["needs_work"][0]["text"] == f"D · {line}"
     # six months of history: "in 6 months"; fewer: "since <month>"
     fb = feedback(kpi("Walk-ins", [None, 1500, 1500, 1465, 1452, 1778, 1132]))
@@ -86,7 +86,7 @@ def test_a_number_with_its_own_sentence_templates():
     assert fb["this_month_only"]["sections"]["D"]["this_month"] == []          # not a headline number
     fb = feedback(kpi("Walk-ins", [None, 1500, 1500, 1465, 1452, 1778, 1132], say=t, headline=True))
     assert fb["this_month_only"]["sections"]["D"]["this_month"] == [
-        "1,132 people visited our stores in November. That's the lowest in 6 months."]
+        "1,132 people visited our stores in November."]
 
 
 def test_a_run_of_months_is_said_as_rising_or_falling():
@@ -98,7 +98,7 @@ def test_a_run_of_months_is_said_as_rising_or_falling():
                                                 "That's the lowest in 7 months. It has improved every month since August."]
     # the this-month-only version never says better or worse
     fb = feedback(kpi("Calls", [100, 100, 100, 100, 90, 80, 70], headline=True))
-    assert fb["this_month_only"]["sections"]["D"]["this_month"] == ["In November, calls came to 70. That's the lowest in 7 months."]
+    assert fb["this_month_only"]["sections"]["D"]["this_month"] == ["In November, calls came to 70."]
 
 
 @pytest.mark.parametrize("values,direction,where", [
@@ -133,7 +133,7 @@ def test_needs_work_is_biggest_drop_first_with_an_action_each():
                   kpi("W", [100, 100, 100, 100, 150]))
     assert [x["text"].split(" · ")[1].split()[0] for x in fb["needs_work"]] == ["B", "C", "A"]
     assert fb["needs_work"][1]["action"] == "Check the courier."
-    assert all(x["action"] for x in fb["needs_work"])
+    assert [x["action"] for x in fb["needs_work"]] == ["", "Check the courier.", ""]   # specific or none
     assert fb["went_well"] == ["D · W went up to 150 in November, from 100 in October. That's the highest since July."]
 
 
@@ -167,7 +167,7 @@ def test_data_to_fix_lists_records_and_numbers_to_confirm_and_nothing_else_menti
     assert groups["no_base"]["items"] == ["D · There is no October 2026 figure for young to compare with."]
     assert groups["settle"]["items"] == ["D · November's figures for open are still coming in."]
     fix = fb["data_to_fix"]
-    assert "D · Orders missing in POS went up to 9 in November, from 8 in October. Fix this in the store records." in fix
+    assert "D · Orders missing in POS is still 9 (8 in October). Fix this in the store records." in fix
     assert "D · Confirm me is 5, but this new number still has to be checked against Power BI." in fix
     assert "D · Broken could not be read from Power BI. Fix it in Power BI." in fix
     assert not any("Young" in t or "Open" in t or "Empty" in t or "No source" in t for t in fix)   # FYI stays in the details
@@ -252,3 +252,74 @@ def test_plain_words_no_average_and_every_number_comes_from_the_input():
         assert not WORDS.search(t), t
     inp = build_input(d, res)
     assert check_numbers({k: v for k, v in fb.items() if k != "housekeeping"}, inp) == []
+
+
+# ---------- feedback polish: follow-on groups, no general action, open records, No comparison order ----------
+def store_with_follow_on(**over):
+    ks = [kpi("Walk-ins", [1500] * 5 + [1778, 1132], key="store_walkins", action="Bring more people in."),
+          kpi("Orders", [700] * 5 + [753, 539], key="store_orders"),
+          kpi("Store sales", [1e7] * 5 + [12_400_000, 8_470_000], fmt="currency", key="store_sales"),
+          kpi("Cards ordered", [2e5] * 5 + [280_000, 130_000], key="store_cards_ordered"),
+          kpi("Average order value", [18000] * 5 + [17968, 17037], fmt="currency", key="store_aov",
+              action="Show higher-value cards."),
+          kpi("Walk-ins not attended", [3] * 6 + [1], "lower", key="store_walkins_not_attended")]
+    d = dept("Store Sales (POS)", *ks)
+    d["follow_on"] = [{"cause": "store_walkins", "action": over.get("action", ""),
+                       "effects": ["store_orders", "store_sales", "store_cards_ordered", "store_walkins_not_attended"]}]
+    return run(d)
+
+
+def test_a_root_cause_and_the_drops_it_explains_are_one_item():
+    _, _, fb = store_with_follow_on(action="Fewer visitors: check local promotion.")
+    work = fb["sections"]["Store Sales (POS)"]["needs_work"]
+    assert work[0] == {"text": "Walk-ins went down to 1,132 in November, from 1,778 in October. That's the lowest in 7 "
+                               "months. Because of that, orders (539), store sales (₹84.7 L) and cards ordered (1.3 L) "
+                               "also fell.",
+                       "action": "Fewer visitors: check local promotion."}
+    assert [x["text"].split()[0] for x in work] == ["Walk-ins", "Average"]          # AOV needs its own action
+    assert fb["needs_work"][0]["text"].startswith("Store Sales (POS) · Walk-ins went down")
+    assert not any(x["text"].startswith(("Orders", "Store sales", "Cards")) for x in work)
+    # an effect that moved the other way (walk-ins not attended fell, which is better) stays on its own
+    assert fb["sections"]["Store Sales (POS)"]["went_well"][0].startswith("Walk-ins not attended went down")
+
+
+def test_without_a_group_action_the_cause_keeps_its_own():
+    _, _, fb = store_with_follow_on()
+    assert fb["sections"]["Store Sales (POS)"]["needs_work"][0]["action"] == "Bring more people in."
+
+
+def test_many_follow_on_numbers_are_split_evenly_over_sentences():
+    from koc_review.feedback.rules import because
+    cause = {"r": {"value": 1, "base": 2}}
+    effects = [{"k": {"name": f"N{i}", "format": "number"}, "r": {"value": i}} for i in range(1, 10)]
+    assert because(cause, effects) == ("Because of that, N1 (1), N2 (2), N3 (3), N4 (4) and N5 (5) also fell. "
+                                       "So did N6 (6), N7 (7), N8 (8) and N9 (9).")
+    assert because({"r": {"value": 3, "base": 2}}, effects[:1]) == "Because of that, N1 (1) also rose."
+
+
+def test_no_general_action_when_a_number_has_no_specific_one():
+    fb = feedback(kpi("Leads", [100] * 6 + [50]))
+    assert fb["needs_work"][0]["action"] == "" and "what changed" not in json.dumps(fb)
+
+
+def test_data_to_fix_says_what_is_still_open_and_the_fix():
+    k = kpi("Orders missing in POS", [5] * 5 + [62, 46], "lower", key="store_orders_missing_in_pos",
+            housekeeping=True, say_open="{value} orders are still missing from POS", fix="Add them in POS.")
+    fb = feedback(k)
+    assert fb["data_to_fix"] == ["D · 46 orders are still missing from POS (62 in October). Add them in POS."]
+    assert fb["this_month_only"]["data_to_fix"] == ["D · 46 orders are still missing from POS. Add them in POS."]
+    assert fb["in_30_seconds"][-1] == "46 orders are still missing from POS."
+
+
+def test_the_no_comparison_summary_follows_importance_with_no_highs_or_lows():
+    def head(name, key, vals):
+        return kpi(name, vals, key=key, headline=True)
+    ds = [dept("Amazon", head("Amazon orders", "amazon_orders", [10] * 6 + [99])),
+          dept("HR", head("Active employees", "hr_headcount", [80] * 6 + [87])),
+          dept("Customer Support", head("Chats answered", "support_chats", [500] * 6 + [900])),
+          dept("Logistics", head("Shipments", "logistics_shipments", [60] * 6 + [73]))]
+    for d_, imp in zip(ds, (8, 7, 3, 4)):
+        d_["importance"] = imp
+    only = run(*ds)[2]["this_month_only"]["in_30_seconds"]
+    assert [t.split(",")[1].split()[0] for t in only] == ["chats", "shipments", "active", "Amazon"]
+    assert not any(re.search(r"highest|lowest|every month since", t) for t in only)

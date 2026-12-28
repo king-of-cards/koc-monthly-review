@@ -160,7 +160,7 @@ export function compareSentence(k, r, b, monthsFull, baseI) {
 }
 export function onlySentence(k, r, b, monthsFull) {
   if (r.value == null) return reason(k, r, b, monthsFull, null);
-  return `${say(k, "only", values(k, r, b, monthsFull, null))} ${history(k, r, b, monthsFull, false)}`.trim();
+  return say(k, "only", values(k, r, b, monthsFull, null));     // no highs, lows or runs: they compare
 }
 export function summarySentence(sm, baseName) {
   if (!sm.judged || !baseName) return baseName ? `There is no ${baseName} data to compare with.` : "There is nothing to compare with.";

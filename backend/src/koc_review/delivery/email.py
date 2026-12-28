@@ -187,7 +187,8 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 
     quick = "".join(f"<li>{_e(s)}</li>" for s in fb.get("in_30_seconds") or []) or "<li>No summary.</li>"
     well = "".join(f"<li>{_e(s)}</li>" for s in fb.get("went_well") or []) or "<li>Nothing was better this month.</li>"
-    work = "".join(f"<li>{_e(x['text'])}<br><i>{_e(x['action'])}</i></li>" for x in fb.get("needs_work") or []) \
+    work = "".join(f"<li>{_e(x['text'])}" + (f"<br><i>{_e(x['action'])}</i>" if x.get("action") else "") + "</li>"
+                   for x in fb.get("needs_work") or []) \
         or "<li>Nothing was worse this month.</li>"
     fix = "".join(f"<li>{_e(s)}</li>" for s in fb.get("data_to_fix") or []) or "<li>Nothing to fix.</li>"
 
@@ -277,7 +278,8 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     lines += [f"  - {s}" for s in fb.get("in_30_seconds") or []]
     lines += ["", "What went well:"] + ([f"  - {s}" for s in fb.get("went_well") or []] or ["  Nothing was better."])
     lines += ["", "What needs work:"]
-    lines += [f"  - {x['text']}\n    Action: {x['action']}" for x in fb.get("needs_work") or []] or ["  Nothing was worse."]
+    lines += [f"  - {x['text']}" + (f"\n    Action: {x['action']}" if x.get("action") else "")
+              for x in fb.get("needs_work") or []] or ["  Nothing was worse."]
     lines += ["", "Data to fix:"] + ([f"  - {s}" for s in fb.get("data_to_fix") or []] or ["  Nothing to fix."])
     if problems:
         lines += ["", "Reports that could not be read:"] + [f"  - {p}" for p in problems]

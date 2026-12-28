@@ -72,10 +72,10 @@ from typing import Any
 import requests
 
 from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_text
-from ..analysis.say import fmt_read, js_round, month_word, per100
+from ..analysis.say import fmt_read, history, js_round, month_word, per100
 from ..analysis.store import store_dept, store_insights
 from ..settings import read_env
-from .rules import PLAIN_RULES, Ctx, build_feedback
+from .rules import PLAIN_RULES, Ctx, because, build_feedback, follow_on_groups
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
@@ -190,7 +190,10 @@ def build_input(data: dict, res: dict) -> dict:
                 "comparison_month_value": _f(r["base"], k["format"]), "change": _pct_text(r["delta_pct"]),
                 "same_month_last_year": _f(r.get("ly"), k["format"]),
                 "out_of_every_100": per100(r["value"]) if k["format"] == "percent" and r["value"] is not None else None,
+                "write_share_as": (f"{per100(r['value'])} out of every {'₹' if k.get('num_format') == 'currency' else ''}100"
+                                   if k["format"] == "percent" and r["value"] is not None else None),
                 "plain_sentence": ctx.sentence(k, r) if a == b else None,
+                "card_context": (history(k, r, b, mf) or None) if a == b else None,
                 "this_month_sentence": octx.only(k, ro) if a == b and r["value"] is not None else None,
             }
             num, den = (k.get("num") or [None] * (b + 1))[b], (k.get("den") or [None] * (b + 1))[b]
@@ -227,13 +230,20 @@ def build_input(data: dict, res: dict) -> dict:
             if rows:
                 bds.append({"breakdown": bd["name"], "top": [{"key": key, "value": _f(v, bd["format"])}
                                                             for key, v in rows[:bd.get("top", 5)]]})
+        rows = [{"d": d, "k": k, "r": r} for k, r in zip(d["kpis"], rd["kpis"]) if not k.get("hidden")]
+        groups = follow_on_groups({"depts": [d]}, rows) if a == b else {}
+        follow = [{"cause": x["k"]["name"], "effects": [e["k"]["name"] for e in groups[id(x)][0]],
+                   "write_as": f"{ctx.sentence(x['k'], x['r'])} {because(x, groups[id(x)][0])}",
+                   "action": groups[id(x)][1] or x["k"].get("action") or ""}
+                  for x in rows if id(x) in groups]
         sm = rd["summary"]
         dept = {
             "department": d["name"], "owner_role": d.get("owner") or None,
             "summary": summary_text(sm), "verdict": sm["verdict"],
             "few_kpis_judged": True if sm["few"] else None,
             "trust": trust_text(rd["trust"]),
-            "note": d.get("note"), "kpis": kpis, "breakdowns": bds or None,
+            "note": d.get("note"), "kpis": kpis, "breakdowns": bds or None, "follow_on": follow or None,
+            "importance": d.get("importance"),
             "store_insights": (store["facts"] or None) if di == si else None,
         }
         depts.append({x: v for x, v in dept.items() if v is not None})
@@ -247,8 +257,11 @@ def build_input(data: dict, res: dict) -> dict:
                        "Better / Worse = clearly higher or lower than the comparison month, the good / bad way; About "
                        "the same = within a few percent; More / Less / Same for numbers that are not judged (e.g. "
                        "shipments). out_of_every_100 = a share written as \"N out of every 100\"; parts = the two "
-                       "numbers a share is made of. plain_sentence = how the card says it against the comparison "
-                       "month; this_month_sentence = how to say it with no comparison. rising_or_falling = the value "
+                       "numbers a share is made of; write_share_as = how to write the share (\"out of every ₹100\" for "
+                       "money). plain_sentence = how the card says it against the comparison month; card_context = "
+                       "the card's high / low and run sentences, to be copied word for word; this_month_sentence = "
+                       "how to say it with no comparison. follow_on = a root cause and the numbers that fell (or "
+                       "rose) with it: one item, written like write_as, with its action. rising_or_falling = the value "
                        "moved the same way 2+ months running (every month since the month given). six_months = this "
                        "month is the highest or lowest of the last 6; high_low_since = the highest / lowest since the "
                        "data began (fewer than 6 months of data); high_low_all_months = the highest / lowest of all "
@@ -264,7 +277,7 @@ def build_input(data: dict, res: dict) -> dict:
 EXAMPLES = (
     ("Budget captured %: 55.6%, higher than October (41.1%); highest in 6 months; rising for 4 months.",
      "Customers came in planning to spend ₹1.45 Cr. We turned ₹80.8 L of that into orders, which is 56 out "
-     "of every ₹100. That's up from 41 in October, and the best result in 6 months."),
+     "of every ₹100, up from 41 in October. That's the highest in 7 months. It has improved every month since July."),
     ("Walk-ins: 1,132, lower than October (1,778); lowest in 6 months.",
      "Fewer people visited our stores: 1,132 in November, down from 1,778 in October. That's the lowest in 6 months."),
     ("Conversion rate 43.7% vs 38.8% (momentum positive, above baseline).",
@@ -298,22 +311,25 @@ Rules:
   October. But more of them bought something: 44 out of every 100.").
 - went_well: the numbers marked Better (biggest change first). needs_work: the numbers marked Worse
   (biggest change first), each as {text, action}: text says what happened with its numbers, action is
-  one concrete thing to do (use what_to_do_if_worse where given). Records to fix and numbers to
+  one concrete thing to do (use what_to_do_if_worse where given), or "" when there is no specific
+  action: never a general "ask the manager what changed". Where a department has follow_on, write that
+  root cause and the numbers that fell with it as ONE item (text like its write_as, its action), not
+  one item each. Records to fix and numbers to
   confirm are listed separately (not by you): leave them out. A number appears in only one list. Numbers
   marked More / Less / Same are not judged: never put them in went_well or needs_work, and never call
   them better or worse.
 - Do the same per department in sections (the department's own numbers, headline numbers first).
 - this_month_only: the same review for readers who chose "No comparison". in_30_seconds (3 to 5 items)
   and sections {department: {this_month: [one sentence per headline number]}}, built from the
-  this_month_sentence values. Say only what happened this month: never compare with another month, never
-  write better, worse, up from, down from, compared, rose or fell. Highs and lows of the last months are fine.
+  this_month_sentence values, the departments in this order: stores, sales calls, support, logistics,
+  production, social media, HR, Amazon last. Say only what happened this month: never compare with
+  another month, never write better, worse, up from, down from, compared, rose or fell, and no highs,
+  lows or runs ("highest in 6 months", "every month since ...").
 - Flag items marked "to confirm", "too early to judge" or "nothing to compare with" as such; never
   present them as firm results. Records to fix are actions on the store records, not trends.
-- Run words are reserved: write "in a row", "streak", "consecutive", "running", "every month since" or
-  "for N months" ONLY about a number whose input has a rising_or_falling value, with exactly that
-  direction, month count and month. Write "highest / lowest in N months" or "since <month>" ONLY about a
-  number whose input has a six_months, high_low_since or high_low_all_months value saying so (a
-  6-month high is "the highest in 6 months").
+- Highs, lows and runs: write them ONLY as the number's card_context says them, word for word (e.g.
+  "That's the highest in 7 months. It has improved every month since June."), and only for a number
+  that has a card_context. Never your own version ("6-month high", "rising for 5 months").
 - Look for links across departments (e.g. ad leads vs store walk-ins vs conversions) and use the
   store_insights lines; say what they suggest, using the given numbers only.
 - No cap on items: list everything that matters. Be concrete and brief; no filler.
@@ -753,6 +769,44 @@ def banned_words(fb: dict, inp: dict | None = None) -> list[str]:
     return bad
 
 
+GENERIC_ACTION = re.compile(r"\bwhat (?:has )?changed\b", re.I)
+CARD_LEAD = re.compile(r"^(?:that'?s the|that is the|it has|this is the)\s+", re.I)
+
+
+def _cores(context: str) -> list[str]:
+    """'That's the highest in 7 months. It has improved every month since June.' -> ['highest in 7 months',
+    'improved every month since june']: what a sentence must contain, word for word, to claim it."""
+    return [CARD_LEAD.sub("", s.strip().rstrip(".")).lower() for s in SENTENCE.split(context or "") if s.strip()]
+
+
+def card_problems(fb: dict, inp: dict) -> list[str]:
+    """The card's words, not the AI's: a high, low or run is written exactly as some number's card_context
+    says it ("highest in 7 months", "improved every month since June"); the this-month-only version has
+    none; a money share is "N out of every ₹100"; no general "ask ... what changed" action. The phrase
+    check applies to a one-month input (it has card_context)."""
+    kpis = [k for d in inp.get("departments") or [] for k in d.get("kpis") or []]
+    cores = [c for k in kpis for c in _cores(k.get("card_context"))]
+    has_context = any("card_context" in k for k in kpis) or any("plain_sentence" in k for k in kpis)
+    money = {k["out_of_every_100"] for k in kpis if "₹" in (k.get("write_share_as") or "")}
+    plain = {k["out_of_every_100"] for k in kpis if k.get("write_share_as") and "₹" not in k["write_share_as"]}
+    bad = []
+    for path, text in _texts(fb):
+        if GENERIC_ACTION.search(text):
+            bad.append(f"{text.strip()!r} (a general 'what changed': give a specific action or none) in {path}")
+        for n in money - plain:
+            if re.search(rf"(?<![\d.₹]){re.escape(n)} out of every 100\b", text):
+                bad.append(f"{text.strip()!r} (a money share: write '{n} out of every ₹100') in {path}")
+        for sentence in SENTENCE.split(text):
+            if not TREND.search(sentence):
+                continue
+            if path.startswith(f"{ONLY_KEY}."):
+                bad.append(f"{sentence.strip()!r} (no highs, lows or runs in the this-month-only version) in {path}")
+            elif has_context and not any(c in sentence.lower() for c in cores):
+                bad.append(f"{sentence.strip()!r} (write highs, lows and runs exactly as the card_context says "
+                           f"them) in {path}")
+    return bad
+
+
 def check_wording(fb: dict, inp: dict) -> list[str]:
     """Sentences that talk about targets, or use trend words (momentum, in a row, streak, for N months,
     N-month high/low, best month since ...) about a KPI whose input doesn't say so, or with the wrong
@@ -762,7 +816,7 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
     trend phrase before the next KPI name may belong to that next KPI ("a 6-month high ad spend"). A trend word before the first KPI
     name passes if some KPI of the section's department (or of a department named there) fits it. A name used in several departments matches if any of them fits (the
     department of a section is preferred)."""
-    bad = banned_words(fb, inp)
+    bad = banned_words(fb, inp) + card_problems(fb, inp)
     facts = _kpi_facts(inp)
     if not facts:
         return bad
@@ -963,9 +1017,34 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
         out[name] = new
     fb["sections"] = out
     fb[ONLY_KEY] = _fill_only(fb.get(ONLY_KEY), rules.get(ONLY_KEY) or {}, dept_names, fixes)
+    fixes += order_by_importance(fb[ONLY_KEY], inp)
     fixes += drop_not_judged(fb, inp)
+    fixes += regroup(fb, rules)
     fixes += add_missing(fb, rules, inp)
     return {k: fb[k] for k in TOP_KEYS}, fixes
+
+
+def order_by_importance(only: dict, inp: dict) -> list[str]:
+    """The this-month-only summary in order of importance (stores first, Amazon last): each item goes
+    with the most important department whose values it writes; items with none keep their place at the end."""
+    depts = [(d.get("importance") or 99,
+              [k["this_month_sentence"].lower() for k in d.get("kpis") or [] if k.get("this_month_sentence")],
+              {t for k in d.get("kpis") or [] if k.get("value") for t in _value_tokens(str(k["value"])) if len(t) >= 3})
+             for d in inp.get("departments") or []]
+    items = only.get("in_30_seconds") or []
+
+    def rank(text: str) -> int:
+        low = text.lower()
+        by_sentence = [imp for imp, sents, _ in depts if any(x in low for x in sents)]
+        if by_sentence:                           # the number's own this-month sentence
+            return min(by_sentence)
+        written = {t for t in _value_tokens(text) if len(t) >= 3}
+        return min((imp for imp, _, vals in depts if vals & written), default=100)
+    ordered = sorted(items, key=rank)                 # stable: equal ranks keep the AI's order
+    if ordered != items:
+        only["in_30_seconds"] = ordered
+        return [f"{ONLY_KEY}.in_30_seconds put in order of importance"]
+    return []
 
 
 def _fill_only(only: dict | None, rules_only: dict, dept_names: list[str], fixes: list[str]) -> dict:
@@ -1013,6 +1092,9 @@ def add_missing(fb: dict, rules: dict, inp: dict) -> list[str]:
         added = 0
         for item in wanted:
             line = text_of(item).split(" · ", 1)[-1]
+            head = SENTENCE.split(line)[0]
+            if line in blob or (len(head) >= 20 and head in blob):   # already there (its first sentence word for word)
+                continue
             name, forms = named_value.get(line, (None, []))
             if name is None:                 # no record of it: by its first number
                 first = numbers(line)
@@ -1036,6 +1118,44 @@ def add_missing(fb: dict, rules: dict, inp: dict) -> list[str]:
         rs = (rules.get("sections") or {}).get(name) or {}
         for key in AI_LISTS:
             fill(s[key], rs.get(key) or [], f"sections[{name!r}].{key}")
+    return notes
+
+
+def regroup(fb: dict, rules: dict) -> list[str]:
+    """Follow-on groups (kpis.yaml follow_on) are one item: where the AI wrote the root cause and the
+    numbers that fell with it as separate items (found by their values as written), they are replaced by
+    the rule-based group item, at the place of the first. An AI item that already groups them ("Because of
+    that ...") is kept and the separate ones are dropped."""
+    notes = []
+
+    def text_of(x) -> str:
+        return x["text"] if isinstance(x, dict) else x
+    for g in (rules.get("_mentions") or {}).get("groups") or []:
+        forms = [f for _, fs in [g["cause"], *g["effects"]] for f in fs if len(f) >= 3]
+        item = {"text": g["text"], "action": g["action"]} if g["list"] == "needs_work" else g["text"]
+        top = {"text": f"{g['dept']} · {g['text']}", "action": g["action"]} if g["list"] == "needs_work" \
+            else f"{g['dept']} · {g['text']}"
+        targets = [(fb, g["list"], top, g["list"])]
+        if g["dept"] in fb.get("sections", {}):
+            targets.append((fb["sections"][g["dept"]], g["list"], item, f"sections[{g['dept']!r}].{g['list']}"))
+        for holder, key, new, where in targets:
+            lst = holder.get(key) or []
+            hits = [i for i, x in enumerate(lst) if any(f in text_of(x) for f in forms)]
+            grouped = [i for i in hits if "because of that" in text_of(lst[i]).lower()]
+            if len(hits) == 1 and grouped:
+                continue
+            keep = grouped[0] if len(grouped) == 1 else None
+            out, placed = [], False
+            for i, x in enumerate(lst):
+                if i not in hits or i == keep:
+                    out.append(x)
+                elif not placed and keep is None:
+                    out.append(dict(new) if isinstance(new, dict) else new)
+                    placed = True
+            if not hits:
+                out.insert(0, dict(new) if isinstance(new, dict) else new)
+            holder[key] = out
+            notes.append(f"{where}: {g['cause'][0]} and the numbers that moved with it put together as one item")
     return notes
 
 

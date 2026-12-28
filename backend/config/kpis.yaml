@@ -92,6 +92,10 @@ departments:
   report: Amazon order shipment details
   owner: Amazon / marketplace lead
   date_column: "Date Dimension[Date]"        # Main sheet[Date] -> Date Dimension[Date]
+  importance: 8                                # order in the No comparison feedback
+  follow_on:
+  - cause: amazon_orders
+    effects: [amazon_delivered_value]
   kpis:
   - name: Amazon orders
     key: amazon_orders
@@ -181,6 +185,7 @@ departments:
   owner: Logistics head
   date_column: "MASTER[Booking date]"
   date_guessed: true                          # MASTER also has Pickup date and Delivery date
+  importance: 4                                # order in the No comparison feedback
   kpis:
   - name: Shipments
     key: logistics_shipments
@@ -326,6 +331,10 @@ departments:
   # The Main Dashboard's "Created date" slicer: order_line_items -> line_item_workflow_mapping ->
   # wf_workflow_instances (both directions), so it filters the workflow statuses too.
   date_column: "order_line_items[Created date only]"
+  importance: 5                                # order in the No comparison feedback
+  follow_on:
+  - cause: production_orders
+    effects: [production_jobs_completed]
   kpis:
   - name: Orders received
     key: production_orders
@@ -465,6 +474,12 @@ departments:
   owner: Store manager
   date_column: "Date Dimension[Date]"         # spin_customer[Date Only] -> Date Dimension[Date]
   date_guessed: true
+  importance: 1                                # order in the No comparison feedback
+  follow_on:                                   # one feedback item when walk-ins explain the other drops
+  - cause: store_walkins
+    effects: [store_customers_ordered, store_orders, store_sales, store_printing_sales, store_other_sales,
+              store_cards_ordered, store_customer_budget, store_budget_won, store_gmb_walkins]
+    action: "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
   kpis:
   # ---- Footfall & conversion (Over view page, monthly table)
   - name: Walk-ins
@@ -601,8 +616,12 @@ departments:
     measure: Non printing orders
     format: currency
     no_second_source: "[Non printing orders] is store sales minus the Printing order value column (equal to the rupee for Nov 2026), so it is only as right as printing sales"
-  - name: Customer budget
+  - name: Budget customers planned to spend
     key: store_customer_budget
+    say_up: "Customers came in planning to spend more: {value} in {month}, up from {base} in {base_month}."
+    say_down: "Customers came in planning to spend less: {value} in {month}, down from {base} in {base_month}."
+    say_same: "Customers came in planning to spend about the same: {value}, close to {base} in {base_month}."
+    say_only: "Customers came in planning to spend {value} in {month}."
     tip: What walk-ins said they would spend on cards (their full potential budget).
     page: Main Dashboard
     block: Sales value
@@ -672,8 +691,12 @@ departments:
     date_column: "Date Dimension[Date]"
     date_guessed: false
   # ---- Google listing (GMB page)
-  - name: Google profile count
+  - name: Times our Google listing was seen
     key: store_gmb_profile_count
+    say_up: "Our Google listing was seen more often: {value} times in {month}, up from {base} in {base_month}."
+    say_down: "Our Google listing was seen less often: {value} times in {month}, down from {base} in {base_month}."
+    say_same: "Our Google listing was seen about as often: {value} times, close to {base} in {base_month}."
+    say_only: "Our Google listing was seen {value} times in {month}."
     tip: How often people found the stores on Google (Google listing views and actions).
     page: GMB
     block: Google listing
@@ -682,8 +705,12 @@ departments:
     date_guessed: false
     no_second_source: "GMB[Count] is the only source (no measure; by GMB[Date] and by Date Dimension GMB it is the same rows)"
     read_at: "the GMB page's profile count total"
-  - name: Google listing walk-ins
+  - name: Visits from Google
     key: store_gmb_walkins
+    say_up: "More people visited our stores from Google: {value} in {month}, up from {base} in {base_month}."
+    say_down: "Fewer people visited our stores from Google: {value} in {month}, down from {base} in {base_month}."
+    say_same: "About as many people visited our stores from Google: {value}, close to {base} in {base_month}."
+    say_only: "{value} people visited our stores from Google in {month}."
     tip: Walk-ins counted alongside the Google listing figures.
     page: GMB
     block: Google listing
@@ -697,14 +724,18 @@ departments:
       measure: Gross walkins
       date_column: "Date Dimension[Date]"
       info: true
-      note: "Includes walk-ins the GMB branch list doesn't cover, so a few more than the Google listing walk-ins."
+      note: "Includes walk-ins the GMB branch list doesn't cover, so a few more than the visits from Google."
     - label: "GMB table's Branch wise netwalkin column"
       column: {table: GMB, column: Branch wise netwalkin, agg: sum}
       info: true
       note: "A typed-in column of the GMB sheet; it doesn't match the POS count."
-  - name: Google listing → walk-in %
+  - name: Out of every 100 people who found us on Google, how many visited
     key: store_gmb_walkin_pct
-    tip: Out of every 100 Google listing views, how many became walk-ins.
+    say_up: "Out of every 100 people who found us on Google, {per100} visited a store, up from {base_per100} in {base_month}."
+    say_down: "Out of every 100 people who found us on Google, {per100} visited a store, down from {base_per100} in {base_month}."
+    say_same: "Out of every 100 people who found us on Google, {per100} visited a store, close to {base_per100} in {base_month}."
+    say_only: "Out of every 100 people who found us on Google, {per100} visited a store in {month}."
+    tip: Out of every 100 times our Google listing was seen, how many visits to a store followed.
     page: GMB
     block: Google listing
     format: percent
@@ -887,6 +918,8 @@ departments:
   # Missing orders = with reason given + awaiting reason + still to be added (checked in verify.md).
   - name: Orders missing in POS
     key: store_orders_missing_in_pos
+    say_open: "{value} orders are still missing from POS"
+    fix: "Add them in POS."
     say_up: "More store orders are missing from the billing system: {value}, up from {base} in {base_month}."
     say_down: "Fewer store orders are missing from the billing system: {value}, down from {base} in {base_month}."
     say_same: "About as many store orders are missing from the billing system: {value}, close to {base} in {base_month}."
@@ -909,6 +942,8 @@ departments:
       note: "The Alert report's three cards always add up to Non recorded orders."
   - name: Missing orders with reason given
     key: store_missing_with_reason
+    say_open: "{value} missing orders have a reason written down but are still not in POS"
+    fix: "Check the reasons, then accept them or add the orders in POS."
     say_up: "More missing orders have a reason written down: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders have a reason written down: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders have a reason written down: {value}, close to {base} in {base_month}."
@@ -927,6 +962,8 @@ departments:
     check: {page: Alert report, label: Reason updated card, dax: *alert_reason, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Missing orders awaiting reason
     key: store_missing_awaiting_reason
+    say_open: "{value} missing orders still have no reason written down"
+    fix: "Write a reason for each one, or add the order in POS."
     say_up: "More missing orders still have no reason written down: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders still have no reason written down: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders still have no reason written down: {value}, close to {base} in {base_month}."
@@ -945,6 +982,8 @@ departments:
     check: {page: Alert report, label: Reason pending card, dax: *alert_pending, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Orders still to be added
     key: store_orders_to_add
+    say_open: "{value} missing orders still have to be added in POS"
+    fix: "Add them in POS."
     say_up: "More missing orders still have to be entered in the billing system: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders still have to be entered in the billing system: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders still have to be entered: {value}, close to {base} in {base_month}."
@@ -975,11 +1014,13 @@ departments:
     date_column: "order_order[Created Date]"  # filters the POS entries through their primary order
     date_guessed: false
     direction: lower
-    housekeeping: true
+    info_only: true                            # information in the details, not Data to fix
     verified: true
     check: {page: Alert report, label: Count of Cancelled card, dax: *alert_cancelled, date_column: "order_order[Created Date]"}
   - name: Orders with wrong order ID
     key: store_wrong_order_ids
+    say_open: "{value} POS entries still have an order ID that does not exist"
+    fix: "Correct the order IDs in POS."
     tip: Order numbers typed into the store billing system that don't exist in the order system.
     page: Alert report
     block: Data housekeeping
@@ -996,6 +1037,8 @@ departments:
     no_second_source: "no card or measure counts wrong order numbers; it compares the POS entries with the order system"
   - name: Walk-ins with lead source missing (%)
     key: store_lead_source_missing
+    say_open: "{value} of walk-ins still have no lead source written down"
+    fix: "Ask every walk-in how they heard about us and fill it in."
     say_up: "More walk-ins have no lead source written down: {value}, up from {base} in {base_month}."
     say_down: "Fewer walk-ins have no lead source written down: {value}, down from {base} in {base_month}."
     say_same: "About as many walk-ins have no lead source written down: {value}, close to {base} in {base_month}."
@@ -1009,6 +1052,8 @@ departments:
     housekeeping: true
   - name: Walk-ins with budget band blank (%)
     key: store_budget_band_blank
+    say_open: "{value} of walk-ins still have no budget recorded"
+    fix: "Record every walk-in's budget per card."
     say_up: "More walk-ins have no budget recorded: {value}, up from {base} in {base_month}."
     say_down: "Fewer walk-ins have no budget recorded: {value}, down from {base} in {base_month}."
     say_same: "About as many walk-ins have no budget recorded: {value}, close to {base} in {base_month}."
@@ -1137,9 +1182,9 @@ departments:
     - {column: profile_count, kpi: store_gmb_profile_count}
     - {column: walkins, kpi: store_gmb_walkins}
     columns:
-    - {key: profile_count, name: Google profile count, column: {table: GMB, column: Count, agg: sum}}
+    - {key: profile_count, name: Times our Google listing was seen, column: {table: GMB, column: Count, agg: sum}}
     - {key: walkins, name: Walk-ins, measure: Netwalkin POS}
-    - {key: walkin_pct, name: Google listing → walk-in %, ratio: [walkins, profile_count]}
+    - {key: walkin_pct, name: "Out of every 100 who found us on Google, how many visited", ratio: [walkins, profile_count]}
   - key: store_bitespeed_reasons
     name: Bitespeed enquiries by reason
     page: Bite speed Analytics
@@ -1172,6 +1217,7 @@ departments:
   report: KOC customer support
   owner: Support lead
   date_column: "Date Dimension[Date]"         # MASTER, Website orders, Executive response time -> this
+  importance: 3                                # order in the No comparison feedback
   kpis:
   # Online
   - name: Chats answered
@@ -1257,6 +1303,7 @@ departments:
   date_column: "Callyzer[Call Date]"          # Callyzer table only; the POS tables here are ignored
   data_starts: 2026-11-27
   note: "Callyzer data starts on 27 Nov 2026, so November 2026 covers 4 days."
+  importance: 2                                # order in the No comparison feedback
   kpis:
   # Main Dashboard
   - name: Calls
@@ -1373,6 +1420,7 @@ departments:
   report: Social media ads report
   owner: Marketing head
   date_column: "Date Dim[Date]"               # Master[Date] and Influncer list[Shoot Date] -> this
+  importance: 6                                # order in the No comparison feedback
   kpis:
   # Main Dashboard
   - name: Ad spend
@@ -1491,6 +1539,7 @@ departments:
   report: HR Analytics Dashboard
   owner: HR head
   date_column: "Date Dim[Date]"               # Employee Master Data[Date] -> this
+  importance: 7                                # order in the No comparison feedback
   kpis:
   # Main Dashboard
   - name: Active employees

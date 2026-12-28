@@ -182,6 +182,18 @@ MISMATCH there and in the run log.
   switches to the "this month only" version, which the AI writes in the same request (rules too).
   Both versions are stored in history; older months (format 3) show their comparison version only.
 
+### Feedback polish (from `feature/feedback-polish`)
+
+- A root cause and the drops it explains are one item (`follow_on` in kpis.yaml): "Fewer people visited
+  our stores: … Because of that, orders (539), store sales (₹84.7 L) … also fell." with one action.
+- No general action: a number without a specific `action` gets none.
+- Data to fix says what is still open and the fix (`say_open`, `fix`): "46 orders are still missing from
+  POS (62 in October). Add them in POS." Cancelled orders are information in the details.
+- The AI must copy the card's high / low / run sentences word for word (`card_context`) and write money
+  shares as "out of every ₹100"; the wording check rejects anything else, and a general "what changed".
+- No comparison: the summary goes stores, sales calls, support, logistics, production, social media, HR,
+  Amazon (`importance`), with no highs, lows or runs.
+
 ### History schema 3
 
 Schema 3 adds `kpi_values.base` (the comparison month's value) and `change_pct`, with basis 'prev';

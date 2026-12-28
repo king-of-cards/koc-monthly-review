@@ -131,6 +131,8 @@ class KPI:
     # --- plain sentences (analysis/say.py): templates; a missing one is made from the name ---
     say: dict = field(default_factory=dict)  # {up, down, same, only}: from say_up / say_down / say_same / say_only
     meaning: str = ""                       # the card's always-visible line (default: tip)
+    say_open: str = ""                      # housekeeping: what is still open, no full stop ("{value} orders are still missing from POS")
+    fix: str = ""                           # housekeeping: the specific fix ("Add them in POS.")
     num_format: str = ""                    # a ratio's parts, for {num} / {den} (from the parts' formats)
     den_format: str = ""
 
@@ -239,6 +241,10 @@ class Department:
     segments: list[Segment] = field(default_factory=list)
     # consistency checks: [{label, total: <KPI key> or a number, parts: [keys], allow: [keys], note}]
     totals: list[dict] = field(default_factory=list)
+    # cause -> effect groups for the feedback: [{cause: key, effects: [keys], action}] (when the cause got
+    # worse, the effects that fell with it are one item, not one each)
+    follow_on: list[dict] = field(default_factory=list)
+    importance: int = 99                    # order in the "No comparison" feedback (1 = first)
 
     def kpi(self, name_or_key: str) -> KPI:
         return next(k for k in self.kpis if name_or_key in (k.key, k.name))
@@ -301,8 +307,8 @@ def _check_key(key: str, where: str) -> None:
 
 def _check_templates(kpi: KPI, where: str) -> None:
     """Sentence templates: known placeholders only (say_only has no comparison month), no semicolons."""
-    for kind, tpl in kpi.say.items():
-        allowed = ONLY_PLACEHOLDERS if kind == "only" else PLACEHOLDERS
+    for kind, tpl in list(kpi.say.items()) + ([("open", kpi.say_open)] if kpi.say_open else []):
+        allowed = ONLY_PLACEHOLDERS if kind in ("only", "open") else PLACEHOLDERS
         bad = [p for p in re.findall(r"\{(\w+)\}", tpl) if p not in allowed]
         if bad:
             raise ValueError(f"{where}: say_{kind} uses unknown placeholder(s) {', '.join(sorted(set(bad)))} "
@@ -356,6 +362,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         no_second_source=str(k.get("no_second_source") or ""), read_at=str(k.get("read_at") or ""),
         say={kind: str(k[f"say_{kind}"]).strip() for kind in TEMPLATE_KINDS if k.get(f"say_{kind}")},
         meaning=str(k.get("meaning") or "").strip(),
+        say_open=str(k.get("say_open") or "").strip().rstrip("."), fix=str(k.get("fix") or "").strip(),
     )
     _check_templates(kpi, where)
     _check_key(kpi.key, where)
@@ -548,6 +555,31 @@ def _totals(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
     return out
 
 
+def _follow_on(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
+    """Cause -> effect groups: {cause, effects: [...], action}; KPI names or keys, stored as keys."""
+    out, seen = [], set()
+    for g in _list(raw):
+        where = f"{dept} / follow_on"
+        if not isinstance(g, dict) or not g.get("cause") or not _list(g.get("effects")):
+            raise ValueError(f"{where}: each group needs a cause and effects")
+        refs = [g["cause"]] + _list(g["effects"])
+        for ref in refs:
+            if ref not in by_ref:
+                raise ValueError(f"{where}: unknown KPI '{ref}'")
+        keys = [by_ref[r].key for r in refs]
+        if len(set(keys)) != len(keys) or set(keys[1:]) & seen:
+            raise ValueError(f"{where}: a KPI is listed twice (as cause and effect, or in two groups)")
+        seen |= set(keys[1:])
+        out.append({"cause": keys[0], "effects": keys[1:], "action": str(g.get("action") or "").strip()})
+    return out
+
+
+def _importance(v: Any, dept: str) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or v < 1:
+        raise ValueError(f"{dept}: importance must be a whole number from 1")
+    return v
+
+
 MAX_PRIORITY = 3   # key KPIs per department
 
 
@@ -626,7 +658,8 @@ def load_config(path: Path = CONFIG_FILE) -> Config:
             [PageNote(p["page"], p.get("note", ""), bool(p.get("confirm", False)))
              for p in d.get("page_notes", []) or []],
             str(d.get("data_starts") or ""), d.get("note", ""), segments,
-            _totals(d.get("totals"), d["name"], by_ref),
+            _totals(d.get("totals"), d["name"], by_ref), _follow_on(d.get("follow_on"), d["name"], by_ref),
+            _importance(d.get("importance", 99), d["name"]),
         ))
         if depts[-1].data_starts and not _DAY.match(depts[-1].data_starts):
             raise ValueError(f"{d['name']}: data_starts must be YYYY-MM-DD")

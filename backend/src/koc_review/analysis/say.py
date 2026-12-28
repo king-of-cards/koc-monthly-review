@@ -261,12 +261,11 @@ def compare_sentence(k: dict, r: dict, b: int, months_full: list[str], base_i: i
 
 
 def only_sentence(k: dict, r: dict, b: int, months_full: list[str]) -> str:
-    """This month only, no comparison: the KPI's say_only, then its history (or why there is no value)."""
+    """This month only, no comparison: the KPI's say_only (or why there is no value). No highs, lows or
+    runs either: those compare the month with others."""
     if r["value"] is None:
         return reason(k, r, b, months_full, None)
-    text = say(k, "only", values(k, r, b, months_full, None))
-    h = history(k, r, b, months_full, runs=False)
-    return f"{text} {h}".strip()
+    return say(k, "only", values(k, r, b, months_full, None))
 
 
 def summary_sentence(sm: dict, base_name: str | None) -> str:
