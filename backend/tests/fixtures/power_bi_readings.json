@@ -496,6 +496,26 @@
       "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
       "read_on": "2026-12",
       "query_sha": "6b332649c9b6"
+    },
+    {
+      "kpi": "store_printing_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Printing sales",
+      "period": "2026-11",
+      "value": 5200000.0,
+      "source": "Main Dashboard / card 'Printing' 5.20M (Date 1-30 Nov 2026, other slicers default)",
+      "read_on": "2026-12-26",
+      "query_sha": "452d16422f11"
+    },
+    {
+      "kpi": "store_other_sales",
+      "dept": "Store Sales (POS)",
+      "name": "Other sales",
+      "period": "2026-11",
+      "value": 3270000.0,
+      "source": "Main Dashboard / card 'Non printing orders' 3.27M (Date 1-30 Nov 2026, other slicers default)",
+      "read_on": "2026-12-26",
+      "query_sha": "24a0575e48ef"
     }
   ]
 }
