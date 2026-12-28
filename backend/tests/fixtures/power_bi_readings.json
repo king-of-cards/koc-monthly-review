@@ -516,6 +516,46 @@
       "source": "Main Dashboard / card 'Non printing orders' 3.27M (Date 1-30 Nov 2026, other slicers default)",
       "read_on": "2026-12-26",
       "query_sha": "24a0575e48ef"
+    },
+    {
+      "kpi": "store_gmb_profile_count",
+      "dept": "Store Sales (POS)",
+      "name": "Times our Google listing was seen",
+      "period": "2026-11",
+      "value": 7016.0,
+      "source": "GMB / GMB Count total, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "90da9d19c3de"
+    },
+    {
+      "kpi": "store_gmb_walkins",
+      "dept": "Store Sales (POS)",
+      "name": "Visits from Google",
+      "period": "2026-11",
+      "value": 1126.0,
+      "source": "GMB / Netwalkin POS total, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "7a5651fa92f2"
+    },
+    {
+      "kpi": "hr_early_resignations",
+      "dept": "HR",
+      "name": "Early resignations",
+      "period": "2026-11",
+      "value": 1.0,
+      "source": "HR Main Dashboard / Retention rate table, Nov row",
+      "read_on": "2026-12-28",
+      "query_sha": "bdb656f21441"
+    },
+    {
+      "kpi": "hr_on_notice",
+      "dept": "HR",
+      "name": "Staff on notice",
+      "period": "2026-11",
+      "value": 0.0,
+      "source": "HR Main Dashboard / Retention rate table, Nov row (On Notice Period)",
+      "read_on": "2026-12-28",
+      "query_sha": "6b332649c9b6"
     }
   ]
 }
