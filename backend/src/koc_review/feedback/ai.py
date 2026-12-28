@@ -75,7 +75,7 @@ from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_
 from ..analysis.say import fmt_read, history, js_round, month_word, per100
 from ..analysis.store import store_dept, store_insights
 from ..settings import read_env
-from .rules import PLAIN_RULES, Ctx, because, build_feedback, follow_on_groups
+from .rules import PLAIN_RULES, Ctx, because, build_feedback, follow_on_groups, small_win
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
@@ -187,6 +187,7 @@ def build_input(data: dict, res: dict) -> dict:
                 "not_judged_because": None if r["trend"] else STATE_LABELS[r["state"]],
                 "headline": True if k.get("headline") else None,
                 "what_to_do_if_worse": k.get("action") or None,
+                "too_small_for_went_well": True if r["state"] == "better" and small_win(k, r) else None,
                 "comparison_month_value": _f(r["base"], k["format"]), "change": _pct_text(r["delta_pct"]),
                 "same_month_last_year": _f(r.get("ly"), k["format"]),
                 "out_of_every_100": per100(r["value"]) if k["format"] == "percent" and r["value"] is not None else None,
@@ -315,7 +316,8 @@ Rules:
   action: never a general "ask the manager what changed". Where a department has follow_on, write that
   root cause and the numbers that fell with it as ONE item (text like its write_as, its action), not
   one item each. Records to fix and numbers to
-  confirm are listed separately (not by you): leave them out. A number appears in only one list. Numbers
+  confirm are listed separately (not by you): leave them out. A number marked too_small_for_went_well
+  changed too little to call a win: leave it out of went_well. A number appears in only one list. Numbers
   marked More / Less / Same are not judged: never put them in went_well or needs_work, and never call
   them better or worse.
 - Do the same per department in sections (the department's own numbers, headline numbers first).
@@ -644,7 +646,8 @@ def _kpi_facts(inp: dict) -> dict[str, list[dict]]:
                              int(m.group(2)), "up" if m.group(1) == "rising" else "down") if m else None,
                 "high": high, "low": low, "since": sm.group(1) if sm else None,
                 "six_n": int(sn.group(1)) if sn else None, "run_since": rs.group(1) if rs else None,
-                "values": {t for v in (k.get("value"), k.get("out_of_every_100")) if v for t in _value_tokens(str(v))}})
+                "values": {t for v in (k.get("value"), k.get("out_of_every_100")) if v for t in _value_tokens(str(v))},
+                "small": bool(k.get("too_small_for_went_well"))})
     return facts
 
 
@@ -1181,6 +1184,9 @@ def drop_not_judged(fb: dict, inp: dict) -> list[str]:
         cands = [f for f in cands if f["dept"] == sec_dept] or cands
         if all(f["better_when"] == "neither" for f in cands):
             notes.append(f"{where}: {cands[0]['name']} is not judged (more / less only): item dropped")
+            return False
+        if ".went_well" in f".{where}" and all(f["small"] for f in cands):
+            notes.append(f"{where}: {cands[0]['name']} changed too little to list as a win: item dropped")
             return False
         return True
     for key in AI_LISTS:

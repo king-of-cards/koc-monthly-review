@@ -193,6 +193,9 @@ MISMATCH there and in the run log.
   shares as "out of every ₹100"; the wording check rejects anything else, and a general "what changed".
 - No comparison: the summary goes stores, sales calls, support, logistics, production, social media, HR,
   Amazon (`importance`), with no highs, lows or runs.
+- A follow-on sentence names three effects, then "(N more in details)"; the two Google numbers are one
+  item. Wins need a minimum change (`min_win_pct` / `min_win_units`): 3 → 1 is not listed. Numbers to
+  confirm are on their ⚠ Not confirmed badge, not under Data to fix.
 
 ### History schema 3
 

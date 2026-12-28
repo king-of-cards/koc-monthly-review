@@ -73,6 +73,8 @@ settings:
   history_months: 13
   default_steady_pct: 5
   kpi_defaults:
+    min_win_pct: 10            # a win is listed under What went well only when it moved >= 10% and
+    # >= min_win_units (by format when not set: 5 for counts and ₹, 5 points for %, 0.5 days / hours, 5 min)
     format: number
     direction: higher
     combine: sum
@@ -477,9 +479,13 @@ departments:
   importance: 1                                # order in the No comparison feedback
   follow_on:                                   # one feedback item when walk-ins explain the other drops
   - cause: store_walkins
-    effects: [store_customers_ordered, store_orders, store_sales, store_printing_sales, store_other_sales,
-              store_cards_ordered, store_customer_budget, store_budget_won, store_gmb_walkins]
+    # in order of importance: the sentence names the first 3, then "(N more in details)"
+    effects: [store_orders, store_sales, store_cards_ordered, store_customers_ordered, store_printing_sales,
+              store_other_sales, store_customer_budget, store_budget_won, store_gmb_walkins]
     action: "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
+  - cause: store_gmb_profile_count
+    effects: [store_gmb_walkin_pct]
+    action: "Refresh the Google listing photos and offers, and reply to reviews."
   kpis:
   # ---- Footfall & conversion (Over view page, monthly table)
   - name: Walk-ins
@@ -736,6 +742,7 @@ departments:
     say_same: "Out of every 100 people who found us on Google, {per100} visited a store, close to {base_per100} in {base_month}."
     say_only: "Out of every 100 people who found us on Google, {per100} visited a store in {month}."
     tip: Out of every 100 times our Google listing was seen, how many visits to a store followed.
+    short: people who found us on Google and visited
     page: GMB
     block: Google listing
     format: percent
@@ -1072,7 +1079,7 @@ departments:
     filter: [{column: "Order Summary Table[Branch (groups)]", value: KOC Hyderabad - Banjara Hills}]
     date_column: "Order Summary Table[Created Date]"
     hidden: true
-    notice: "Banjara Hills Hyderabad is not in the KOC branch group. Its {n} missing orders from {month} are not counted."
+    notice: "Banjara Hills Hyderabad is not in the KOC branch group. Its {n} missing orders from {month} are not counted. Ask the Power BI team to add it to the KOC branch group."
   - name: Walk-ins with lead source missing
     key: store_walkins_lead_missing
     dax: 'CALCULATE([Gross walkins], LEN(spin_customer[referral_source]) = 0 || spin_customer[referral_source] = "NA")'

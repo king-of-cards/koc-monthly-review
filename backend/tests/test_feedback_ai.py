@@ -81,8 +81,7 @@ def test_valid_ai_output_is_used(data):
     for key in ("in_30_seconds", "went_well", "needs_work"):
         assert fb[key] == answer()[key], key
     # data to fix is a fact list, not judgement: it always comes from the rules
-    assert fb["data_to_fix"] == rules_fb(data)["data_to_fix"] == [
-        "Shop · Returns is 5, but this new number still has to be checked against Power BI."]
+    assert fb["data_to_fix"] == rules_fb(data)["data_to_fix"] == []      # to confirm: on the badge, not here
     assert fb["this_month_only"]["in_30_seconds"] == answer()["this_month_only"]["in_30_seconds"]
     assert fb["this_month_only"]["sections"]["HR"]["this_month"] == ["8.1% of the team left in November."]
     assert fb["sections"]["Shop"]["data_to_fix"] == rules_fb(data)["sections"]["Shop"]["data_to_fix"]
@@ -867,3 +866,14 @@ def test_a_rule_line_whose_first_sentence_the_ai_wrote_is_not_added_again():
              "sections": {}, "_mentions": {"went_well": [], "needs_work": [("odd name", ["16%"])]}}
     fb = {"went_well": [], "needs_work": [{"text": "D · Visits fell to 16 out of 100.", "action": ""}], "sections": {}}
     assert ai.add_missing(fb, rules, {"departments": []}) == [] and len(fb["needs_work"]) == 1
+
+
+def test_a_win_too_small_to_list_is_marked_and_dropped_from_the_ai_lists():
+    inp = {"departments": [{"department": "Shop", "kpis": [
+        {"kpi": "Walk-ins not attended", "better_when": "lower", "too_small_for_went_well": True},
+        {"kpi": "Orders", "better_when": "higher"}]}]}
+    fb = {"went_well": ["Walk-ins not attended went down to 1.", "Orders went up to 900."], "needs_work": [],
+          "sections": {"Shop": {"went_well": ["Walk-ins not attended went down to 1."], "needs_work": []}}}
+    notes = ai.drop_not_judged(fb, inp)
+    assert fb["went_well"] == ["Orders went up to 900."] and fb["sections"]["Shop"]["went_well"] == []
+    assert len(notes) == 2 and "too little" in notes[0]

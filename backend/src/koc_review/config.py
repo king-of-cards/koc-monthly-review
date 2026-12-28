@@ -131,6 +131,10 @@ class KPI:
     # --- plain sentences (analysis/say.py): templates; a missing one is made from the name ---
     say: dict = field(default_factory=dict)  # {up, down, same, only}: from say_up / say_down / say_same / say_only
     meaning: str = ""                       # the card's always-visible line (default: tip)
+    short: str = ""                         # the name in a follow-on list ("people who found us on Google and visited")
+    # a win (Better) is listed under What went well only when it moved at least this much, both ways:
+    min_win_pct: float = 10.0               # per cent of the comparison month's value
+    min_win_units: float | None = None      # in the number's own units (% numbers: points); None = by format
     say_open: str = ""                      # housekeeping: what is still open, no full stop ("{value} orders are still missing from POS")
     fix: str = ""                           # housekeeping: the specific fix ("Add them in POS.")
     num_format: str = ""                    # a ratio's parts, for {num} / {den} (from the parts' formats)
@@ -363,8 +367,13 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         say={kind: str(k[f"say_{kind}"]).strip() for kind in TEMPLATE_KINDS if k.get(f"say_{kind}")},
         meaning=str(k.get("meaning") or "").strip(),
         say_open=str(k.get("say_open") or "").strip().rstrip("."), fix=str(k.get("fix") or "").strip(),
+        short=str(k.get("short") or "").strip(),
+        min_win_pct=float(get("min_win_pct", 10.0)),
+        min_win_units=None if get("min_win_units") is None else float(get("min_win_units")),
     )
     _check_templates(kpi, where)
+    if kpi.min_win_pct < 0 or (kpi.min_win_units is not None and kpi.min_win_units < 0):
+        raise ValueError(f"{where}: min_win_pct and min_win_units can't be negative")
     _check_key(kpi.key, where)
     _check_choice(kpi.format, FORMATS, "format", where)
     _check_choice(kpi.direction, DIRECTIONS, "direction", where)

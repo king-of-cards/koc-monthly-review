@@ -87,6 +87,10 @@ def _generated_on(result: dict) -> date:
         return date.today()
 
 
+# the smallest change in the number's own units that counts as a win (% numbers: 0.05 = 5 points)
+MIN_WIN_UNITS = {"number": 5.0, "currency": 5.0, "percent": 0.05, "days": 0.5, "hours": 0.5, "minutes": 5.0}
+
+
 def build_dashboard_data(result: dict, config: Config, with_feedback: bool = True) -> dict:
     keys = result["months"]
     today = _generated_on(result)
@@ -109,7 +113,12 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "judged": k.judged,
                 "confirm": bool(r.get("confirm") or k.confirm),
                 # ✓ Matches Power BI (confirmed independently, fetch.check_status); trust counts use it
-                "verified": st["checked"], "checked": st["checked"], "basis": st["basis"], "why": st["why"],
+                "verified": st["checked"], "checked": st["checked"], "basis": st["basis"],
+                # a number still to confirm says so on its ⚠ Not confirmed badge (not under Data to fix)
+                "why": (f"a new number that still has to be checked against Power BI"
+                        f"{' – ' + st['why'] if st['why'] else ''}") if (r.get("confirm") or k.confirm) and not st["checked"]
+                and not k.unavailable and r.get("values") is not None and "confirm" not in (st["why"] or "")
+                else st["why"],
                 "how": hows.get((cd.name, k.key)) or "",
                 "priority": k.priority, "headline": k.headline, "action": k.action or None,
                 "housekeeping": k.housekeeping,
@@ -122,7 +131,9 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                     "num_format": k.num_format or None, "den_format": k.den_format or None} if k.ratio else {}),
                 # plain sentences (analysis/say.py): the KPI's templates and its always-visible card line
                 "say": dict(k.say) or None, "meaning": k.meaning or None,
-                "say_open": k.say_open or None, "fix": k.fix or None,
+                "say_open": k.say_open or None, "fix": k.fix or None, "short": k.short or None,
+                "min_win": {"pct": k.min_win_pct, "units": MIN_WIN_UNITS.get(k.format, 5.0) if k.min_win_units is None
+                            else k.min_win_units / 100 if k.format == "percent" else k.min_win_units},
                 "src": {"detail": r.get("source") or "", "filters": r.get("filters") or [],
                         "date_column": k.date_column, "date_guessed": bool(r.get("date_guessed", k.date_guessed))},
             })

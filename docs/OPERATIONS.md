@@ -157,6 +157,13 @@ group's `action`, else the cause's). Effects that did not fall with it stay on t
 no `action` gets none: there is no general "ask what changed". `importance` (1 = first) orders the
 departments in the No comparison summary.
 
+List the effects most important first: the sentence names the first three, then "(6 more in details)".
+An effect with a long name can have `short:` for that list. A win (Better) is listed under What went well
+only when it moved at least `min_win_pct` (default 10%, in `settings.kpi_defaults`) and `min_win_units`
+(default 5 for counts and ₹, 5 points for %, 0.5 days or hours, 5 minutes), as the card rounds them; set
+either on a KPI to change it. Numbers still to confirm are not under Data to fix: their ⚠ Not confirmed
+badge says so.
+
 ## A cross-check in verify.md says MISMATCH
 
 `backend/output/fetch/verify.md` (and the run log) compare:

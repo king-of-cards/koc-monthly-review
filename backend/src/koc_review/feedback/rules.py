@@ -8,7 +8,8 @@ is no average and no target.
 Shape (FORMAT 4; the AI is asked for the same):
 - in_30_seconds: 3-5 items of one or two short sentences: the overall picture, the Store visitors vs
   buying story, the biggest moves elsewhere, the records to fix.
-- went_well: numbers Better than the comparison month, biggest improvement first.
+- went_well: numbers Better than the comparison month, biggest improvement first; a small change
+  (under kpis.yaml min_win_pct / min_win_units, e.g. 3 -> 1) is not listed.
 - needs_work: [{text, action}] numbers Worse than the comparison month, biggest drop first, each with
   its specific action (`action` in kpis.yaml; none when there is no specific one: action "").
   When a root cause explains other drops of its department (`follow_on` in kpis.yaml: walk-ins ->
@@ -16,7 +17,8 @@ Shape (FORMAT 4; the AI is asked for the same):
   also fell.", and one action. The same for went_well ("also rose").
 - data_to_fix: what is still open in the records (Alert report), with the specific fix ("46 orders
   are still missing from POS (62 in October). Add them in POS."), numbers to confirm against Power
-  BI, problems reading the data, notes such as Banjara Hills.
+  BI go on the number's ⚠ Not confirmed badge instead), problems reading the data, notes such as
+  Banjara Hills.
 - sections: the same three lists per department (headline numbers first), plus `housekeeping` (every
   number that can't be compared and why, grouped) and, for Store Sales, `notes` (branch / staff /
   lead source lines).
@@ -30,7 +32,7 @@ from __future__ import annotations
 import re
 
 from ..analysis.period import STATE_LABELS, analyze_period
-from ..analysis.say import (compare_sentence, fill, fmt_read, history, month_word, only_sentence, per100, say,
+from ..analysis.say import (compare_sentence, fill, fmt_read, history, js_round, month_word, only_sentence, per100, say,
                             say_name, summary_sentence, values)
 from ..analysis.store import store_insights
 
@@ -142,7 +144,7 @@ def line(ctx: Ctx, k: dict, r: dict) -> str:
 HK_GROUPS = (
     ("action", "Fix in the store records (Alert report)", "store manager", True),
     ("notes", "Good to know", "FYI", True),
-    ("confirm", "To confirm against Power BI", "report owner", True),
+    ("confirm", "To confirm against Power BI", "report owner", False),   # on the ⚠ Not confirmed badge instead
     ("errors", "Problem reading the data – fix in Power BI", "report owner", True),
     ("no_base", "Nothing to compare with", "FYI", False),
     ("settle", "Too early to judge", "FYI", False),
@@ -279,7 +281,8 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
         gains = [gain(m) for m in members]
         return min(gains) if x["r"]["state"] == "worse" else max(gains)
 
-    better = [x for x in rows if x["r"]["state"] == "better" and id(x) not in in_group]
+    better = [x for x in rows if x["r"]["state"] == "better" and id(x) not in in_group
+              and not small_win(x["k"], x["r"])]
     worse = [x for x in rows if x["r"]["state"] == "worse" and id(x) not in in_group]
     better_ids, worse_ids = {id(x) for x in better}, {id(x) for x in worse}
     went_well = [f"{x['d']['name']} · {text(x)}" for x in sorted(better, key=rank, reverse=True)]
@@ -344,15 +347,33 @@ def _and(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+MAX_FOLLOW_ON = 3        # effects named in the sentence; the rest are "N more in details"
+
+
 def because(cause: dict, effects: list[dict]) -> str:
-    """'Because of that, orders (539), store sales (₹84.7 L) and cards ordered (1.3 L) also fell.' (at most five
-    numbers a sentence, evenly split; the rest follow as 'So did ...')."""
+    """'Because of that, orders (539), store sales (₹84.7 L) and cards ordered (1.3 L) also fell (6 more in
+    details).': the first three effects in kpis.yaml order (most important first)."""
     verb = "fell" if cause["r"]["value"] < cause["r"]["base"] else "rose"
-    parts = [f"{say_name(e['k'])} ({fmt_read(e['r']['value'], e['k']['format'])})" for e in effects]
-    n = -(-len(parts) // 5)                              # sentences of at most 5 numbers, evenly split
-    size = -(-len(parts) // n)
-    chunks = [parts[i:i + size] for i in range(0, len(parts), size)]
-    return " ".join([f"Because of that, {_and(chunks[0])} also {verb}."] + [f"So did {_and(c)}." for c in chunks[1:]])
+    parts = [f"{e['k'].get('short') or say_name(e['k'])} ({fmt_read(e['r']['value'], e['k']['format'])})"
+             for e in effects[:MAX_FOLLOW_ON]]
+    more = len(effects) - MAX_FOLLOW_ON
+    return f"Because of that, {_and(parts)} also {verb}{f' ({more} more in details)' if more > 0 else ''}."
+
+
+DEFAULT_MIN_WIN = {"pct": 10.0, "units": 5.0}
+
+
+def small_win(k: dict, r: dict) -> bool:
+    """A Better number whose change is too small to list as a win (3 -> 1): under min_win pct of the
+    comparison month's value, or under min_win units (kpis.yaml min_win_pct / min_win_units)."""
+    if r["value"] is None or r.get("base") is None:
+        return False
+    mw = k.get("min_win") or DEFAULT_MIN_WIN
+    pct = abs(r["delta_pct"]) if r.get("delta_pct") is not None else float("inf")
+    # the units as the card shows them (39 -> 44 out of every 100 is 5 points, though 38.8% -> 43.7% is 4.9)
+    step = {"percent": 0.01, "days": 0.1, "hours": 0.1, "minutes": 0.1}.get(k.get("format"), 1.0)
+    shown = abs(js_round(r["value"] / step) - js_round(r["base"] / step)) * step
+    return pct < mw["pct"] or shown < mw["units"] - 1e-9
 
 
 def build_this_month_only(data: dict, res: dict) -> dict:

@@ -480,3 +480,18 @@ def test_the_store_groups_walk_ins_with_what_follows_from_them():
     assert names["store_customer_budget"] == "Budget customers planned to spend"
     opens = [k for k in pos.kpis if k.housekeeping and not k.hidden]
     assert opens and all(k.say_open and k.fix for k in opens)
+
+
+def test_min_win_and_the_google_group(tmp_path):
+    d = cfg_from(tmp_path, FOLLOW_KPIS.replace("measure: O}", "measure: O, min_win_pct: 25, min_win_units: 2}"))
+    o = d.kpi("orders")
+    assert (o.min_win_pct, o.min_win_units) == (25.0, 2.0) and d.kpi("walkins").min_win_units is None
+    with pytest.raises(ValueError, match="can't be negative"):
+        cfg_from(tmp_path, FOLLOW_KPIS.replace("measure: O}", "measure: O, min_win_pct: -1}"))
+    pos = next(x for x in load_config().departments if x.name == "Store Sales (POS)")
+    google = next(g for g in pos.follow_on if g["cause"] == "store_gmb_profile_count")
+    assert google == {"cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"],
+                      "action": "Refresh the Google listing photos and offers, and reply to reviews."}
+    assert pos.follow_on[0]["effects"][:3] == ["store_orders", "store_sales", "store_cards_ordered"]
+    banjara = pos.kpi("store_missing_banjara").notice
+    assert banjara.endswith("Ask the Power BI team to add it to the KOC branch group.")

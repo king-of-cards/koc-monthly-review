@@ -186,7 +186,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Orders delivered %",
@@ -313,7 +318,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Cancelled orders",
@@ -384,7 +394,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Orders returned undelivered",
@@ -450,7 +465,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Delivered order value",
@@ -521,7 +541,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [],
@@ -624,7 +649,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Average delivery time",
@@ -695,7 +725,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.5
+     }
     },
     {
      "name": "Shipments returned %",
@@ -817,7 +852,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Shipping cost per shipment",
@@ -939,7 +979,12 @@
      "num_format": "currency",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Shipping cost per shipment (domestic)",
@@ -1066,7 +1111,12 @@
      "num_format": "currency",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Shipping cost per shipment (international)",
@@ -1188,7 +1238,12 @@
      "num_format": "currency",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Logistics profit",
@@ -1259,7 +1314,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [
@@ -1832,7 +1892,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Jobs completed",
@@ -1906,7 +1971,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Jobs still in progress",
@@ -1972,7 +2042,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Jobs cancelled",
@@ -2046,7 +2121,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Average turnaround time",
@@ -2119,7 +2199,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.5
+     }
     },
     {
      "name": "Average delay in placing orders",
@@ -2185,7 +2270,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.5
+     }
     },
     {
      "name": "Card text awaiting approval",
@@ -2255,7 +2345,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [],
@@ -2425,7 +2520,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Customers who ordered",
@@ -2491,7 +2591,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Conversion rate",
@@ -2618,7 +2723,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Orders",
@@ -2684,7 +2794,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Walk-ins who didn't order",
@@ -2750,7 +2865,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Walk-ins not attended",
@@ -2816,7 +2936,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Store sales (₹)",
@@ -2887,7 +3012,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Average order value",
@@ -3014,7 +3144,12 @@
      "num_format": "currency",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Printing sales",
@@ -3080,7 +3215,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Other sales",
@@ -3146,7 +3286,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Budget customers planned to spend",
@@ -3217,7 +3362,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Budget won",
@@ -3283,7 +3433,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Budget captured %",
@@ -3410,7 +3565,12 @@
      "num_format": "currency",
      "den_format": "currency",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Cards ordered",
@@ -3476,7 +3636,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Times our Google listing was seen",
@@ -3547,7 +3712,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Visits from Google",
@@ -3618,7 +3788,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Out of every 100 people who found us on Google, how many visited",
@@ -3745,7 +3920,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": "people who found us on Google and visited",
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Abandoned online carts",
@@ -3811,7 +3991,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Carts awaiting reply",
@@ -3877,7 +4062,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Carts – not interested",
@@ -3943,7 +4133,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Carts converted",
@@ -4009,7 +4204,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Carts to be contacted",
@@ -4075,7 +4275,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "WhatsApp messages sent",
@@ -4145,7 +4350,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "WhatsApp messages delivered %",
@@ -4215,7 +4425,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Customers who bought after a message",
@@ -4285,7 +4500,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Sales from WhatsApp campaigns",
@@ -4355,7 +4575,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Photographer referrals",
@@ -4421,7 +4646,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Photographer referral meetings held",
@@ -4489,7 +4719,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Photographer referrals converted",
@@ -4555,7 +4790,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Bitespeed enquiries",
@@ -4621,7 +4861,12 @@
       "date_guessed": true
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Orders missing in POS",
@@ -4694,7 +4939,12 @@
       "date_guessed": false
      },
      "say_open": "{value} orders are still missing from POS",
-     "fix": "Add them in POS."
+     "fix": "Add them in POS.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Missing orders with reason given",
@@ -4767,7 +5017,12 @@
       "date_guessed": false
      },
      "say_open": "{value} missing orders have a reason written down but are still not in POS",
-     "fix": "Check the reasons, then accept them or add the orders in POS."
+     "fix": "Check the reasons, then accept them or add the orders in POS.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Missing orders awaiting reason",
@@ -4840,7 +5095,12 @@
       "date_guessed": false
      },
      "say_open": "{value} missing orders still have no reason written down",
-     "fix": "Write a reason for each one, or add the order in POS."
+     "fix": "Write a reason for each one, or add the order in POS.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Orders still to be added",
@@ -4913,7 +5173,12 @@
       "date_guessed": false
      },
      "say_open": "{value} missing orders still have to be added in POS",
-     "fix": "Add them in POS."
+     "fix": "Add them in POS.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Cancelled orders",
@@ -4984,7 +5249,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Orders with wrong order ID",
@@ -5050,7 +5320,12 @@
       "date_guessed": true
      },
      "say_open": "{value} POS entries still have an order ID that does not exist",
-     "fix": "Correct the order IDs in POS."
+     "fix": "Correct the order IDs in POS.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Walk-ins with lead source missing (%)",
@@ -5177,7 +5452,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": "{value} of walk-ins still have no lead source written down",
-     "fix": "Ask every walk-in how they heard about us and fill it in."
+     "fix": "Ask every walk-in how they heard about us and fill it in.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Walk-ins with budget band blank (%)",
@@ -5304,7 +5584,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": "{value} of walk-ins still have no budget recorded",
-     "fix": "Record every walk-in's budget per card."
+     "fix": "Record every walk-in's budget per card.",
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     }
    ],
    "breakdowns": [],
@@ -11124,17 +11409,24 @@
     {
      "cause": "store_walkins",
      "effects": [
-      "store_customers_ordered",
       "store_orders",
       "store_sales",
+      "store_cards_ordered",
+      "store_customers_ordered",
       "store_printing_sales",
       "store_other_sales",
-      "store_cards_ordered",
       "store_customer_budget",
       "store_budget_won",
       "store_gmb_walkins"
      ],
      "action": "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
+    },
+    {
+     "cause": "store_gmb_profile_count",
+     "effects": [
+      "store_gmb_walkin_pct"
+     ],
+     "action": "Refresh the Google listing photos and offers, and reply to reviews."
     }
    ],
    "importance": 1
@@ -11232,7 +11524,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Average reply time",
@@ -11303,7 +11600,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Chats that became orders %",
@@ -11374,7 +11676,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Website sales (net)",
@@ -11445,7 +11752,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Website cancellations (₹)",
@@ -11511,7 +11823,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Website payments pending (₹)",
@@ -11577,7 +11894,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [],
@@ -11689,7 +12011,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Calls answered %",
@@ -11816,7 +12143,12 @@
      "num_format": "number",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Missed calls",
@@ -11887,7 +12219,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Average call length",
@@ -11953,7 +12290,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Calls from new numbers",
@@ -12019,7 +12361,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "New callers who ordered",
@@ -12085,7 +12432,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Sales from new callers",
@@ -12156,7 +12508,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Missed calls called back %",
@@ -12276,7 +12633,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     }
    ],
    "breakdowns": [],
@@ -12389,7 +12751,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Leads (messages)",
@@ -12460,7 +12827,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Cost per lead",
@@ -12587,7 +12959,12 @@
      "num_format": "currency",
      "den_format": "number",
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Ad click rate",
@@ -12653,7 +13030,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Engagement rate",
@@ -12719,7 +13101,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Profile visit rate",
@@ -12785,7 +13172,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "People reached by ads",
@@ -12856,7 +13248,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "People reached without ads",
@@ -12922,7 +13319,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Influencer spend",
@@ -12988,7 +13390,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [],
@@ -13096,7 +13503,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Staff leaving %",
@@ -13167,7 +13579,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Attendance %",
@@ -13207,7 +13624,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "Staff staying %",
@@ -13273,7 +13695,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 0.05
+     }
     },
     {
      "name": "New joiners",
@@ -13344,7 +13771,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Early resignations",
@@ -13415,7 +13847,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     },
     {
      "name": "Staff on notice",
@@ -13481,7 +13918,12 @@
       "date_guessed": false
      },
      "say_open": null,
-     "fix": null
+     "fix": null,
+     "short": null,
+     "min_win": {
+      "pct": 10.0,
+      "units": 5.0
+     }
     }
    ],
    "breakdowns": [
@@ -15201,7 +15643,7 @@
    "dept": "Store Sales (POS)",
    "key": "store_missing_banjara",
    "value": 4.0,
-   "text": "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+   "text": "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
   }
  ],
  "hidden_blocks": [
@@ -15221,18 +15663,14 @@
   ],
   "overall_summary": "Compared with October 2026, 17 numbers got better, 10 stayed about the same and 10 got worse. More people visited our stores: 4,266 in November, up from 2,993 in October. Fewer visitors bought something: 60 out of every 100, down from 76 in October. So the stores turned fewer visitors into buyers. Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October. We spent about the same on social media ads: ₹2.7 L, close to ₹2.8 L in October. Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October. 138 orders are still missing from POS. 1 of them still have no reason written down.",
   "went_well": [
-   "Store Sales (POS) · More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L), other sales (₹26.6 L), budget customers planned to spend (₹1.38 Cr) and visits from Google (978) also rose.",
+   "Store Sales (POS) · More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L) and other sales (₹26.6 L) also rose (2 more in details).",
    "Customer Support · Customers got replies faster: 28.1 min on average, down from 35.7 min in October.",
    "Social Media Ads · Ad click rate went up to 55% in November, from 46% in October.",
-   "Store Sales (POS) · Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September.",
+   "Store Sales (POS) · Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September. Because of that, people who found us on Google and visited (64%) also rose.",
    "Social Media Ads · Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
    "Production Workflow · Fewer production jobs were cancelled: 106 in November, down from 125 in October. That's the lowest in 6 months.",
    "Social Media Ads · Each enquiry from ads cost less: ₹49, down from ₹56 in October.",
-   "Store Sales (POS) · Out of every 100 people who found us on Google, 64 visited a store, up from 57 in October.",
-   "Store Sales (POS) · Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
-   "Social Media Ads · People reached without ads went up to 58.0 L in November, from 52.9 L in October. That's the highest in 25 months. It has improved every month since September.",
-   "Logistics · Each domestic parcel cost us less to send: ₹231, down from ₹255 in October. That's the lowest in 6 months.",
-   "Logistics · Shipping earned us more: ₹68,575 in November, up from ₹63,443 in October."
+   "Store Sales (POS) · Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September."
   ],
   "needs_work": [
    {
@@ -15284,14 +15722,7 @@
    "Store Sales (POS) · 3 POS entries still have an order ID that does not exist (3 in October). Correct the order IDs in POS.",
    "Store Sales (POS) · 30% of walk-ins still have no lead source written down (33% in October). Ask every walk-in how they heard about us and fill it in.",
    "Store Sales (POS) · 13% of walk-ins still have no budget recorded (15% in October). Record every walk-in's budget per card.",
-   "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-   "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
-   "Production Workflow · Jobs still in progress is 674, but this new number still has to be checked against Power BI.",
-   "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
-   "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
-   "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
-   "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
-   "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
+   "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
   ],
   "sections": {
    "Amazon": {
@@ -15321,10 +15752,7 @@
     ]
    },
    "Logistics": {
-    "went_well": [
-     "Each domestic parcel cost us less to send: ₹231, down from ₹255 in October. That's the lowest in 6 months.",
-     "Shipping earned us more: ₹68,575 in November, up from ₹63,443 in October."
-    ],
+    "went_well": [],
     "needs_work": [
      {
       "text": "Parcels took longer to reach customers: 16.8 days on average from booking to delivery, up from 15.2 days in October.",
@@ -15354,12 +15782,7 @@
       "action": "Customers wait longer for their orders. Find the slowest production step."
      }
     ],
-    "data_to_fix": [
-     "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
-     "Jobs still in progress is 674, but this new number still has to be checked against Power BI.",
-     "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
-     "Card text awaiting approval is a new number that still has to be checked against Power BI."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
       "key": "confirm",
@@ -15377,10 +15800,9 @@
    },
    "Store Sales (POS)": {
     "went_well": [
-     "More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L), other sales (₹26.6 L), budget customers planned to spend (₹1.38 Cr) and visits from Google (978) also rose.",
+     "More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L) and other sales (₹26.6 L) also rose (2 more in details).",
      "Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
-     "Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September.",
-     "Out of every 100 people who found us on Google, 64 visited a store, up from 57 in October."
+     "Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September. Because of that, people who found us on Google and visited (64%) also rose."
     ],
     "needs_work": [
      {
@@ -15412,8 +15834,7 @@
      "3 POS entries still have an order ID that does not exist (3 in October). Correct the order IDs in POS.",
      "30% of walk-ins still have no lead source written down (33% in October). Ask every walk-in how they heard about us and fill it in.",
      "13% of walk-ins still have no budget recorded (15% in October). Record every walk-in's budget per card.",
-     "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-     "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
+     "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
     ],
     "housekeeping": [
      {
@@ -15437,7 +15858,7 @@
       "owner": "FYI",
       "count": 1,
       "items": [
-       "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+       "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
       ]
      },
      {
@@ -15512,9 +15933,7 @@
    "Sales Calls": {
     "went_well": [],
     "needs_work": [],
-    "data_to_fix": [
-     "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
       "key": "confirm",
@@ -15546,8 +15965,7 @@
     "went_well": [
      "Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
      "Each enquiry from ads cost less: ₹49, down from ₹56 in October.",
-     "Ad click rate went up to 55% in November, from 46% in October.",
-     "People reached without ads went up to 58.0 L in November, from 52.9 L in October. That's the highest in 25 months. It has improved every month since September."
+     "Ad click rate went up to 55% in November, from 46% in October."
     ],
     "needs_work": [
      {
@@ -15555,9 +15973,7 @@
       "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
      }
     ],
-    "data_to_fix": [
-     "Engagement rate is a new number that still has to be checked against Power BI."
-    ],
+    "data_to_fix": [],
     "housekeeping": [
      {
       "key": "confirm",
@@ -15623,7 +16039,7 @@
     "owner": "FYI",
     "count": 1,
     "items": [
-     "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+     "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
     ]
    },
    {
@@ -15715,14 +16131,7 @@
     "Store Sales (POS) · 3 POS entries still have an order ID that does not exist. Correct the order IDs in POS.",
     "Store Sales (POS) · 30% of walk-ins still have no lead source written down. Ask every walk-in how they heard about us and fill it in.",
     "Store Sales (POS) · 13% of walk-ins still have no budget recorded. Record every walk-in's budget per card.",
-    "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-    "Production Workflow · Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
-    "Production Workflow · Jobs still in progress is 674, but this new number still has to be checked against Power BI.",
-    "Production Workflow · Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
-    "Production Workflow · Card text awaiting approval is a new number that still has to be checked against Power BI.",
-    "Store Sales (POS) · Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI.",
-    "Sales Calls · Missed calls called back is 56%, but this new number still has to be checked against Power BI.",
-    "Social Media Ads · Engagement rate is a new number that still has to be checked against Power BI."
+    "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
    ],
    "housekeeping": [
     {
@@ -15746,7 +16155,7 @@
      "owner": "FYI",
      "count": 1,
      "items": [
-      "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+      "Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
      ]
     },
     {
@@ -15841,12 +16250,7 @@
       "106 production jobs from November's orders were cancelled.",
       "Each production step was done 6.1 days after the order came in, on average, in November."
      ],
-     "data_to_fix": [
-      "Jobs completed is 1,236, but this new number still has to be checked against Power BI.",
-      "Jobs still in progress is 674, but this new number still has to be checked against Power BI.",
-      "Average delay in placing orders is 325.1 days, but this new number still has to be checked against Power BI.",
-      "Card text awaiting approval is a new number that still has to be checked against Power BI."
-     ],
+     "data_to_fix": [],
      "housekeeping": [
       {
        "key": "confirm",
@@ -15878,8 +16282,7 @@
       "3 POS entries still have an order ID that does not exist. Correct the order IDs in POS.",
       "30% of walk-ins still have no lead source written down. Ask every walk-in how they heard about us and fill it in.",
       "13% of walk-ins still have no budget recorded. Record every walk-in's budget per card.",
-      "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4).",
-      "Bitespeed enquiries is 4,890, but this new number still has to be checked against Power BI."
+      "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
      ],
      "housekeeping": [
       {
@@ -15903,7 +16306,7 @@
        "owner": "FYI",
        "count": 1,
        "items": [
-        "Banjara Hills Hyderabad is not in the KOC branch group, so its missing orders are not counted (Nov: 4)"
+        "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted. Ask the Power BI team to add it to the KOC branch group."
        ]
       },
       {
@@ -15977,9 +16380,7 @@
       "10 callers rang and nobody answered in November.",
       "People who called us for the first time bought ₹7.2 L in November."
      ],
-     "data_to_fix": [
-      "Missed calls called back is 56%, but this new number still has to be checked against Power BI."
-     ],
+     "data_to_fix": [],
      "housekeeping": [
       {
        "key": "confirm",
@@ -15999,9 +16400,7 @@
       "Each enquiry from our ads cost ₹49 in November.",
       "Our ads reached 65.1 L people in November."
      ],
-     "data_to_fix": [
-      "Engagement rate is a new number that still has to be checked against Power BI."
-     ],
+     "data_to_fix": [],
      "housekeeping": [
       {
        "key": "confirm",

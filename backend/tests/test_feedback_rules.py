@@ -168,7 +168,8 @@ def test_data_to_fix_lists_records_and_numbers_to_confirm_and_nothing_else_menti
     assert groups["settle"]["items"] == ["D · November's figures for open are still coming in."]
     fix = fb["data_to_fix"]
     assert "D · Orders missing in POS is still 9 (8 in October). Fix this in the store records." in fix
-    assert "D · Confirm me is 5, but this new number still has to be checked against Power BI." in fix
+    assert not any("Confirm me" in x for x in fix)                     # on its ⚠ Not confirmed badge instead
+    assert any("Confirm me is 5" in x for g in fb["housekeeping"] for x in g["items"])
     assert "D · Broken could not be read from Power BI. Fix it in Power BI." in fix
     assert not any("Young" in t or "Open" in t or "Empty" in t or "No source" in t for t in fix)   # FYI stays in the details
     assert fb["sections"]["D"]["data_to_fix"] and all(" · " not in t for t in fb["sections"]["D"]["data_to_fix"])
@@ -279,8 +280,9 @@ def test_a_root_cause_and_the_drops_it_explains_are_one_item():
     assert [x["text"].split()[0] for x in work] == ["Walk-ins", "Average"]          # AOV needs its own action
     assert fb["needs_work"][0]["text"].startswith("Store Sales (POS) · Walk-ins went down")
     assert not any(x["text"].startswith(("Orders", "Store sales", "Cards")) for x in work)
-    # an effect that moved the other way (walk-ins not attended fell, which is better) stays on its own
-    assert fb["sections"]["Store Sales (POS)"]["went_well"][0].startswith("Walk-ins not attended went down")
+    # an effect that moved the other way (walk-ins not attended 3 -> 1, better) stays on its own, and is
+    # too small a change to list as a win
+    assert fb["sections"]["Store Sales (POS)"]["went_well"] == []
 
 
 def test_without_a_group_action_the_cause_keeps_its_own():
@@ -288,12 +290,12 @@ def test_without_a_group_action_the_cause_keeps_its_own():
     assert fb["sections"]["Store Sales (POS)"]["needs_work"][0]["action"] == "Bring more people in."
 
 
-def test_many_follow_on_numbers_are_split_evenly_over_sentences():
+def test_a_follow_on_sentence_names_at_most_three_numbers():
     from koc_review.feedback.rules import because
     cause = {"r": {"value": 1, "base": 2}}
     effects = [{"k": {"name": f"N{i}", "format": "number"}, "r": {"value": i}} for i in range(1, 10)]
-    assert because(cause, effects) == ("Because of that, N1 (1), N2 (2), N3 (3), N4 (4) and N5 (5) also fell. "
-                                       "So did N6 (6), N7 (7), N8 (8) and N9 (9).")
+    assert because(cause, effects) == "Because of that, N1 (1), N2 (2) and N3 (3) also fell (6 more in details)."
+    assert because(cause, effects[:3]) == "Because of that, N1 (1), N2 (2) and N3 (3) also fell."
     assert because({"r": {"value": 3, "base": 2}}, effects[:1]) == "Because of that, N1 (1) also rose."
 
 
@@ -323,3 +325,28 @@ def test_the_no_comparison_summary_follows_importance_with_no_highs_or_lows():
     only = run(*ds)[2]["this_month_only"]["in_30_seconds"]
     assert [t.split(",")[1].split()[0] for t in only] == ["chats", "shipments", "active", "Amazon"]
     assert not any(re.search(r"highest|lowest|every month since", t) for t in only)
+
+
+def test_a_win_needs_a_big_enough_change():
+    from koc_review.feedback.rules import small_win
+
+    def r(v, base):
+        return {"value": v, "base": base, "delta_pct": (v - base) / base * 100}
+    k = {"format": "number", "min_win": {"pct": 10.0, "units": 5.0}}
+    assert small_win(k, r(1, 3))                 # 3 -> 1: -67%, but only 2 fewer
+    assert small_win(k, r(105, 100))             # 5 more, but only 5%
+    assert not small_win(k, r(120, 100))
+    pct = {"format": "percent", "min_win": {"pct": 10.0, "units": 0.05}}
+    assert not small_win(pct, r(0.44, 0.39))     # 5 points, 13%
+    assert small_win(pct, r(0.42, 0.40))
+    fb = feedback(kpi("Tiny", [3] * 6 + [1], "lower"), kpi("Big", [100] * 6 + [130]),
+                  kpi("Picky", [100] * 6 + [130], min_win={"pct": 50.0, "units": 1.0}))
+    assert [t.split(" · ")[1].split()[0] for t in fb["went_well"]] == ["Big"]
+
+
+def test_a_follow_on_list_uses_the_short_name():
+    from koc_review.feedback.rules import because
+    e = {"k": {"name": "Out of every 100 people who found us on Google, how many visited", "format": "percent",
+               "short": "people who found us on Google and visited"}, "r": {"value": 0.16}}
+    assert because({"r": {"value": 1, "base": 2}}, [e]) == \
+        "Because of that, people who found us on Google and visited (16%) also fell."
