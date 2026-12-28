@@ -96,7 +96,8 @@ departments:
   date_column: "Date Dimension[Date]"        # Main sheet[Date] -> Date Dimension[Date]
   importance: 8                                # order in the No comparison feedback
   follow_on:
-  - cause: amazon_orders
+  - type: cause                                # "Because of that, ..."
+    cause: amazon_orders
     effects: [amazon_delivered_value]
   kpis:
   - name: Amazon orders
@@ -335,7 +336,8 @@ departments:
   date_column: "order_line_items[Created date only]"
   importance: 5                                # order in the No comparison feedback
   follow_on:
-  - cause: production_orders
+  - type: cause                                # "Because of that, ..."
+    cause: production_orders
     effects: [production_jobs_completed]
   kpis:
   - name: Orders received
@@ -478,13 +480,17 @@ departments:
   date_guessed: true
   importance: 1                                # order in the No comparison feedback
   follow_on:                                   # one feedback item when walk-ins explain the other drops
-  - cause: store_walkins
+  - type: cause                                # "Because of that, ..."
+    cause: store_walkins
     # in order of importance: the sentence names the first 3, then "(N more in details)"
     effects: [store_orders, store_sales, store_cards_ordered, store_customers_ordered, store_printing_sales,
               store_other_sales, store_customer_budget, store_budget_won, store_gmb_walkins]
     action: "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
-  - cause: store_gmb_profile_count
+  - type: together                             # side by side, not a cause: joined with "and"
+    cause: store_gmb_profile_count
     effects: [store_gmb_walkin_pct]
+    say_down: "Fewer people saw our Google listing ({value} times, down from {base}), and fewer of those who saw it visited a store: {e1_per100} out of 100, down from {e1_base_per100}."
+    say_up: "More people saw our Google listing ({value} times, up from {base}), and more of those who saw it visited a store: {e1_per100} out of 100, up from {e1_base_per100}."
     action: "Refresh the Google listing photos and offers, and reply to reviews."
   kpis:
   # ---- Footfall & conversion (Over view page, monthly table)
