@@ -557,7 +557,8 @@
      "effects": [
       "amazon_delivered_value"
      ],
-     "action": ""
+     "action": "",
+     "type": "cause"
     }
    ],
    "importance": 8
@@ -2361,7 +2362,8 @@
      "effects": [
       "production_jobs_completed"
      ],
-     "action": ""
+     "action": "",
+     "type": "cause"
     }
    ],
    "importance": 5
@@ -11419,14 +11421,20 @@
       "store_budget_won",
       "store_gmb_walkins"
      ],
-     "action": "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
+     "action": "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads.",
+     "type": "cause"
     },
     {
      "cause": "store_gmb_profile_count",
      "effects": [
       "store_gmb_walkin_pct"
      ],
-     "action": "Refresh the Google listing photos and offers, and reply to reviews."
+     "action": "Refresh the Google listing photos and offers, and reply to reviews.",
+     "type": "together",
+     "say": {
+      "up": "More people saw our Google listing ({value} times, up from {base}), and more of those who saw it visited a store: {e1_per100} out of 100, up from {e1_base_per100}.",
+      "down": "Fewer people saw our Google listing ({value} times, down from {base}), and fewer of those who saw it visited a store: {e1_per100} out of 100, down from {e1_base_per100}."
+     }
     }
    ],
    "importance": 1
@@ -15664,13 +15672,13 @@
   "overall_summary": "Compared with October 2026, 17 numbers got better, 10 stayed about the same and 10 got worse. More people visited our stores: 4,266 in November, up from 2,993 in October. Fewer visitors bought something: 60 out of every 100, down from 76 in October. So the stores turned fewer visitors into buyers. Our stores sold more: ₹97.9 L in November, up from ₹82.6 L in October. We spent about the same on social media ads: ₹2.7 L, close to ₹2.8 L in October. Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October. 138 orders are still missing from POS. 1 of them still have no reason written down.",
   "went_well": [
    "Store Sales (POS) · More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L) and other sales (₹26.6 L) also rose (2 more in details).",
+   "Store Sales (POS) · Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
+   "Store Sales (POS) · More people saw our Google listing (10,052 times, up from 8,429), and more of those who saw it visited a store: 64 out of 100, up from 57.",
    "Customer Support · Customers got replies faster: 28.1 min on average, down from 35.7 min in October.",
-   "Social Media Ads · Ad click rate went up to 55% in November, from 46% in October.",
-   "Store Sales (POS) · Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September. Because of that, people who found us on Google and visited (64%) also rose.",
-   "Social Media Ads · Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
    "Production Workflow · Fewer production jobs were cancelled: 106 in November, down from 125 in October. That's the lowest in 6 months.",
+   "Social Media Ads · Our ads brought more enquiries: 13,463 messages in November, up from 11,440 in October.",
    "Social Media Ads · Each enquiry from ads cost less: ₹49, down from ₹56 in October.",
-   "Store Sales (POS) · Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September."
+   "Social Media Ads · Ad click rate went up to 55% in November, from 46% in October."
   ],
   "needs_work": [
    {
@@ -15678,12 +15686,12 @@
     "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
    },
    {
-    "text": "Production Workflow · Orders moved through production more slowly: 6.1 days on average per step, up from 5.1 days in October. That's the highest in 7 months.",
-    "action": "Customers wait longer for their orders. Find the slowest production step."
+    "text": "Store Sales (POS) · Customers who ordered went down to 664 in November, from 730 in October. That's the lowest in 7 months.",
+    "action": ""
    },
    {
-    "text": "HR · More staff left: 31% of the team in November, up from 26% in October.",
-    "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+    "text": "Store Sales (POS) · Orders went down to 1,236 in November, from 1,312 in October. It has got worse every month since September.",
+    "action": "Check whether it is fewer visitors or fewer of them buying."
    },
    {
     "text": "Store Sales (POS) · Cards ordered went down to 4.6 L in November, from 5.2 L in October.",
@@ -15702,16 +15710,16 @@
     "action": "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
    },
    {
+    "text": "Production Workflow · Orders moved through production more slowly: 6.1 days on average per step, up from 5.1 days in October. That's the highest in 7 months.",
+    "action": "Customers wait longer for their orders. Find the slowest production step."
+   },
+   {
     "text": "Social Media Ads · Our ads reached fewer people: 65.1 L in November, down from 72.1 L in October.",
     "action": "Fewer people are seeing our ads. Check the ad budget and audiences."
    },
    {
-    "text": "Store Sales (POS) · Customers who ordered went down to 664 in November, from 730 in October. That's the lowest in 7 months.",
-    "action": ""
-   },
-   {
-    "text": "Store Sales (POS) · Orders went down to 1,236 in November, from 1,312 in October. It has got worse every month since September.",
-    "action": "Check whether it is fewer visitors or fewer of them buying."
+    "text": "HR · More staff left: 31% of the team in November, up from 26% in October.",
+    "action": "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
    }
   ],
   "data_to_fix": [
@@ -15802,20 +15810,12 @@
     "went_well": [
      "More people visited our stores: 4,266 in November, up from 2,993 in October. That's the highest in 7 months. Because of that, store sales (₹97.9 L), printing sales (₹35.0 L) and other sales (₹26.6 L) also rose (2 more in details).",
      "Customers came in planning to spend ₹815. We turned ₹555 of that into orders, which is 68 out of every ₹100, up from 61 in October. That's the highest in 7 months. It has improved every month since September.",
-     "Our Google listing was seen more often: 10,052 times in November, up from 8,429 in October. That's the highest in 7 months. It has improved every month since September. Because of that, people who found us on Google and visited (64%) also rose."
+     "More people saw our Google listing (10,052 times, up from 8,429), and more of those who saw it visited a store: 64 out of 100, up from 57."
     ],
     "needs_work": [
      {
       "text": "Fewer visitors bought something: 60 out of every 100, down from 76 in October. That's the lowest in 7 months. It has got worse every month since September.",
       "action": "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
-     },
-     {
-      "text": "Cards ordered went down to 4.6 L in November, from 5.2 L in October.",
-      "action": ""
-     },
-     {
-      "text": "WhatsApp messages delivered went down to 61% in November, from 69% in October. It has got worse every month since September.",
-      "action": ""
      },
      {
       "text": "Customers who ordered went down to 664 in November, from 730 in October. That's the lowest in 7 months.",
@@ -15824,6 +15824,14 @@
      {
       "text": "Orders went down to 1,236 in November, from 1,312 in October. It has got worse every month since September.",
       "action": "Check whether it is fewer visitors or fewer of them buying."
+     },
+     {
+      "text": "Cards ordered went down to 4.6 L in November, from 5.2 L in October.",
+      "action": ""
+     },
+     {
+      "text": "WhatsApp messages delivered went down to 61% in November, from 69% in October. It has got worse every month since September.",
+      "action": ""
      }
     ],
     "data_to_fix": [

@@ -564,6 +564,11 @@ def _totals(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
     return out
 
 
+# cause: the first number explains the others ("Because of that, ... also fell."); together: numbers that
+# moved the same way side by side, joined with "and" (no cause claimed)
+GROUP_TYPES = ("cause", "together")
+
+
 def _follow_on(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
     """Cause -> effect groups: {cause, effects: [...], action}; KPI names or keys, stored as keys."""
     out, seen = [], set()
@@ -579,7 +584,16 @@ def _follow_on(raw: Any, dept: str, by_ref: dict[str, KPI]) -> list[dict]:
         if len(set(keys)) != len(keys) or set(keys[1:]) & seen:
             raise ValueError(f"{where}: a KPI is listed twice (as cause and effect, or in two groups)")
         seen |= set(keys[1:])
-        out.append({"cause": keys[0], "effects": keys[1:], "action": str(g.get("action") or "").strip()})
+        kind = g.get("type", "cause")
+        if kind not in GROUP_TYPES:
+            raise ValueError(f"{where}: type must be one of {', '.join(GROUP_TYPES)}")
+        say = {d_: str(g[f"say_{d_}"]).strip() for d_ in ("up", "down") if g.get(f"say_{d_}")}
+        if say and kind != "together":
+            raise ValueError(f"{where}: say_up / say_down are for together groups")
+        if any(";" in t for t in say.values()):
+            raise ValueError(f"{where}: a group sentence has a semicolon: write two sentences")
+        out.append({"cause": keys[0], "effects": keys[1:], "action": str(g.get("action") or "").strip(),
+                    "type": kind, **({"say": say} if say else {})})
     return out
 
 

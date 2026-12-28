@@ -8,13 +8,15 @@ is no average and no target.
 Shape (FORMAT 4; the AI is asked for the same):
 - in_30_seconds: 3-5 items of one or two short sentences: the overall picture, the Store visitors vs
   buying story, the biggest moves elsewhere, the records to fix.
-- went_well: numbers Better than the comparison month, biggest improvement first; a small change
+- went_well: numbers Better than the comparison month, by importance (cause groups first, then
+  department importance, headline numbers, kpis.yaml order); a small change
   (under kpis.yaml min_win_pct / min_win_units, e.g. 3 -> 1) is not listed.
-- needs_work: [{text, action}] numbers Worse than the comparison month, biggest drop first, each with
+- needs_work: [{text, action}] numbers Worse than the comparison month, in the same order, each with
   its specific action (`action` in kpis.yaml; none when there is no specific one: action "").
-  When a root cause explains other drops of its department (`follow_on` in kpis.yaml: walk-ins ->
-  orders, sales, ...), they are one item: the cause's sentence, "Because of that, X (n), Y (n) and Z (n)
-  also fell.", and one action. The same for went_well ("also rose").
+  When a root cause explains other drops of its department (`follow_on` type cause in kpis.yaml:
+  walk-ins -> orders, sales, ...), they are one item: the cause's sentence, "Because of that, X (n), Y (n)
+  and Z (n) also fell.", and one action. The same for went_well ("also rose"). A `together` group (the
+  Google listing seen, and the share who then visited) is one item joined with "and", no cause claimed.
 - data_to_fix: what is still open in the records (Alert report), with the specific fix ("46 orders
   are still missing from POS (62 in October). Add them in POS."), numbers to confirm against Power
   BI go on the number's ⚠ Not confirmed badge instead), problems reading the data, notes such as
@@ -253,21 +255,17 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
     owners = {"action": next((d.get("owner") for d in data["depts"]
                               if any(k.get("housekeeping") for k in d["kpis"])), None) or "store manager"}
 
-    def gain(x: dict) -> float:       # signed change, positive = better
-        return x["r"]["better"] or 0
-
-    def head_first(x: dict) -> bool:
-        return not x["k"].get("headline")
-
     def action(x: dict) -> str:
         """The number's specific action; "" when there is none (no general fallback)."""
         k, owner = x["k"], x["d"].get("owner") or "department head"
         return (k.get("action") or "").strip() or ASK.get(k.get("key"), "").format(owner=owner)
 
     groups = follow_on_groups(data, rows)           # id(cause row) -> (effect rows, action)
-    in_group = {id(e) for effs, _ in groups.values() for e in effs}
+    in_group = {id(e) for g in groups.values() for e in g[0]}
 
     def text(x: dict) -> str:
+        if id(x) in groups and groups[id(x)][2] == "together":
+            return together(ctx, x, groups[id(x)][0], groups[id(x)][3])
         t = line(ctx, x["k"], x["r"])
         if id(x) in groups:
             t += " " + because(x, groups[id(x)][0])
@@ -276,16 +274,20 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
     def act(x: dict) -> str:
         return (groups[id(x)][1] if id(x) in groups else "") or action(x)
 
-    def rank(x: dict) -> float:     # a group goes where its biggest move would
-        members = [x] + (groups[id(x)][0] if id(x) in groups else [])
-        gains = [gain(m) for m in members]
-        return min(gains) if x["r"]["state"] == "worse" else max(gains)
+    position = {id(k): (d.get("importance", 99), i) for d in data["depts"] for i, k in enumerate(d["kpis"])}
+
+    def rank(x: dict) -> tuple:
+        """By importance: cause groups first, then department importance (kpis.yaml importance), headline
+        numbers, the order in kpis.yaml."""
+        imp, i = position[id(x["k"])]
+        cause = id(x) in groups and groups[id(x)][2] == "cause"
+        return (not cause, imp, not x["k"].get("headline"), i)
 
     better = [x for x in rows if x["r"]["state"] == "better" and id(x) not in in_group
               and not small_win(x["k"], x["r"])]
     worse = [x for x in rows if x["r"]["state"] == "worse" and id(x) not in in_group]
     better_ids, worse_ids = {id(x) for x in better}, {id(x) for x in worse}
-    went_well = [f"{x['d']['name']} · {text(x)}" for x in sorted(better, key=rank, reverse=True)]
+    went_well = [f"{x['d']['name']} · {text(x)}" for x in sorted(better, key=rank)]
     needs_work = [{"text": f"{x['d']['name']} · {text(x)}", "action": act(x)} for x in sorted(worse, key=rank)]
 
     store = store_insights(data, res, ctx.base_label)
@@ -294,9 +296,9 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
         mine = [x for x in rows if x["d"] is d]
         sec = {
             "went_well": [text(x) for x in
-                          sorted((x for x in mine if id(x) in better_ids), key=lambda x: (head_first(x), -rank(x)))],
+                          sorted((x for x in mine if id(x) in better_ids), key=rank)],
             "needs_work": [{"text": text(x), "action": act(x)} for x in
-                           sorted((x for x in mine if id(x) in worse_ids), key=lambda x: (head_first(x), rank(x)))],
+                           sorted((x for x in mine if id(x) in worse_ids), key=rank)],
             "data_to_fix": _to_fix(hk_by_dept.get(d["name"], [])),
             "housekeeping": _groups(hk_by_dept.get(d["name"], []), owners),
         }
@@ -310,11 +312,11 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
         forms = [fmt_read(v, k["format"])] + ([f"{per100(v)} out of every 100", f"{per100(v)} out of every ₹100"]
                                               if k["format"] == "percent" else [])
         return say_name(k), forms
-    mentions = {"went_well": [mention(x) for x in sorted(better, key=rank, reverse=True)],
+    mentions = {"went_well": [mention(x) for x in sorted(better, key=rank)],
                 "needs_work": [mention(x) for x in sorted(worse, key=rank)],
                 # the follow-on items, for putting them back together in the AI's lists
                 "groups": [{"dept": x["d"]["name"], "list": "needs_work" if id(x) in worse_ids else "went_well",
-                            "text": text(x), "action": act(x), "cause": mention(x),
+                            "text": text(x), "action": act(x), "cause": mention(x), "type": groups[id(x)][2],
                             "effects": [mention(e) for e in groups[id(x)][0]]}
                            for x in better + worse if id(x) in groups]}
     return {"format": FORMAT, "source": "rules", "period": ctx.period, "compared_with": ctx.base_full,
@@ -324,9 +326,10 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
             "this_month_only": build_this_month_only(data, res), **({"_mentions": mentions} if with_mentions else {})}
 
 
-def follow_on_groups(data: dict, rows: list[dict]) -> dict[int, tuple[list[dict], str]]:
-    """id(cause row) -> (effect rows, action) for each kpis.yaml follow_on group that applies: the cause is
-    Better or Worse, and the effects moved with it the same way (same state, same direction)."""
+def follow_on_groups(data: dict, rows: list[dict]) -> dict[int, tuple[list[dict], str, str, dict]]:
+    """id(first row) -> (other rows, action, type, group sentences) for each kpis.yaml follow_on group that
+    applies: the first number is Better or Worse, and the others moved with it the same way (same state,
+    same direction). type "cause" says "Because of that ..."; "together" joins them with "and"."""
     out = {}
     for d in data["depts"]:
         mine = {x["k"].get("key"): x for x in rows if x["d"] is d}
@@ -339,8 +342,25 @@ def follow_on_groups(data: dict, rows: list[dict]) -> dict[int, tuple[list[dict]
                     if e and e["r"]["state"] == c["r"]["state"] and e["r"]["base"] is not None
                     and e["r"]["value"] is not None and (e["r"]["value"] < e["r"]["base"]) == down]
             if effs:
-                out[id(c)] = (effs, g.get("action") or "")
+                out[id(c)] = (effs, g.get("action") or "", g.get("type", "cause"), g.get("say") or {})
     return out
+
+
+def together(ctx: Ctx, first: dict, others: list[dict], say_: dict) -> str:
+    """'Fewer people saw our Google listing (7,016 times, down from 7,489), and fewer of those who saw it
+    visited a store: 16 out of 100, down from 24.': the group's say_down / say_up ({value} ... for the
+    first number, {e1_value} ... for the next), else the numbers' own sentences joined with 'and'."""
+    down = first["r"]["value"] < first["r"]["base"]
+    tpl = say_.get("down" if down else "up")
+    if tpl:
+        vals = dict(values(first["k"], first["r"], ctx.b, ctx.mf, ctx.base_month))
+        for i, e in enumerate(others, 1):
+            vals |= {f"e{i}_{k}": v for k, v in values(e["k"], e["r"], ctx.b, ctx.mf, ctx.base_month).items()}
+        text = fill(tpl, vals)
+        if text:
+            return text
+    parts = [ctx.sentence(x["k"], x["r"], False).rstrip(".") for x in [first, *others]]
+    return ", and ".join([parts[0]] + [p[:1].lower() + p[1:] for p in parts[1:]]) + "."
 
 
 def _and(parts: list[str]) -> str:

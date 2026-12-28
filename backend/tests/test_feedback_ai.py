@@ -43,13 +43,13 @@ def answer(**over):
         "in_30_seconds": ["Our stores sold less: ₹83.9 L in November, down from ₹1.24 Cr in October.",
                           "Fewer staff left: 8.1% of the team, down from 9% in October."],
         "went_well": ["HR · Fewer staff left: 8.1% of the team in November, down from 9% in October."],
-        "needs_work": [{"text": "Shop · Fewer orders were delivered: 46 out of every 100, down from 60 in October.",
-                        "action": "Find out why fewer orders were delivered."},
-                       {"text": "Shop · Our stores sold less: ₹83.9 L.", "action": "Ask why fewer people bought."}],
+        "needs_work": [{"text": "Shop · Our stores sold less: ₹83.9 L.", "action": "Ask why fewer people bought."},
+                       {"text": "Shop · Fewer orders were delivered: 46 out of every 100, down from 60 in October.",
+                        "action": "Find out why fewer orders were delivered."}],
         "sections": {
-            "Shop": {"went_well": [], "needs_work": [{"text": "Fewer orders were delivered: 46 out of every 100.",
-                                                      "action": "Check the courier."},
-                                                     {"text": "Our stores sold less: ₹83.9 L.", "action": "Check footfall."}]},
+            "Shop": {"went_well": [], "needs_work": [{"text": "Our stores sold less: ₹83.9 L.", "action": "Check footfall."},
+                                                     {"text": "Fewer orders were delivered: 46 out of every 100.",
+                                                      "action": "Check the courier."}]},
             "HR": {"went_well": ["Fewer staff left: 8.1% of the team."], "needs_work": []},
         },
         "this_month_only": {
@@ -297,10 +297,11 @@ def test_no_item_limit_a_number_the_ai_left_out_gets_the_rule_based_line(data):
     fb, _ = run_seq(data, [a])
     rules = rules_fb(data)
     sales = next(x for x in rules["needs_work"] if "Store Sales" in x["text"])
-    assert fb["needs_work"] == a["needs_work"] + [sales]
+    assert fb["needs_work"] == [sales] + a["needs_work"]          # in order of importance: Store Sales first
     assert fb["sections"]["Shop"]["needs_work"] == rules["sections"]["Shop"]["needs_work"]
     assert fb["ai_fixes"] == ["needs_work: 1 number(s) not mentioned by the AI, rule-based line(s) added",
-                              "sections['Shop'].needs_work: 2 number(s) not mentioned by the AI, rule-based line(s) added"]
+                              "sections['Shop'].needs_work: 2 number(s) not mentioned by the AI, rule-based line(s) added",
+                              "needs_work put in order of importance"]
     # a number named another way but with its value as written counts as mentioned
     a["needs_work"].append({"text": "Shop · Shop income fell to ₹83.9 L.", "action": "Check."})
     fb, _ = run_seq(data, [a])
@@ -315,10 +316,11 @@ def test_an_item_about_a_number_that_is_not_judged_is_dropped(data):
     a["sections"]["Shop"]["went_well"] = ["Ad spend rose to ₹2.7 L."]
     fb, _ = run_seq(data, [a])
     assert fb["source"].startswith("gemini")
-    assert [x["text"] for x in fb["needs_work"]] == ["Delivered % fell to 46% while Ad spend rose.", "Store Sales fell."]
+    assert [x["text"] for x in fb["needs_work"]] == ["Store Sales fell.", "Delivered % fell to 46% while Ad spend rose."]
     assert fb["sections"]["Shop"]["went_well"] == []
     assert fb["ai_fixes"] == ["needs_work[0]: Ad spend is not judged (more / less only): item dropped",
-                              "sections['Shop'].went_well[0]: Ad spend is not judged (more / less only): item dropped"]
+                              "sections['Shop'].went_well[0]: Ad spend is not judged (more / less only): item dropped",
+                              "needs_work put in order of importance"]
 
 
 def test_missing_section_takes_the_rule_based_section(data):
@@ -818,7 +820,7 @@ def test_the_input_has_card_context_share_wording_and_follow_on(data):
     shop = next(d for d in inp["departments"] if d["department"] == "Shop")
     delivered = next(k for k in shop["kpis"] if k["kpi"] == "Delivered %")
     assert delivered["write_share_as"] == "46 out of every 100"
-    assert shop["follow_on"] == [{"cause": "Store Sales", "effects": ["Delivered %"], "action": "Look at footfall.",
+    assert shop["follow_on"] == [{"type": "cause", "cause": "Store Sales", "effects": ["Delivered %"], "action": "Look at footfall.",
                                   "write_as": "Store Sales went down to ₹83.9 L in November, from ₹1.24 Cr in October. "
                                               "That's the lowest since September. Because of that, delivered (46%) also fell."}]
     assert "card_context" in ai.SYSTEM and "follow_on" in ai.SYSTEM
@@ -877,3 +879,34 @@ def test_a_win_too_small_to_list_is_marked_and_dropped_from_the_ai_lists():
     notes = ai.drop_not_judged(fb, inp)
     assert fb["went_well"] == ["Orders went up to 900."] and fb["sections"]["Shop"]["went_well"] == []
     assert len(notes) == 2 and "too little" in notes[0]
+
+
+def test_ai_lists_are_put_in_order_of_importance_with_cause_groups_first():
+    inp = {"departments": [
+        {"department": "HR", "importance": 7, "kpis": [{"kpi": "Staff leaving %", "value": "6.9%", "headline": True}]},
+        {"department": "Store", "importance": 1, "kpis": [
+            {"kpi": "Walk-ins", "value": "1,132", "headline": True}, {"kpi": "Average order value", "value": "₹17,055"},
+            {"kpi": "Views", "value": "7,016"}]}]}
+    fb = {"went_well": [], "needs_work": [
+        {"text": "HR · More staff left: 6.9%.", "action": ""},
+        {"text": "Store · Our Google listing was seen less: 7,016 times.", "action": ""},
+        {"text": "Store · Each buying customer spent less: ₹17,055.", "action": ""},
+        {"text": "Store · Fewer people visited: 1,132. Because of that, orders (541) also fell.", "action": ""}],
+        "sections": {"Store": {"went_well": [], "needs_work": [
+            {"text": "Each buying customer spent less: ₹17,055.", "action": ""},
+            {"text": "Fewer people visited: 1,132. Because of that, orders (541) also fell.", "action": ""}]}}}
+    ai.order_by_rank(fb, inp)
+    assert [x["text"].split(" · ")[1].split(":")[0] for x in fb["needs_work"]] == [
+        "Fewer people visited", "Each buying customer spent less", "Our Google listing was seen less", "More staff left"]
+    assert fb["sections"]["Store"]["needs_work"][0]["text"].startswith("Fewer people visited")
+
+
+def test_a_together_group_written_with_because_of_that_is_replaced_by_the_rules_text():
+    group = {"dept": "Shop", "list": "needs_work", "type": "together", "action": "Refresh the listing.",
+             "text": "Fewer people saw our Google listing (7,016 times, down from 7,489), and fewer of those who saw it "
+                     "visited a store: 16 out of 100, down from 24.",
+             "cause": ("times seen", ["7,016"]), "effects": [("share", ["16%", "16 out of every 100"])]}
+    fb = {"needs_work": [{"text": "Shop · Our listing was seen 7,016 times. Because of that, visits fell to 16%.",
+                          "action": "X"}], "sections": {}}
+    assert ai.regroup(fb, {"_mentions": {"groups": [group]}})
+    assert fb["needs_work"] == [{"text": "Shop · " + group["text"], "action": "Refresh the listing."}]

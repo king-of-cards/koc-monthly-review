@@ -159,13 +159,15 @@ def style_problems(text, names):
     for s in SPLIT.split(text.strip()):
         if ";" in s:
             bad.append(f"semicolon: {s}")
-        if len(s.split()) > ai.MAX_WORDS:
+        if len(s.split(" · ", 1)[-1].split()) > ai.MAX_WORDS:      # the "Department · " label isn't counted
             bad.append(f"over {ai.MAX_WORDS} words: {s}")
         if any(re.match(re.escape(n) + r"\s*:", s.split(" · ")[-1]) for n in names):
             bad.append(f"starts with a name and a colon: {s}")
         # brackets only in the follow-on list ("Because of that, orders (539) ... also fell.") and for the
         # comparison month in Data to fix ("46 orders are still missing from POS (62 in October).")
         rest = re.sub(r"\((?:₹?[\d.,]+(?: L| Cr)?%?) in [A-Z][a-z]+(?: \d{4})?\)", "", s)
+        # and a together group's "(7,016 times, down from 7,489)"
+        rest = re.sub(r"\(₹?[\d.,]+(?: L| Cr)?%?(?: [a-z]+)?, (?:up|down) from ₹?[\d.,]+(?: L| Cr)?%?\)", "", rest)
         if re.search(r"\(\s*[-+▲▼]?\d", rest) and not re.match(r"(?:.* · )?(?:Because of that|So did)\b", s):
             bad.append(f"number in brackets: {s}")
     return bad
@@ -289,3 +291,18 @@ def test_an_ai_line_in_rupee_shares_counts_as_a_mention(sample):
     fb = build_feedback(sample, analyze_period(sample, last, last, "prev"), with_mentions=True)
     forms = [f for _, fs in fb["_mentions"]["went_well"] + fb["_mentions"]["needs_work"] for f in fs]
     assert any(f.endswith("out of every ₹100") for f in forms)
+
+
+def test_because_of_that_only_follows_a_cause_group_in_the_real_config(sample):
+    from koc_review.feedback.rules import Ctx
+    for b in range(len(sample["month_keys"]) - 6, len(sample["month_keys"])):
+        res = analyze_period(sample, b, b, "prev")
+        ctx = Ctx(sample, res)
+        causes = []
+        for d, rd in zip(sample["depts"], res["depts"]):
+            by_key = {k["key"]: (k, r) for k, r in zip(d["kpis"], rd["kpis"])}
+            causes += [ctx.sentence(*by_key[g["cause"]]) for g in d.get("follow_on") or []
+                       if g.get("type", "cause") == "cause" and g["cause"] in by_key]
+        for text in sentences_of(build_feedback(sample, res)):
+            if "Because of that" in text:
+                assert any(text.split(" · ")[-1].startswith(c) for c in causes), text

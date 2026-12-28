@@ -75,7 +75,7 @@ from ..analysis.period import STATE_LABELS, analyze_period, summary_text, trust_
 from ..analysis.say import fmt_read, history, js_round, month_word, per100
 from ..analysis.store import store_dept, store_insights
 from ..settings import read_env
-from .rules import PLAIN_RULES, Ctx, because, build_feedback, follow_on_groups, small_win
+from .rules import PLAIN_RULES, Ctx, because, build_feedback, follow_on_groups, small_win, together
 
 PROVIDERS = ("rules", "claude", "gemini", "ollama")
 TIMEOUT_S = 300
@@ -233,8 +233,10 @@ def build_input(data: dict, res: dict) -> dict:
                                                             for key, v in rows[:bd.get("top", 5)]]})
         rows = [{"d": d, "k": k, "r": r} for k, r in zip(d["kpis"], rd["kpis"]) if not k.get("hidden")]
         groups = follow_on_groups({"depts": [d]}, rows) if a == b else {}
-        follow = [{"cause": x["k"]["name"], "effects": [e["k"]["name"] for e in groups[id(x)][0]],
-                   "write_as": f"{ctx.sentence(x['k'], x['r'])} {because(x, groups[id(x)][0])}",
+        follow = [{"type": groups[id(x)][2], "cause": x["k"]["name"],
+                   "effects": [e["k"]["name"] for e in groups[id(x)][0]],
+                   "write_as": together(ctx, x, groups[id(x)][0], groups[id(x)][3]) if groups[id(x)][2] == "together"
+                   else f"{ctx.sentence(x['k'], x['r'])} {because(x, groups[id(x)][0])}",
                    "action": groups[id(x)][1] or x["k"].get("action") or ""}
                   for x in rows if id(x) in groups]
         sm = rd["summary"]
@@ -314,8 +316,10 @@ Rules:
   (biggest change first), each as {text, action}: text says what happened with its numbers, action is
   one concrete thing to do (use what_to_do_if_worse where given), or "" when there is no specific
   action: never a general "ask the manager what changed". Where a department has follow_on, write that
-  root cause and the numbers that fell with it as ONE item (text like its write_as, its action), not
-  one item each. Records to fix and numbers to
+  group as ONE item (text like its write_as, its action), not one item each. Write "Because of that"
+  only for a follow_on of type cause; a type together group is joined with "and", no cause claimed.
+  Order each list by importance: cause groups first, then stores, sales calls, support, logistics,
+  production, social media, HR, Amazon, and headline numbers first within a department. Records to fix and numbers to
   confirm are listed separately (not by you): leave them out. A number marked too_small_for_went_well
   changed too little to call a win: leave it out of went_well. A number appears in only one list. Numbers
   marked More / Less / Same are not judged: never put them in went_well or needs_work, and never call
@@ -754,7 +758,7 @@ def banned_words(fb: dict, inp: dict | None = None) -> list[str]:
         if ";" in text:
             bad.append(f"{text.strip()!r} (has a semicolon: write two sentences) in {path}")
         for sentence in SENTENCE.split(text):
-            words = len(sentence.split())
+            words = len(sentence.split(" · ", 1)[-1].split())      # the "Department · " label isn't counted
             if words > MAX_WORDS:
                 bad.append(f"{sentence.strip()!r} ({words} words: keep sentences to about 20) in {path}")
                 continue
@@ -1024,6 +1028,7 @@ def validate(raw: str, dept_names: list[str], inp: dict, rules: dict | None = No
     fixes += drop_not_judged(fb, inp)
     fixes += regroup(fb, rules)
     fixes += add_missing(fb, rules, inp)
+    fixes += order_by_rank(fb, inp)
     return {k: fb[k] for k in TOP_KEYS}, fixes
 
 
@@ -1124,6 +1129,50 @@ def add_missing(fb: dict, rules: dict, inp: dict) -> list[str]:
     return notes
 
 
+def order_by_rank(fb: dict, inp: dict) -> list[str]:
+    """went_well / needs_work (the company's and each department's) in the rules' order of importance:
+    cause groups ("Because of that ...") first, then department importance, headline numbers first, the
+    order of the numbers in the input (kpis.yaml). An item is about the number whose plain sentence, name or
+    value (as written) it has first; items about none keep their place at the end."""
+    nums = []                              # (dept, importance, not headline, index, name, sentence head, values)
+    for d in inp.get("departments") or []:
+        for i, k in enumerate(d.get("kpis") or []):
+            head = SENTENCE.split(k.get("plain_sentence") or "")[0].lower()
+            nums.append((d.get("department"), d.get("importance") or 99, not k.get("headline"), i,
+                         re.compile(rf"(?<!\w){_name_pattern(k['kpi'])}(?!\w)", re.I) if k.get("kpi") else None,
+                         head if len(head) >= 20 else "",
+                         {t for t in _value_tokens(str(k.get("value") or "")) if len(t) >= 3}))
+
+    def rank(x, dept: str | None) -> tuple:
+        text = (x["text"] if isinstance(x, dict) else x).split(" · ", 1)
+        if len(text) == 2 and dept is None:
+            dept, text = text[0], text[1]
+        else:
+            text = text[-1]
+        low = text.lower()
+        cands = [n for n in nums if dept is None or n[0] == dept] or nums
+        hit = next((n for n in cands if n[5] and n[5] in low), None) \
+            or min((n for n in cands if n[4] and n[4].search(text)), key=lambda n: n[4].search(text).start(), default=None) \
+            or next((n for n in cands if n[6] & _value_tokens(text)), None)
+        cause = "because of that" in low
+        return (not cause, *(hit[1:4] if hit else (100, True, 0)))
+
+    notes = []
+
+    def order(holder: dict, key: str, dept: str | None, where: str) -> None:
+        lst = holder.get(key) or []
+        new = sorted(lst, key=lambda x: rank(x, dept))
+        if new != lst:
+            holder[key] = new
+            notes.append(f"{where} put in order of importance")
+    for key in AI_LISTS:
+        order(fb, key, None, key)
+    for name, s in (fb.get("sections") or {}).items():
+        for key in AI_LISTS:
+            order(s, key, name, f"sections[{name!r}].{key}")
+    return notes
+
+
 def regroup(fb: dict, rules: dict) -> list[str]:
     """Follow-on groups (kpis.yaml follow_on) are one item: where the AI wrote the root cause and the
     numbers that fell with it as separate items (found by their values as written), they are replaced by
@@ -1144,8 +1193,10 @@ def regroup(fb: dict, rules: dict) -> list[str]:
         for holder, key, new, where in targets:
             lst = holder.get(key) or []
             hits = [i for i, x in enumerate(lst) if any(f in text_of(x) for f in forms)]
-            grouped = [i for i in hits if "because of that" in text_of(lst[i]).lower()]
-            if len(hits) == 1 and grouped:
+            # only a cause group may be written as "Because of that ..."; a together group is the rules' text
+            grouped = [i for i in hits if "because of that" in text_of(lst[i]).lower()] \
+                if g.get("type", "cause") == "cause" else []
+            if len(hits) == 1 and (grouped or text_of(lst[hits[0]]).split(" · ", 1)[-1] == g["text"]):
                 continue
             keep = grouped[0] if len(grouped) == 1 else None
             out, placed = [], False

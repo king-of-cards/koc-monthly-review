@@ -127,13 +127,12 @@ def test_neutral_kpis_are_never_judged():
     assert not any("Ad spend" in t for t in texts(fb) if "Ad spend" in t and ("better" in t or "worse" in t))
 
 
-def test_needs_work_is_biggest_drop_first_with_an_action_each():
+def test_needs_work_is_in_order_of_importance_with_specific_actions():
     fb = feedback(kpi("A", [100, 100, 100, 100, 90]), kpi("B", [100, 100, 100, 100, 50]),
                   kpi("C", [100, 100, 100, 100, 130], "lower", action="Check the courier."),
                   kpi("W", [100, 100, 100, 100, 150]))
-    assert [x["text"].split(" · ")[1].split()[0] for x in fb["needs_work"]] == ["B", "C", "A"]
-    assert fb["needs_work"][1]["action"] == "Check the courier."
-    assert [x["action"] for x in fb["needs_work"]] == ["", "Check the courier.", ""]   # specific or none
+    assert [x["text"].split(" · ")[1].split()[0] for x in fb["needs_work"]] == ["A", "B", "C"]   # kpis.yaml order
+    assert [x["action"] for x in fb["needs_work"]] == ["", "", "Check the courier."]   # specific or none
     assert fb["went_well"] == ["D · W went up to 150 in November, from 100 in October. That's the highest since July."]
 
 
@@ -350,3 +349,57 @@ def test_a_follow_on_list_uses_the_short_name():
                "short": "people who found us on Google and visited"}, "r": {"value": 0.16}}
     assert because({"r": {"value": 1, "base": 2}}, [e]) == \
         "Because of that, people who found us on Google and visited (16%) also fell."
+
+
+def google_and_walkins():
+    ks = [kpi("Walk-ins", [1500] * 5 + [1778, 1132], key="store_walkins"),
+          kpi("Orders", [700] * 5 + [753, 539], key="store_orders"),
+          kpi("Times our Google listing was seen", [7000] * 5 + [7489, 7016], key="store_gmb_profile_count"),
+          kpi("Google visit share", None, fmt="percent", combine="ratio", key="store_gmb_walkin_pct",
+              num=[1500] * 5 + [1772, 1126], den=[7000] * 5 + [7489, 7016])]
+    d = dept("Store Sales (POS)", *ks)
+    d["follow_on"] = [
+        {"type": "cause", "cause": "store_walkins", "effects": ["store_orders"], "action": ""},
+        {"type": "together", "cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"],
+         "action": "Refresh the Google listing photos and offers, and reply to reviews.",
+         "say": {"down": "Fewer people saw our Google listing ({value} times, down from {base}), and fewer of those "
+                         "who saw it visited a store: {e1_per100} out of 100, down from {e1_base_per100}."}}]
+    return run(d)[2]
+
+
+def test_because_of_that_only_for_cause_groups_and_together_groups_join_with_and():
+    fb = google_and_walkins()
+    work = fb["sections"]["Store Sales (POS)"]["needs_work"]
+    because = [x["text"] for x in work if "Because of that" in x["text"]]
+    assert len(because) == 1 and because[0].startswith("Walk-ins went down")
+    assert {"text": "Fewer people saw our Google listing (7,016 times, down from 7,489), and fewer of those who saw it "
+                    "visited a store: 16 out of 100, down from 24.",
+            "action": "Refresh the Google listing photos and offers, and reply to reviews."} in work
+    assert len(work) == 2                                 # four numbers, two items
+
+
+def test_a_together_group_without_its_own_wording_joins_the_sentences():
+    from koc_review.feedback.rules import Ctx, together
+    d, res, _ = run(dept("D", kpi("A", [10] * 6 + [5]), kpi("B", [20] * 6 + [10])))
+    rows = [{"k": k, "r": r} for k, r in zip(d["depts"][0]["kpis"], res["depts"][0]["kpis"])]
+    assert together(Ctx(d, res), rows[0], rows[1:], {}) == \
+        "A went down to 5 in November, from 10 in October, and b went down to 10 in November, from 20 in October."
+
+
+def test_lists_are_in_order_of_importance_with_cause_groups_first():
+    hr = dept("HR", kpi("Staff", [10] * 6 + [5], key="hr_x", headline=True))
+    hr["importance"] = 7
+    store = dept("Store Sales (POS)", kpi("Carts", [100] * 6 + [50], key="store_carts"),
+                 kpi("Walk-ins", [1500] * 6 + [1000], key="store_walkins"),
+                 kpi("Orders", [700] * 6 + [500], key="store_orders"))
+    store["importance"] = 1
+    support = dept("Customer Support", kpi("Chats", [100] * 6 + [50], key="support_chats", headline=True))
+    support["importance"] = 3
+    amazon = dept("Amazon", kpi("Amazon orders", [100] * 6 + [50], key="amazon_orders"),
+                  kpi("Delivered value", [100] * 6 + [50], key="amazon_delivered_value"))
+    amazon["importance"] = 8
+    amazon["follow_on"] = [{"type": "cause", "cause": "amazon_orders", "effects": ["amazon_delivered_value"], "action": ""}]
+    store["follow_on"] = [{"type": "cause", "cause": "store_walkins", "effects": ["store_orders"], "action": ""}]
+    fb = run(hr, amazon, store, support)[2]
+    firsts = [x["text"].split(" · ")[1].split(" went")[0] for x in fb["needs_work"]]
+    assert firsts == ["Walk-ins", "Amazon orders", "Carts", "Chats", "Staff"]

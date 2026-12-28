@@ -452,7 +452,7 @@ kpis:
 def test_follow_on_groups_and_importance_are_read_as_keys(tmp_path):
     d = cfg_from(tmp_path, FOLLOW_KPIS, "importance: 2\nfollow_on:\n- {cause: Walk-ins, effects: [orders, Sales], action: Do X.}\n")
     assert d.importance == 2
-    assert d.follow_on == [{"cause": "walkins", "effects": ["orders", "sales"], "action": "Do X."}]
+    assert d.follow_on == [{"cause": "walkins", "effects": ["orders", "sales"], "action": "Do X.", "type": "cause"}]
 
 
 @pytest.mark.parametrize("extra, err", [
@@ -461,6 +461,8 @@ def test_follow_on_groups_and_importance_are_read_as_keys(tmp_path):
     ("follow_on:\n- {cause: walkins, effects: [walkins]}\n", "listed twice"),
     ("follow_on:\n- {cause: walkins, effects: [orders]}\n- {cause: sales, effects: [orders]}\n", "listed twice"),
     ("importance: 0\n", "importance must be a whole number"),
+    ("follow_on:\n- {cause: walkins, effects: [orders], type: maybe}\n", "type must be one of cause, together"),
+    ("follow_on:\n- {cause: walkins, effects: [orders], say_down: x}\n", "say_up / say_down are for together groups"),
 ])
 def test_bad_follow_on_and_importance_are_refused(tmp_path, extra, err):
     with pytest.raises(ValueError, match=re.escape(err)):
@@ -490,8 +492,11 @@ def test_min_win_and_the_google_group(tmp_path):
         cfg_from(tmp_path, FOLLOW_KPIS.replace("measure: O}", "measure: O, min_win_pct: -1}"))
     pos = next(x for x in load_config().departments if x.name == "Store Sales (POS)")
     google = next(g for g in pos.follow_on if g["cause"] == "store_gmb_profile_count")
-    assert google == {"cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"],
-                      "action": "Refresh the Google listing photos and offers, and reply to reviews."}
+    assert {k: google[k] for k in ("cause", "effects", "action", "type")} == {
+        "cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"], "type": "together",
+        "action": "Refresh the Google listing photos and offers, and reply to reviews."}
+    assert {g["cause"] for d in load_config().departments for g in d.follow_on if g["type"] == "cause"} == \
+        {"store_walkins", "production_orders", "amazon_orders"}
     assert pos.follow_on[0]["effects"][:3] == ["store_orders", "store_sales", "store_cards_ordered"]
     banjara = pos.kpi("store_missing_banjara").notice
     assert banjara.endswith("Ask the Power BI team to add it to the KOC branch group.")
