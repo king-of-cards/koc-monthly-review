@@ -9,6 +9,7 @@ never leave this step.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -134,6 +135,11 @@ def kpi_query(k: KPI, months: list[str]) -> str:
         f"        RETURN CALCULATE({', '.join(args)})",
         ")",
     ])
+
+
+def detail_query(k: KPI, month: str) -> str:
+    """The notice's {detail} text (kpis.yaml notice_detail) for one month, with the KPI's filters and dates."""
+    return kpi_query(replace(k, measure=None, column=None, dax=k.notice_detail), [month])
 
 
 def range_query(k: KPI, start: str, end: str) -> str:
@@ -275,7 +281,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
-        "checks": [dict(c) for c in k.checks], "notice": k.notice,
+        "checks": [dict(c) for c in k.checks], "notice": k.notice, "notice_detail": None,
         **({"ratio": {"numerator": list(k.ratio.numerator), "denominator": list(k.ratio.denominator)}}
            if k.ratio else {}),
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
@@ -431,6 +437,9 @@ def fetch_department(client: PowerBIClient, ws: str, dataset_id: str, dataset_na
                 if blanked:
                     rec["warnings"].append(f"{blanked} leading 0% month(s) before the first real value "
                                            "treated as no data")
+            if k.notice_detail and rec["values"] and rec["values"][-1]:
+                rows = client.execute_query(ws, dataset_id, detail_query(k, months[-1]), dataset_name)
+                rec["notice_detail"] = str(rows[0].get("Value") or "").strip() if rows else ""
         except PowerBIError as e:
             rec["error"] = str(e)
         except Exception as e:  # noqa: BLE001 - one KPI must not stop the others
@@ -629,7 +638,8 @@ def period_label(m: str) -> str:
 
 def notices(result: dict) -> list[dict]:
     """Hidden helper KPIs with a `notice`, for the report month, when their value is above 0:
-    [{dept, key, value, text}] ({n} and {month} in the text are filled in)."""
+    [{dept, key, value, text}] ({n}, {month}, {detail} (notice_detail), {s} ("" for 1, else "s") and
+    {it} ("it" for 1, else "them") in the text are filled in)."""
     months = result["months"]
     out = []
     for d in result["departments"]:
@@ -638,8 +648,11 @@ def notices(result: dict) -> list[dict]:
                 continue
             v = k["values"][-1]
             if v:
+                one = v == 1
                 text = k["notice"].replace("{n}", fmt_value(v, k["format"])) \
-                    .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%B"))
+                    .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%B")) \
+                    .replace("{detail}", k.get("notice_detail") or "").replace(" ()", "") \
+                    .replace("{s}", "" if one else "s").replace("{it}", "it" if one else "them")
                 out.append({"dept": d["name"], "key": k["key"], "value": v, "text": text})
     return out
 

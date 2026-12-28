@@ -44,6 +44,7 @@
 #   action:       one line, why it matters / what to do: shown under a headline number when it is worse
 #   notice:       (hidden helpers) a note for Data housekeeping and verify.md when the month's value is
 #                 above 0; {n} = the value, {month} = the month ("Nov")
+#   notice_detail: text DAX for the notice's {detail} (report month only); {s} / {it} = "" / it for 1, s / them else
 #   check:        one check or a list; verify.md compares it with ours and flags a mismatch. Queried LIVE
 #                 every run, never typed in by hand:
 #                 {page, label, measure | column | dax, filter, date_column, note}  the report's card or table:
@@ -230,7 +231,7 @@ departments:
     format: percent
     direction: lower
     ratio: {numerator: logistics_rto_shipments, denominator: logistics_shipments}
-    note: "RTO shipments are a separate table ('RTO shipment'), not a value in MASTER."
+    note: "Returns ('RTO shipment') matched to the month's MASTER shipments by LR number."
   - name: Shipping cost per shipment
     key: logistics_cost_per_shipment
     tip: Courier charges divided by shipments, domestic and international together.
@@ -281,18 +282,40 @@ departments:
     verified: true                            # Nov 2026: 88,393
   - name: Returned shipments
     key: logistics_rto_shipments
-    column: {table: RTO shipment, agg: count_rows}
-    # By MASTER[Booking date], the page's slicer, like the RTO card: it reaches 'RTO shipment' through the
-    # booking-date relationship, so a return counts only if MASTER has a shipment booked that day (Nov 2026:
-    # 3 returns by their own booking date; the one booked on 4 Nov drops out, as on the card: 2).
+    # Returns of the month's shipments: 'RTO shipment' rows whose LR number is among the LR numbers of
+    # MASTER shipments booked in the month (Nov 2026: 2 of the 73, LR ...5761 booked 10 Nov and ...4480
+    # booked 17 Nov). A return with no LR, or one not in MASTER, can't be matched: see the helper below.
+    # Not the RTO card: it reaches 'RTO shipment' through the MASTER[Booking date] -> 'RTO shipment'[Booking
+    # date] relationship, so it counts by whether MASTER has a booking on the return's own booking date.
+    dax: >-
+      IF(COUNTROWS(MASTER) > 0, 0 + COUNTROWS(FILTER(ALLNOBLANKROW('RTO shipment'),
+      LEN('RTO shipment'[LR number]) > 0 && 'RTO shipment'[LR number] IN VALUES(MASTER[LR number]))))
     date_column: "MASTER[Booking date]"
     date_guessed: false
     hidden: true
-    read_at: "the RTO card on Page 1"
     check:
-      label: "Recount: 'RTO shipment' rows booked on a day that has MASTER bookings in the month"
-      dax: "COUNTROWS(FILTER(ALL('RTO shipment'), 'RTO shipment'[Booking date] IN VALUES(MASTER[Booking date])))"
-      note: "Spells out the card's date logic instead of relying on the relationship. Nov 2026: 2; by the returns' own booking date it would be 3."
+      label: "Recount: LR numbers in both 'RTO shipment' and the month's MASTER bookings"
+      dax: >-
+        IF(COUNTROWS(MASTER) > 0, 0 + COUNTROWS(INTERSECT(
+        SELECTCOLUMNS(FILTER(ALLNOBLANKROW('RTO shipment'), LEN('RTO shipment'[LR number]) > 0), "LR", 'RTO shipment'[LR number]),
+        SELECTCOLUMNS(MASTER, "LR", MASTER[LR number]))))
+      note: "Matches the LR numbers as two lists instead of filtering one table by the other."
+  - name: Returns not in the shipment log
+    key: logistics_rto_not_in_master
+    # Returns booked in the month (by their own booking date) with no LR number, or an LR number that
+    # is in no MASTER row at all (Nov 2026: 1, LR ...0854 booked 4 Nov).
+    dax: >-
+      0 + COUNTROWS(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))))
+    date_column: "RTO shipment[Booking date]"
+    date_guessed: false
+    hidden: true
+    notice: "{n} returned parcel{s} not found in the shipment log ({detail}). Add {it} to MASTER."
+    notice_detail: >-
+      CONCATENATEX(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))),
+      IF(LEN('RTO shipment'[LR number]) = 0, "no LR number", "LR …" & RIGHT('RTO shipment'[LR number], 4))
+      & " booked " & FORMAT('RTO shipment'[Booking date], "d mmm"), ", ", 'RTO shipment'[Booking date], ASC)
   - name: Shipping cost
     key: logistics_shipping_cost
     column: {table: MASTER, column: Amount, agg: sum}

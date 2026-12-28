@@ -556,16 +556,6 @@
       "source": "HR Main Dashboard / Retention rate table, Nov row (On Notice Period)",
       "read_on": "2026-12-28",
       "query_sha": "6b332649c9b6"
-    },
-    {
-      "kpi": "logistics_rto_shipments",
-      "dept": "Logistics",
-      "name": "Returned shipments",
-      "period": "2026-11",
-      "value": 2.0,
-      "source": "Page 1 / RTO card (MASTER Booking date 1-30 Nov 2026, other slicers default)",
-      "read_on": "2026-12-28",
-      "query_sha": "aff91355c6af"
     }
   ]
 }
