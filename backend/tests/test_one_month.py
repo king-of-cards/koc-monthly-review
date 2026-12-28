@@ -3,7 +3,7 @@ the snapshot grace rule, and notes from hidden helper numbers."""
 from datetime import date
 
 from koc_review.config import KPI, ColumnSource, Department, Filter, load_config
-from koc_review.powerbi.fetch import (_kpi_record, cross_checks, fetch_department, filter_dax, kpi_query,
+from koc_review.powerbi.fetch import (_kpi_record, cross_checks, detail_query, fetch_department, filter_dax, kpi_query,
                                       notices, period_label, range_query, snapshot_too_late,
                                       to_verify_markdown)
 
@@ -124,6 +124,47 @@ def test_notice_shown_only_when_above_zero():
     assert "## Notes" in to_verify_markdown(result) and "Its 4 missing orders from November" in to_verify_markdown(result)
     rec["values"] = [1, 0]
     assert notices(result) == [] and "(Nov:" not in to_verify_markdown(result)
+
+
+def test_notice_detail_and_plurals():
+    text = "{n} returned parcel{s} not found in the shipment log ({detail}). Add {it} to MASTER."
+    rec = _rec("missing", [0, 1], hidden=True, notice=text)
+    result = {"months": ["2026-10", "2026-11"], "end": "2026-11", "departments": [{
+        "name": "KOC Logistics", "report": "KOC Logistics", "breakdowns": [], "segments": [], "error": None,
+        "kpis": [rec]}]}
+    rec["notice_detail"] = "LR …0854 booked 4 Nov"
+    assert notices(result)[0]["text"] == \
+        "1 returned parcel not found in the shipment log (LR …0854 booked 4 Nov). Add it to MASTER."
+    rec["values"], rec["notice_detail"] = [0, 2], "LR …0854 booked 4 Nov, no LR number booked 9 Nov"
+    assert notices(result)[0]["text"] == ("2 returned parcels not found in the shipment log "
+                                          "(LR …0854 booked 4 Nov, no LR number booked 9 Nov). Add them to MASTER.")
+    rec["notice_detail"] = None                     # the detail query failed or was empty: no empty brackets
+    assert notices(result)[0]["text"] == "2 returned parcels not found in the shipment log. Add them to MASTER."
+
+
+def test_returned_shipments_match_by_lr_number():
+    lg = next(d for d in load_config().departments if d.name == "Logistics")
+    rto = lg.kpi("logistics_rto_shipments")
+    assert rto.date_column == "MASTER[Booking date]" and "[LR number] IN VALUES(MASTER[LR number])" in rto.dax
+    assert "ALLNOBLANKROW" in rto.dax and "LEN('RTO shipment'[LR number]) > 0" in rto.dax   # no blank-LR matches
+    (c,) = rto.checks
+    assert "INTERSECT" in c["dax"] and "Booking date" not in c["dax"]       # LR recount, not the date logic
+    assert not rto.read_at                                                  # no card shows this count
+    miss = lg.kpi("logistics_rto_not_in_master")
+    assert miss.hidden and miss.date_column == "RTO shipment[Booking date]"
+    assert "{detail}" in miss.notice and "Add {it} to MASTER" in miss.notice
+    q = detail_query(miss, "2026-11")
+    assert "CONCATENATEX" in q and 'RIGHT(\'RTO shipment\'[LR number], 4)' in q
+    assert "'RTO shipment'[Booking date] >= __start" in q and "{2026, 11}" in q
+
+
+def test_notice_detail_needs_a_detail_placeholder():
+    import pytest
+    from koc_review.config import _kpi
+    k = {"name": "x", "dax": "1", "date_column": "T[D]", "hidden": True, "notice": "{n} things", "notice_detail": '"a"'}
+    with pytest.raises(ValueError, match="notice_detail"):
+        _kpi(k, {"name": "D"}, {}, 10)
+    assert _kpi(k | {"notice": "{n} things ({detail})"}, {"name": "D"}, {}, 10).notice_detail == '"a"'
 
 
 def test_banjara_hills_and_whatsapp_are_configured():

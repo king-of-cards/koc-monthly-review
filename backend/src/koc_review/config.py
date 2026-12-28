@@ -124,6 +124,7 @@ class KPI:
     headline: bool = False                  # one of the department's 3-5 headline numbers on the dashboard
     action: str = ""                        # why it matters / what to do, shown when it got worse
     notice: str = ""                        # hidden helper: a note shown when its month value is above 0
+    notice_detail: str = ""                 # text DAX for the notice's {detail} (the report month only)
     checks: list[dict] = field(default_factory=list)   # verify.md cross-checks (see `check` in kpis.yaml)
     note: str = ""
     no_second_source: str = ""              # searched for a second source and found none: what was looked at
@@ -361,7 +362,7 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         alternative_to=k.get("alternative_to", ""), note=k.get("note", ""),
         settle_months=k.get("settle_months", 0), priority=bool(k.get("priority", False)),
         headline=bool(k.get("headline", False)), action=str(k.get("action") or ""),
-        notice=str(k.get("notice") or ""),
+        notice=str(k.get("notice") or ""), notice_detail=str(k.get("notice_detail") or ""),
         checks=_checks(k.get("check")),
         no_second_source=str(k.get("no_second_source") or ""), read_at=str(k.get("read_at") or ""),
         say={kind: str(k[f"say_{kind}"]).strip() for kind in TEMPLATE_KINDS if k.get(f"say_{kind}")},
@@ -410,6 +411,8 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         raise ValueError(f"{where}: a hidden KPI can't be a headline number")
     if kpi.notice and not kpi.hidden:
         raise ValueError(f"{where}: notice is for hidden helper KPIs")
+    if kpi.notice_detail and "{detail}" not in kpi.notice:
+        raise ValueError(f"{where}: notice_detail needs a notice with {{detail}}")
     for c in kpi.checks:
         if not isinstance(c, dict) or not c.get("label"):
             raise ValueError(f"{where}: check needs a label")
