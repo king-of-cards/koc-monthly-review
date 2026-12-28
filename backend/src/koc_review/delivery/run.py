@@ -275,7 +275,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("%d of %d numbers match Power BI (confirmed independently)", n_ok, n_all)
         rr.confirm_file = write_confirm_xlsx(data, out_dir, config)
         log.info("Numbers to confirm: %s", rr.confirm_file)
-        rr.reading_list = write_reading_list(data, out_dir, config)
+        from ..powerbi.readings import load_readings
+        rr.reading_list = write_reading_list(data, out_dir, config, load_readings())
         log.info("Reading list for hand checks: %s", rr.reading_list)
         sf = result.get("so_far")
         page_so_far = so_far_page(sf, data) if isinstance(sf, dict) else None

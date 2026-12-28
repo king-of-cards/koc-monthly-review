@@ -148,3 +148,19 @@ def test_checks_add_refuses_a_reading_that_disagrees(cli_env, capsys):
                      "--file", str(cli_env)]) == 2
     assert cli.main(["checks", "add", "--kpi", "store_budget_won", "--month", "Nov", "--value", "1",
                      "--source", "x", "--file", str(cli_env)]) == 2
+
+
+def test_checks_add_records_the_day_it_was_read_and_its_help_prints(cli_env, capsys):
+    rc = cli.main(["checks", "add", "--kpi", "store_budget_won", "--month", "2026-11", "--value", "8.08e6",
+                   "--source", "Main Dashboard / card", "--read-on", "2026-12-26", "--file", str(cli_env)])
+    assert rc == 0 and "within" in capsys.readouterr().out          # a rounded card within ±0.5%
+    (r,) = load_readings(cli_env)
+    assert r["read_on"] == "2026-12-26"
+    assert cli.main(["checks", "add", "--kpi", "store_budget_won", "--month", "2026-11", "--value", "8082080",
+                     "--source", "x", "--read-on", "26 Dec", "--file", str(cli_env)]) == 2
+    assert cli.main(["checks", "add", "--kpi", "store_budget_won", "--month", "2026-11", "--value", "8082080",
+                     "--source", "x", "--read-on", "2999-01-01", "--file", str(cli_env)]) == 2
+    with pytest.raises(SystemExit):
+        cli.main(["checks", "add", "--help"])
+    out = capsys.readouterr().out
+    assert "a % as a fraction" in out and "option_strings" not in out

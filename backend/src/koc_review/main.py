@@ -13,6 +13,7 @@
   python -m koc_review discover         reports, pages, measures -> output/discovery/
   python -m koc_review fetch --months 25 --end 2026-11   monthly KPI values -> output/fetch/
   python -m koc_review checks add --kpi <key> --month YYYY-MM --value <n> --source "<page / card>"
+        [--read-on YYYY-MM-DD] [--tolerance-pct P] [--force]
                                         save a hand reading off the Power BI report: the number shows ✓
   python -m koc_review checks list      the saved hand readings and whether each still counts
 
@@ -300,6 +301,17 @@ def cmd_checks(args) -> int:
     if not re.match(r"^\d{4}-\d{2}$", args.month):
         print("--month must be YYYY-MM", file=sys.stderr)
         return 2
+    read_on = None
+    if args.read_on:
+        from datetime import date
+        try:
+            read_on = date.fromisoformat(args.read_on)
+        except ValueError:
+            print("--read-on must be YYYY-MM-DD", file=sys.stderr)
+            return 2
+        if read_on > date.today():
+            print("--read-on can't be in the future", file=sys.stderr)
+            return 2
     try:
         d, k = find_kpi(cfg, args.kpi)
     except ValueError as e:
@@ -318,7 +330,8 @@ def cmd_checks(args) -> int:
     else:
         print(f"No fetched value for {k.name} in {args.month} to compare with: saved as read.")
     try:
-        r = add_reading(cfg, k.key, args.month, args.value, args.source, path=path, tolerance_pct=args.tolerance_pct)
+        r = add_reading(cfg, k.key, args.month, args.value, args.source, path=path, tolerance_pct=args.tolerance_pct,
+                        today=read_on)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
@@ -375,10 +388,11 @@ def main(argv: list[str] | None = None) -> int:
     ca = cks.add_parser("add", help="save a hand reading: --kpi KEY --month YYYY-MM --value N --source TEXT")
     ca.add_argument("--kpi", required=True, help="the KPI key in kpis.yaml (e.g. store_orders)")
     ca.add_argument("--month", required=True, help="the month the report page was set to, YYYY-MM")
-    ca.add_argument("--value", required=True, type=float, help="the number on the card (a % as a fraction: 0.672)")
+    ca.add_argument("--value", required=True, type=float, help="the number on the card (a %% as a fraction: 0.672)")
     ca.add_argument("--source", required=True, help='where it was read, e.g. "Over view / Orders (monthly table)"')
     ca.add_argument("--tolerance-pct", type=float, default=0, help="the card is rounded: allow this %% gap")
     ca.add_argument("--force", action="store_true", help="save even if it disagrees with our fetched number")
+    ca.add_argument("--read-on", help="the day it was read, YYYY-MM-DD (default: today)")
     ca.add_argument("--file", help=argparse.SUPPRESS)
     ca.set_defaults(fn=cmd_checks)
     cl = cks.add_parser("list", help="the saved readings and whether each still counts")

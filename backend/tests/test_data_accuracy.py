@@ -228,15 +228,39 @@ def test_reading_list_groups_by_report_and_page_and_lists_no_data_apart(tmp_path
         {"key": "gmb_count", "format": "number", "values": [1, 7016], "checked": False, "why": "no second source"},
         {"key": "walkins", "format": "number", "values": [1, 1132], "checked": True},
         {"key": "carts", "format": "number", "values": [None, None], "checked": False, "why": "no Nov value"},
-        {"key": "rate", "format": "percent", "values": [0.1, 0.2], "checked": False, "why": "worked out from Helper"}]}]}
-    md = reading_list_markdown(data, cfg)
+        {"key": "rate", "format": "percent", "values": [0.1, 0.2], "checked": False, "why": "worked out from Helper",
+         "num": [5, 226], "den": [50, 1130], "num_format": "number"}]}]}
+    md = reading_list_markdown(data, cfg, readings=[{"kpi": "gmb_count", "period": "2026-11", "value": 7000,
+                                                      "read_on": "2026-12-26", "source": "GMB / total"}])
     assert "# Reading list for hand checks — November 2026" in md and "2 numbers still ⚠" in md
     assert md.index("## Shop report") < md.index("### Page: GMB")
-    assert "| `gmb_count` | Profile count | 7,016 | the GMB page's total | D[Date]: 1 Nov 2026 to 30 Nov 2026 | no second source |" in md
-    assert "| `helper` | ↳ Helper (part) |  | the card or table showing measure [H] |" in md
+    entry = md[md.index("#### `gmb_count` · Profile count"):md.index("#### `rate`")]
+    assert "- **Our November 2026 value:** 7,016" in entry
+    assert "- **Read:** the GMB page's total" in entry
+    assert "- **Slicers:** D[Date]: 1 Nov 2026 to 30 Nov 2026; all other slicers at their default" in entry
+    assert "- **Why it is ⚠:** no second source" in entry
+    assert "- **Reading already saved:** 7,000 read 2026-12-26 (GMB / total)" in entry
+    assert ('python -m koc_review checks add --kpi gmb_count --month 2026-11 --value <n> --source '
+            '"GMB / GMB page\'s total (1 Nov 2026 to 30 Nov 2026, other slicers default)"') in entry
+    rate = md[md.index("#### `rate`"):md.index("#### `helper`")]
+    assert "turns ✓ once they are ✓" in rate and "checks add" not in rate      # a ratio: read its parts
+    helper = md[md.index("#### `helper` · Helper (part of Rate)"):]
+    assert "- **Our November 2026 value:** 226" in helper                       # from the ratio's numerator
+    assert "the card or table showing measure [H]" in helper and "--kpi helper" in helper
+    assert '--kpi helper --month 2026-11 --value <n> --source "GMB / measure [H]' in helper   # the ratio's page
     assert "`walkins`" not in md                                   # ✓ already
     assert "## No November 2026 data: nothing to read" in md and "- Shop report / Carts: Carts (`carts`)" in md
     assert "python -m koc_review checks add --kpi <key> --month 2026-11" in md
+
+
+def test_reading_list_says_when_a_reading_alone_will_not_confirm():
+    from koc_review.config import KPI
+    from koc_review.delivery.reading_list import blocker
+    k = KPI(name="X", key="x", measure="M")
+    assert "second source disagrees: ask the Store head" in blocker(
+        k, 'differs from a second Power BI source, "Y" (2)', "the Store head")
+    assert "marked To confirm" in blocker(KPI(name="X", key="x", measure="M", confirm=True), "to confirm: ...", "")
+    assert blocker(k, "no second source in Power BI: ...", "HR head") == ""
 
 
 def test_a_headline_with_no_data_is_not_a_headline_in_the_email():
