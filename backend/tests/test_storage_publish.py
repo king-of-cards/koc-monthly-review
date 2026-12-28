@@ -132,6 +132,14 @@ def test_backend_switch_defaults_to_sqlite(tmp_path):
     m.close()
 
 
+def test_mysql_db_is_an_alias_for_mysql_database():
+    env = {k: v for k, v in MYSQL_ENV.items() if k != "MYSQL_DATABASE"}
+    assert DB.mysql_settings(env | {"MYSQL_DB": "reports"}).database == "reports"
+    assert DB.mysql_settings(env | {"MYSQL_DB": "reports", "MYSQL_DATABASE": "main"}).database == "main"
+    assert DB.mysql_settings(env).database == "koc_review"
+    assert DB.mysql_settings(env | {"MYSQL_USER": "admin"}).label.startswith("MySQL admin@")
+
+
 def test_mysql_settings_missing_and_never_show_the_password(tmp_path):
     with pytest.raises(DB.DatabaseError) as e:
         DB.open_database({"DB_BACKEND": "mysql", "MYSQL_PASSWORD": SECRET_PW})

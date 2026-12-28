@@ -245,7 +245,10 @@ MYSQL_SSL=true
 # MYSQL_SSL_CA=/home/koc/rds-global-bundle.pem   (https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem)
 ```
 
-The password is never written to a log, the console or the database (every log line is scrubbed).
+`MYSQL_DB` works as another name for `MYSQL_DATABASE`. `MYSQL_USER` can also be the RDS master user
+(e.g. `admin`) instead of the `koc_review` user from step c: simpler, but that user can change every
+database on the instance, so a dedicated user is safer. The password is never written to a log, the
+console or the database (every log line is scrubbed).
 
 **e. Check the connection:**
 

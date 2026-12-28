@@ -351,7 +351,8 @@ def mysql_settings(env: dict) -> MySQLSettings:
     if not port.isdigit():
         raise DatabaseError(f"MYSQL_PORT={port!r} in .env is not a number")
     return MySQLSettings(host=env.get("MYSQL_HOST", ""), port=int(port),
-                         database=env.get("MYSQL_DATABASE") or "koc_review", user=env.get("MYSQL_USER", ""),
+                         database=env.get("MYSQL_DATABASE") or env.get("MYSQL_DB") or "koc_review",  # MYSQL_DB: alias
+                         user=env.get("MYSQL_USER", ""),
                          password=env.get("MYSQL_PASSWORD", ""), ssl=env_flag(env, "MYSQL_SSL", True),
                          ssl_ca=env.get("MYSQL_SSL_CA", ""))
 
