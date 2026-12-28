@@ -282,10 +282,17 @@ departments:
   - name: Returned shipments
     key: logistics_rto_shipments
     column: {table: RTO shipment, agg: count_rows}
-    date_column: "RTO shipment[Booking date]"
+    # By MASTER[Booking date], the page's slicer, like the RTO card: it reaches 'RTO shipment' through the
+    # booking-date relationship, so a return counts only if MASTER has a shipment booked that day (Nov 2026:
+    # 3 returns by their own booking date; the one booked on 4 Nov drops out, as on the card: 2).
+    date_column: "MASTER[Booking date]"
+    date_guessed: false
     hidden: true
-    no_second_source: "returns are only in the 'RTO shipment' table (MASTER and the courier tables have no return status); distinct LR numbers and order IDs in it give the same count, but from the same rows"
-    read_at: "a count of 'RTO shipment' rows (no card on Page 1)"
+    read_at: "the RTO card on Page 1"
+    check:
+      label: "Recount: 'RTO shipment' rows booked on a day that has MASTER bookings in the month"
+      dax: "COUNTROWS(FILTER(ALL('RTO shipment'), 'RTO shipment'[Booking date] IN VALUES(MASTER[Booking date])))"
+      note: "Spells out the card's date logic instead of relying on the relationship. Nov 2026: 2; by the returns' own booking date it would be 3."
   - name: Shipping cost
     key: logistics_shipping_cost
     column: {table: MASTER, column: Amount, agg: sum}
