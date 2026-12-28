@@ -187,8 +187,8 @@ MISMATCH there and in the run log.
 - A root cause and the drops it explains are one item (`follow_on` in kpis.yaml): "Fewer people visited
   our stores: … Because of that, orders (539), store sales (₹84.7 L) … also fell." with one action.
 - No general action: a number without a specific `action` gets none.
-- Data to fix says what is still open and the fix (`say_open`, `fix`): "46 orders are still missing from
-  POS (62 in October). Add them in POS." Cancelled orders are information in the details.
+- Data to fix names who fixes each item and what to do (`fix_owner`, `fix_todo`): "Store managers: add the
+  46 orders missing from the billing system (62 in October)." Cancelled orders are information in the details.
 - The AI must copy the card's high / low / run sentences word for word (`card_context`) and write money
   shares as "out of every ₹100"; the wording check rejects anything else, and a general "what changed".
 - No comparison: the summary goes stores, sales calls, support, logistics, production, social media, HR,
@@ -196,6 +196,19 @@ MISMATCH there and in the run log.
 - A follow-on sentence names three effects, then "(N more in details)"; the two Google numbers are one
   item. Wins need a minimum change (`min_win_pct` / `min_win_units`): 3 → 1 is not listed. Numbers to
   confirm are on their ⚠ Not confirmed badge, not under Data to fix.
+
+### Friendly cards (from `feature/friendly-cards`)
+
+- Every card, in order: the name, what happened in plain words (green / grey / red), the number with its
+  unit ("6.9 out of every 100 staff"), what it counts (`meaning`), the comparison in words ("October:
+  6.3 days · almost 1 day faster", `diff_up` / `diff_down`), the last 6 months, "💡 Why it matters"
+  (`why`, required for headline numbers), "What to do" only when worse, and a closed "How is this
+  counted?" with the period, source and check.
+- No technical words (KPI, RTO, GMB, conv, Stw, db, POS, measure, metric, baseline) on the page, email or
+  PDF outside "How is this counted?" (`tests/test_friendly_cards.py`); see docs/KPI_NAMES.md.
+- ⚠ Not yet confirmed says who is asked (`confirm_owner`, `confirm_question`); a Help page (sidebar) in
+  8 lines; the PDF is the short version for management (no details, store branch and staff tables as an
+  appendix).
 
 ### History schema 3
 
@@ -235,7 +248,7 @@ for a full example.
 - [x] Power BI auth + discovery + fetch (read-only)
 - [x] Analysis for any period (comparison month, Better / About the same / Worse, rising / falling, 6-month high / low, settling)
 - [x] 34 KPIs verified against Power BI by hand
-- [x] Store Sales (POS) insights: branches, staff, lead sources, Google listing, follow-ups, housekeeping
+- [x] Store Sales insights: branches, staff, lead sources, Google listing, follow-ups, housekeeping
 - [x] Rule-based feedback; AI feedback (claude / gemini / ollama) with a number guard rail and fallback
 - [x] History (SQLite + JSON snapshots), management + admin emails, `run` command with lock and log
 - [x] Deployment + operations docs (cron on the 3rd at 09:00 IST, Windows Task Scheduler)

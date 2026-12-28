@@ -30,7 +30,7 @@ def cfg_from(tmp_path, kpis: str, extra: str = ""):
 def test_real_config_shape():
     cfg = load_config()
     assert [d.name for d in cfg.departments] == [
-        "Amazon", "Logistics", "Production Workflow", "Store Sales (POS)",
+        "Amazon", "Logistics", "Production Workflow", "Store Sales",
         "Customer Support", "Sales Calls", "Social Media Ads", "HR"]
     assert sum(len(d.pages) for d in cfg.departments) == 31
     keys = [k.key for d in cfg.departments for k in d.kpis] + [s.key for d in cfg.departments for s in d.segments]
@@ -45,7 +45,7 @@ def test_prototype_kpis_come_first():
     first = {d.name: [k.name for k in d.kpis if not k.hidden][:3] for d in load_config().departments}
     assert first["Logistics"] == ["Shipments", "Average delivery time", "Shipments returned %"]
     assert first["Production Workflow"] == ["Orders received", "Jobs completed", "Jobs still in progress"]
-    assert first["Store Sales (POS)"] == ["Walk-ins", "Customers who ordered", "Conversion rate"]
+    assert first["Store Sales"] == ["Walk-ins", "Customers who ordered", "Conversion rate"]
     assert first["Sales Calls"] == ["Calls", "Calls answered %", "Missed calls"]
     assert first["Social Media Ads"] == ["Ad spend", "Leads (messages)", "Cost per lead"]
     assert first["HR"] == ["Active employees", "Staff leaving %", "Attendance %"]
@@ -187,7 +187,7 @@ def test_confirm_source_error_and_housekeeping_are_never_judged(tmp_path):
         - {name: B, page: P, measure: N, source_error: "measure is broken"}
         - {name: C, page: P, measure: O}
         - {name: A2, measure: M2, hidden: true, alternative_to: A}
-        - {name: Fix me, page: P, measure: H, housekeeping: true}
+        - {name: Fix me, page: P, measure: H, housekeeping: true, fix_owner: Store managers}
         """)
     a, b, c, a2, h = d.kpis
     assert (a.judged, b.judged, c.judged, a2.judged, h.judged) == (False, False, True, False, False)
@@ -207,7 +207,7 @@ def test_nov_2026_verification_against_power_bi():
         # jobs completed / in progress / cancelled now count status as of the month's end, which no
         # Power BI card shows (the cards use today's status), so they are no longer verified
         "Production Workflow": ["production_orders"],
-        "Store Sales (POS)": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered",
+        "Store Sales": ["store_sales", "store_orders", "store_aov", "store_walkins", "store_customers_ordered",
                               "store_cards_ordered", "store_wa_sent", "store_wa_delivered_pct", "store_wa_buyers",
                               "store_wa_sales", "store_orders_missing_in_pos", "store_missing_with_reason",
                               "store_missing_awaiting_reason", "store_orders_to_add", "store_cancelled_orders"],
@@ -227,13 +227,13 @@ def test_nov_2026_verification_against_power_bi():
     assert len(all_verified) == 40
     cb = cfg["Sales Calls"].kpi("calls_callback_pct")          # hidden until confirmed (over 100%)
     assert cb.hidden and cb.unavailable and "over 100%" in cb.note and cb.ratio is None
-    still = {"Store Sales (POS)": ["store_bitespeed_enquiries"],
+    still = {"Store Sales": ["store_bitespeed_enquiries"],
              "Production Workflow": ["production_order_delay_days", "production_matter_pending"]}
     for dept, keys in still.items():
         for key in keys:
             k = cfg[dept].kpi(key)
             assert k.confirm and not k.verified and not k.judged, (dept, key)
-    pos = cfg["Store Sales (POS)"]
+    pos = cfg["Store Sales"]
     assert pos.kpi("store_sales").column.table == "spin_interaction_outcome"
     assert all("grand_total" not in str(k.column) for k in pos.kpis)
     assert all("grand_total" not in str(b.column) for b in pos.breakdowns)
@@ -263,8 +263,8 @@ def test_nov_2026_verification_against_power_bi():
 
 
 def test_store_sales_blocks_segments_and_privacy():
-    pos = load_config().department("Store Sales (POS)") if hasattr(load_config(), "department") else \
-        next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = load_config().department("Store Sales") if hasattr(load_config(), "department") else \
+        next(d for d in load_config().departments if d.name == "Store Sales")
     blocks = list(dict.fromkeys(k.block for k in pos.kpis if not k.hidden))
     for b in ("Footfall & conversion", "Sales value", "Google listing", "Follow-ups", "Data housekeeping"):
         assert b in blocks, b
@@ -345,7 +345,7 @@ def test_verified_rules(tmp_path):
 
 
 def test_store_fixes_cards_ordered_whatsapp_buyers_and_bitespeed_reasons():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
     cards = pos.kpi("store_cards_ordered")
     assert cards.name == "Cards ordered" and cards.measure == "Converted Quantity (Stw)"
     assert cards.verified and cards.judged and not cards.confirm
@@ -402,8 +402,8 @@ def test_a_check_against_another_kpi_resolves_its_name_to_the_key(tmp_path):
 
 
 def test_alert_report_cards_use_backend_created_date_and_the_koc_branch_group():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
-    names = {"store_orders_missing_in_pos": ("Orders missing in POS", 46),
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
+    names = {"store_orders_missing_in_pos": ("Orders missing from the billing system", 46),
              "store_missing_with_reason": ("Missing orders with reason given", 38),
              "store_missing_awaiting_reason": ("Missing orders awaiting reason", 8),
              "store_orders_to_add": ("Orders still to be added", 0)}
@@ -470,7 +470,7 @@ def test_bad_follow_on_and_importance_are_refused(tmp_path, extra, err):
 
 
 def test_the_store_groups_walk_ins_with_what_follows_from_them():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
     g = pos.follow_on[0]
     assert g["cause"] == "store_walkins" and pos.importance == 1
     assert {"store_orders", "store_customers_ordered", "store_sales", "store_cards_ordered", "store_printing_sales",
@@ -490,7 +490,7 @@ def test_min_win_and_the_google_group(tmp_path):
     assert (o.min_win_pct, o.min_win_units) == (25.0, 2.0) and d.kpi("walkins").min_win_units is None
     with pytest.raises(ValueError, match="can't be negative"):
         cfg_from(tmp_path, FOLLOW_KPIS.replace("measure: O}", "measure: O, min_win_pct: -1}"))
-    pos = next(x for x in load_config().departments if x.name == "Store Sales (POS)")
+    pos = next(x for x in load_config().departments if x.name == "Store Sales")
     google = next(g for g in pos.follow_on if g["cause"] == "store_gmb_profile_count")
     assert {k: google[k] for k in ("cause", "effects", "action", "type")} == {
         "cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"], "type": "together",
@@ -499,4 +499,5 @@ def test_min_win_and_the_google_group(tmp_path):
         {"store_walkins", "production_orders", "amazon_orders"}
     assert pos.follow_on[0]["effects"][:3] == ["store_orders", "store_sales", "store_cards_ordered"]
     banjara = pos.kpi("store_missing_banjara").notice
-    assert banjara.endswith("Ask the Power BI team to add it to the KOC branch group.")
+    assert banjara.startswith("add Banjara Hills Hyderabad to the KOC branch group")
+    assert pos.kpi("store_missing_banjara").fix_owner == "Power BI team"

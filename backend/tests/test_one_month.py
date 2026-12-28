@@ -117,10 +117,10 @@ def test_notice_shown_only_when_above_zero():
     text = "Banjara Hills Hyderabad is not in the KOC branch group. Its {n} missing orders from {month} are not counted."
     rec = _rec("banjara", [1, 4], hidden=True, notice=text)
     result = {"months": ["2026-10", "2026-11"], "end": "2026-11", "departments": [{
-        "name": "Store Sales (POS)", "report": "POS", "breakdowns": [], "segments": [], "error": None,
+        "name": "Store Sales", "report": "POS", "breakdowns": [], "segments": [], "error": None,
         "kpis": [rec]}]}
     (n,) = notices(result)
-    assert n["text"].endswith("Its 4 missing orders from November are not counted.") and n["dept"] == "Store Sales (POS)"
+    assert n["text"].endswith("Its 4 missing orders from November are not counted.") and n["dept"] == "Store Sales"
     assert "## Notes" in to_verify_markdown(result) and "Its 4 missing orders from November" in to_verify_markdown(result)
     rec["values"] = [1, 0]
     assert notices(result) == [] and "(Nov:" not in to_verify_markdown(result)
@@ -152,7 +152,7 @@ def test_returned_shipments_match_by_lr_number():
     assert not rto.read_at                                                  # no card shows this count
     miss = lg.kpi("logistics_rto_not_in_master")
     assert miss.hidden and miss.date_column == "RTO shipment[Booking date]"
-    assert "{detail}" in miss.notice and "Add {it} to MASTER" in miss.notice
+    assert "{detail}" in miss.notice and "to the shipment sheet" in miss.notice and miss.fix_owner == "Logistics team"
     q = detail_query(miss, "2026-11")
     assert "CONCATENATEX" in q and 'RIGHT(\'RTO shipment\'[LR number], 4)' in q
     assert "'RTO shipment'[Booking date] >= __start" in q and "{2026, 11}" in q
@@ -161,14 +161,14 @@ def test_returned_shipments_match_by_lr_number():
 def test_notice_detail_needs_a_detail_placeholder():
     import pytest
     from koc_review.config import _kpi
-    k = {"name": "x", "dax": "1", "date_column": "T[D]", "hidden": True, "notice": "{n} things", "notice_detail": '"a"'}
+    k = {"name": "x", "dax": "1", "date_column": "T[D]", "hidden": True, "notice": "{n} things", "notice_detail": '"a"', "fix_owner": "Logistics team"}
     with pytest.raises(ValueError, match="notice_detail"):
         _kpi(k, {"name": "D"}, {}, 10)
     assert _kpi(k | {"notice": "{n} things ({detail})"}, {"name": "D"}, {}, 10).notice_detail == '"a"'
 
 
 def test_banjara_hills_and_whatsapp_are_configured():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
     b = pos.kpi("store_missing_banjara")
     assert b.hidden and "{n}" in b.notice and "Banjara Hills" in b.notice
     sales = pos.kpi("store_wa_sales")

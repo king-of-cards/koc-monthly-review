@@ -20,7 +20,7 @@ def test_config_reports_are_the_8_power_bi_reports():
         "Amazon": "Amazon order shipment details",
         "Logistics": "KOC Logistics",
         "Production Workflow": "KOC Work flow Dashboard",
-        "Store Sales (POS)": "KOC POS Analytics Dashboard (Beta)",
+        "Store Sales": "KOC POS Analytics Dashboard (Beta)",
         "Customer Support": "KOC customer support",
         "Sales Calls": "KOC Callyzer Analytics",
         "Social Media Ads": "Social media ads report",

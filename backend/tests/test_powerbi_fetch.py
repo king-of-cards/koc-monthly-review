@@ -465,7 +465,7 @@ def test_a_check_against_another_kpi_compares_the_last_3_months():
             k("cards", "Cards ordered", [1, 100, 98, 133139], [
                 {"kpi": "qdb", "label": "Quantity db", "tolerance_pct": 0, "note": "gap note"},
                 {"kpi": "qdb", "label": "Quantity db (2%)", "tolerance_pct": 2}]),
-            k("qdb", "Cards on POS orders", [5, 100, 100, 156372])]}]}
+            k("qdb", "Cards on billed orders", [5, 100, 100, 156372])]}]}
     got = {(c["label"], c["month"]): c["result"] for c in cross_checks(result)}
     assert ("Quantity db", "2026-08") not in got                       # last 3 months only
     assert got[("Quantity db", "2026-09")] == "match"

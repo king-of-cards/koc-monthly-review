@@ -113,7 +113,7 @@ def cli_env(tmp_path, monkeypatch):
     fetch_dir = tmp_path / "out" / "fetch"
     fetch_dir.mkdir(parents=True)
     (fetch_dir / "2026-11.json").write_text(json.dumps({"months": ["2026-10", "2026-11"], "departments": [
-        {"name": "Store Sales (POS)", "kpis": [{"key": "store_budget_won", "format": "currency",
+        {"name": "Store Sales", "kpis": [{"key": "store_budget_won", "format": "currency",
                                                 "values": [7000000, 8082080]}]}]}), encoding="utf-8")
     monkeypatch.setattr(cli, "OUTPUT_DIR", tmp_path / "out")
     return tmp_path / "readings.json"

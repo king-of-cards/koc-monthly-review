@@ -5,7 +5,7 @@
 // (backend/src/koc_review/analysis/dashboard.py). In dev (npm run dev) the bundled sample data is used:
 // real structure, random numbers.
 import "./styles.css";
-import { esc, renderPage, renderSources, reportMonth, parseCompare, monthCalendar, compareCalendar, normalizeCompare } from "./views.js";
+import { esc, renderHelp, renderPage, renderSources, reportMonth, parseCompare, monthCalendar, compareCalendar, normalizeCompare } from "./views.js";
 
 const $ = s => document.querySelector(s);
 const view = $("#view");
@@ -26,7 +26,8 @@ let D = null, page = "page";
 let sel = { month: null, compare: { mode: "prev", custom: null } };   // default: report month vs last month
 
 function renderNav(R) {
-  $("#nav1").innerHTML = `<a data-go="page" data-to="top" class="${page === "page" ? "on" : ""}"><span class="ic">◎</span>Summary</a>`;
+  $("#nav1").innerHTML = `<a data-go="page" data-to="top" class="${page === "page" ? "on" : ""}"><span class="ic">◎</span>Summary</a>`
+    + `<a data-go="help" data-to="top" class="${page === "help" ? "on" : ""}"><span class="ic">?</span>Help</a>`;
   $("#nav2").innerHTML = D.depts.map((d, di) => {
     if (!R) return `<a data-go="page" data-to="d${di}" title="Not judged"><span class="dot none"></span>${esc(d.name)}</a>`;
     const sm = R.depts[di].summary;
@@ -38,6 +39,9 @@ function renderNav(R) {
 function render() {
   if (page === "sources") {
     view.innerHTML = renderSources(D, sel);
+  } else if (page === "help") {
+    view.innerHTML = renderHelp();
+    renderNav(null);
   } else {
     const out = renderPage(D, sel);
     cal.kind = null;
@@ -207,18 +211,17 @@ function setTheme(t) { root.dataset.theme = t; $("#theme span").textContent = t 
 try { const saved = localStorage.getItem("koc-theme"); if (saved) setTheme(saved); else if (matchMedia("(prefers-color-scheme: dark)").matches) setTheme("dark"); } catch (_) { }
 $("#theme").addEventListener("click", () => setTheme(root.dataset.theme === "dark" ? "light" : "dark"));
 
-// print / PDF: light theme, the review page, every "See details" open
+// print / PDF: the short version for management – light theme, the review page, the details left out
+// (styles.css hides "See details" and "How is this counted?" and shows the store tables appendix)
 let before = null;
 window.addEventListener("beforeprint", () => {
-  before = { theme: root.dataset.theme, open: [...document.querySelectorAll("details.more")].map(x => x.open) };
+  before = { theme: root.dataset.theme };
   root.dataset.theme = "light";
   if (page !== "page") { page = "page"; render(); }
-  document.querySelectorAll("details.more").forEach(x => { x.open = true; });
 });
 window.addEventListener("afterprint", () => {
   if (!before) return;
   root.dataset.theme = before.theme;
-  document.querySelectorAll("details.more").forEach((x, i) => { x.open = !!before.open[i]; });
 });
 $("#pdf").addEventListener("click", () => window.print());
 

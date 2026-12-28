@@ -19,7 +19,7 @@
 import {
   analyzePeriod, periodValue, STATE_LABELS, segmentPeriod, trustText,
 } from "./analysis.js";
-import { changeText, compareSentence, exact, fmt, onlySentence, summarySentence } from "./say.js";
+import { changeText, compareSentence, exact, fmt, history, onlySentence, per100, reason, sayName, summarySentence } from "./say.js";
 
 export { changeText, fmt };
 
@@ -99,16 +99,14 @@ const kname = (k, M) => k.name.replace(/ at month end$/, ` on ${M.endShort}`);
 
 // the card's sentence: the KPI's own plain sentence against the comparison month (say.js), with its history
 const cardSentence = (D, k, r, M, C) => compareSentence(k, r, M.b, D.months_full, C.i >= 0 ? C.i : null);
-const lastYearText = (D, k, r, M) => r.ly != null && r.trend && M.b >= 12 ? `In ${monthName(D, M.b - 12)} it was ${fmt(r.ly, k.format)}.` : "";
+const lastYearText = (D, k, r, M) => r.ly != null && r.trend && M.b >= 12
+  ? `In ${monthName(D, M.b - 12)} it was ${k.format === "percent" ? valueWords(k, r.ly) : fmt(r.ly, k.format)}.` : "";
 // "₹80.8 L of ₹1.45 Cr": the two parts of a share, for this month
 function partsLine(k, b) {
   const num = k.num ? k.num[b] : null, den = k.den ? k.den[b] : null;
   if (k.format !== "percent" || num == null || den == null) return "";
   return `<div class="tparts">${esc(fmt(num, k.num_format || "number"))} of ${esc(fmt(den, k.den_format || "number"))}</div>`;
 }
-const meaningOf = k => k.meaning || k.tip || "";
-const valueHtml = (k, r, M) => r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>`
-  : `<span title="${esc(exact(r.value, k.format))}">${esc(fmt(r.value, k.format))}</span>`;
 
 // ---------- 6-month mini chart (months labelled, the selected month darker) ----------
 export function miniBars(D, k, b, st, name) {
@@ -129,50 +127,125 @@ export function miniBars(D, k, b, st, name) {
   return `<svg class="mini" viewBox="0 0 ${W} ${H + 16}" role="img" aria-label="${esc(name || k.name)}, last 6 months">${bars}</svg>`;
 }
 
-// ---------- checked badge and "how this is counted" ----------
+// ---------- checked badge ----------
+// "✓ Matches Power BI", or "⚠ Not yet confirmed" with who is being asked in its tooltip
+export function confirmTip(k) {
+  const who = k.confirm_owner || "the report owner";
+  return k.confirm_question ? `Waiting for ${who} to confirm (${k.confirm_question}).`
+    : `Waiting for ${who} to check this number against the Power BI report.`;
+}
 export function badge(k) {
-  return k.checked ? '<span class="ck ok" title="Confirmed independently against the Power BI report">✓ Matches Power BI</span>'
-    : '<span class="ck no" title="Not confirmed against the Power BI report yet">⚠ Not confirmed</span>';
+  return k.checked ? '<span class="ck ok" title="Checked against the Power BI report">✓ Matches Power BI</span>'
+    : `<span class="ck no" title="${esc(confirmTip(k))}">⚠ Not yet confirmed</span>`;
 }
-export function howTip(k) {
-  const how = k.how || k.tip || k.name;
-  const st = k.checked ? `✓ Matches Power BI: ${k.basis || "confirmed against the report"}.` : `⚠ Not confirmed: ${k.why || "nothing independent to compare with yet"}.`;
-  return `<span class="hw" tabindex="0" role="button" aria-label="How ${esc(k.name)} is counted">ⓘ<span class="pop" role="tooltip"><b>How this is counted</b>${esc(how)}<span class="pst">${esc(st)}</span></span></span>`;
-}
-const marks = k => `<span class="mk">${badge(k)}${howTip(k)}</span>`;
-
-// ---------- pieces ----------
-function tile(D, k, r, M, C, owner) {
-  const none = C.mode === "none", st = none ? "none" : r.state, name = kname(k, M);
-  const asOf = isSnapshot(k) && r.value != null && name === k.name ? `<span class="asof">as of ${esc(M.end)}</span>` : "";
-  const ch = !none && r.trend && r.base != null ? changeText(r.delta_pct) : "";
-  const ly = none ? "" : lastYearText(D, k, r, M);
-  const todo = !none && st === "worse" && k.action ? `<div class="todo"><b>What to do:</b> ${esc(k.action)}</div>` : "";   // no general action
-  const line = none ? "" : `<div class="tc ${cls(st) === "neu" ? "neu" : ""}">${esc(cardSentence(D, k, r, M, C))}${ch ? ` <span class="chg ${cls(st)}">${esc(ch)}</span>` : ""}</div>`;
-  return `<div class="tile st-${cls(st)}">
-    <div class="th"><span class="tn">${esc(name)}</span><span class="thr">${none ? "" : pill(st)}${marks(k)}</span></div>
-    <div class="tv">${valueHtml(k, r, M)} ${asOf}</div>
-    ${partsLine(k, M.b)}
-    ${meaningOf(k) ? `<div class="tm">${esc(meaningOf(k))}</div>` : ""}
-    ${line}
-    ${ly ? `<div class="tx">${esc(ly)}</div>` : ""}
-    ${miniBars(D, k, M.b, st, name)}
-    ${todo}
-  </div>`;
+// "How is this counted?": the full detail, closed (the one place where report words may appear)
+export function howDetails(k, M, d) {
+  const how = (k.how || k.tip || k.name).replace(/\{month\}/g, M.month);
+  const src = [d && d.report, k.page].filter(Boolean).join(", ");
+  const basis = /^hand reading/.test(k.basis || "") ? "someone read the same number off the Power BI report" : k.basis;
+  const st = k.checked ? `Checked: ${basis || "matches the Power BI report"}.` : `Not yet confirmed: ${k.why || "nothing independent to compare with yet"}. ${confirmTip(k)}`;
+  return `<details class="how"><summary>How is this counted?</summary><div class="how-b">
+    <p>${esc(how)}</p>
+    <p><b>Period:</b> ${esc(M.label)}</p>
+    ${src ? `<p><b>Source:</b> ${esc(src)} (Power BI)</p>` : ""}
+    <p>${esc(st)}</p></div></details>`;
 }
 
-function row(D, k, r, M, C) {          // a non-headline number in the details
-  const none = C.mode === "none", name = kname(k, M);
+// ---------- the card's words ----------
+const TIME_WORDS = { days: ["day", "days"], hours: ["hour", "hours"], minutes: ["minute", "minutes"] };
+const round1 = x => Math.floor(x * 10 + 0.5) / 10;
+const num1 = x => Number.isInteger(x) ? String(x) : x.toFixed(1);
+// 0.7 days -> "almost 1 day", 2.1 -> "about 2 days", 1.4 -> "1.4 days", 12.3 -> "12 days"
+export function approxTime(x, f) {
+  const [one, many] = TIME_WORDS[f] || ["", ""];
+  const w = n => `${n} ${n === 1 ? one : many}`;
+  if (x >= 10) return w(Math.floor(x + 0.5));
+  const n = Math.floor(x), frac = round1(x - n);
+  if (frac === 0) return w(n);
+  if (frac >= 0.6) return `almost ${w(n + 1)}`;
+  if (frac <= 0.2 && n >= 1) return `about ${w(n)}`;
+  return `${num1(round1(x))} ${many}`;
+}
+// the number as the card says it: "6.3 days", "₹426", "5.3 out of every 100 staff", "1,132 walk-ins"
+export function valueWords(k, v) {
+  if (v == null) return "";
+  if (k.format === "percent") return `${per100(v)} ${k.unit || "out of every 100"}`;
+  return k.unit && !TIME_WORDS[k.format] && k.format !== "currency" ? `${fmt(v, k.format)} ${k.unit}` : fmt(v, k.format);
+}
+// the comparison month's number, short: "6.3 days", "₹309", "4.2", "1,040"
+const baseWords = (k, v) => k.format === "percent" ? per100(v) : fmt(v, k.format);
+// how far apart the two shown numbers are: {dir: up | down | same, diff: "almost 1 day"}
+export function difference(k, r) {
+  if (r.value == null || r.base == null) return null;
+  const f = k.format;
+  let a = r.value, b = r.base, diff;
+  if (f === "percent") { a = +per100(a); b = +per100(b); }
+  else if (TIME_WORDS[f]) { a = round1(a); b = round1(b); }
+  else if (fmt(a, f) === fmt(b, f)) b = a;
+  const d = Math.abs(a - b);
+  if (a === b || d < 1e-9) return { dir: "same", diff: "" };
+  if (f === "percent") diff = num1(round1(d));
+  else if (TIME_WORDS[f]) diff = approxTime(d, f);
+  else diff = fmt(d, f);
+  return { dir: a > b ? "up" : "down", diff };
+}
+export function diffPhrase(k, r) {
+  const x = difference(k, r);
+  if (!x) return "";
+  if (x.dir === "same") return "no change";
+  const tpl = k.diff && k.diff[x.dir];
+  if (tpl) return tpl.replace("{diff}", x.diff);
+  const up = x.dir === "up", f = k.format, unit = k.unit ? ` ${k.unit}` : "";
+  if (TIME_WORDS[f]) return `${x.diff} ${up ? "longer" : "shorter"}`;
+  if (f === "currency") return `${x.diff} ${up ? "more" : "less"}`;
+  if (f === "percent") return `${x.diff} ${up ? "more" : "fewer"} ${k.unit || "out of every 100"}`;
+  return `${x.diff} ${up ? "more" : "fewer"}${unit}`;
+}
+// "Parcels reached customers faster": what happened, in plain words
+export function headlineText(k, r, none) {
+  if (none || r.value == null || r.base == null) return k.name;
+  const kind = (r.state === "steady" || r.state === "same") ? "same" : r.value > r.base ? "up" : r.value < r.base ? "down" : "same";
+  if (k.head && k.head[kind]) return k.head[kind];
+  const tpl = ((k.say || {})[kind] || "").trim();
+  const head = tpl.includes(":") ? tpl.split(":")[0] : "";
+  if (head && !head.includes("{") && head.split(/\s+/).length <= 10) return head;
+  const Name = sayName(k).replace(/^./, c => c.toUpperCase());
+  return kind === "up" ? `${Name} went up` : kind === "down" ? `${Name} went down` : `${Name} stayed about the same`;
+}
+const meaningOf = (k, M) => (k.meaning || k.tip || "").replace(/\{month\}/g, M.month);
+
+// ---------- one card (a headline number, or a smaller one in the details) ----------
+// In this order: the name, what happened (coloured), the number and its unit, what it counts, the comparison
+// in words, the last 6 months, why it matters, what to do (only when worse), how it is counted.
+function card(D, d, k, r, M, C, small) {
+  const none = C.mode === "none", st = none ? "none" : r.state, c = cls(st), name = kname(k, M);
+  const judged = ["better", "worse", "steady"].includes(st);
+  const head = headlineText(k, r, none);
   const asOf = isSnapshot(k) && r.value != null && name === k.name ? ` <span class="asof">as of ${esc(M.end)}</span>` : "";
-  const ch = !none && r.trend && r.base != null ? changeText(r.delta_pct) : "";
-  const say = none ? "" : cardSentence(D, k, r, M, C);
-  return `<div class="nrow">
-    <div class="nn"><b>${esc(name)}</b> ${marks(k)}${meaningOf(k) ? `<div class="muted">${esc(meaningOf(k))}</div>` : ""}</div>
-    <div class="nv">${valueHtml(k, r, M)}${r.value == null ? "" : asOf}${partsLine(k, M.b)}
-      ${r.value == null || !say ? "" : `<div class="muted">${esc(say)}${ch ? " · " + esc(ch) : ""}</div>`}</div>
-    <div class="ns">${none ? "" : pill(r.state)}</div>
+  const value = r.value == null ? `<span class="nd">No ${esc(M.name)} data</span>`
+    : `<span title="${esc(exact(r.value, k.format))}">${esc(valueWords(k, r.value))}</span>${asOf}`;
+  let cmp = "";
+  if (!none && r.value != null && r.base != null && C.i >= 0) cmp = `${C.short}: ${baseWords(k, r.base)} · ${diffPhrase(k, r)}`;
+  else if (!none) cmp = reason(k, r, M.b, D.months_full, C.i >= 0 ? C.i : null);
+  const hist = none || r.value == null ? "" : history(k, r, M.b, D.months_full);
+  const ly = none ? "" : lastYearText(D, k, r, M);
+  const todo = !none && st === "worse" && k.action ? `<div class="todo"><b>What to do:</b> ${esc(k.action)}</div>` : "";
+  return `<div class="tile st-${c}${small ? " small" : ""}">
+    <div class="th"><span class="tn">${esc(name)}</span><span class="thr">${none ? "" : pill(st)}${badge(k)}</span></div>
+    ${head !== name ? `<div class="hl ${judged ? c : "neu"}">${esc(head)}</div>` : ""}
+    <div class="tv">${value}</div>
+    ${partsLine(k, M.b)}
+    ${meaningOf(k, M) ? `<div class="tm">${esc(meaningOf(k, M))}</div>` : ""}
+    ${cmp ? `<div class="tc">${esc(cmp)}</div>` : ""}
+    ${hist || ly ? `<div class="tx">${esc([hist, ly].filter(Boolean).join(" "))}</div>` : ""}
+    ${small ? "" : miniBars(D, k, M.b, st, name)}
+    ${k.matters ? `<div class="why">💡 <b>Why it matters:</b> ${esc(k.matters)}</div>` : ""}
+    ${todo}
+    ${howDetails(k, M, d)}
   </div>`;
 }
+const tile = (D, d, k, r, M, C) => card(D, d, k, r, M, C, false);
+const row = (D, d, k, r, M, C) => card(D, d, k, r, M, C, true);
 
 // plain titles and one-line explanations for the details blocks
 export const BLOCK_INFO = {
@@ -209,7 +282,7 @@ function bdList(bd, b) {
 
 function hkHtml(groups, none = false) {
   const gs = (groups || []).filter(g => g && g.count && !(none && g.key === "no_base"));
-  return gs.map(g => `<div class="hkh">${esc(g.title)} <small>${esc(g.owner)}</small></div><ul class="hk">${g.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("");
+  return gs.map(g => `<div class="hkh">${esc(g.title)}${g.owner ? ` <small>${esc(g.owner)}</small>` : ""}</div><ul class="hk">${g.items.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`).join("");
 }
 
 // ---------- the written feedback ----------
@@ -267,7 +340,7 @@ function details(D, d, di, a, M, C, sec, hidden) {
     let any = false;
     if (g.kpis.length) {
       const have = g.kpis.filter(o => o.r.value != null || leftOutOfHeadlines(o));   // a moved headline always shows, with why
-      if (have.length) { any = true; body.push(`<div class="nlist">${g.kpis.map(o => row(D, o.k, o.r, M, C)).join("")}</div>`); }
+      if (have.length) { any = true; body.push(`<div class="tiles det">${g.kpis.map(o => row(D, d, o.k, o.r, M, C)).join("")}</div>`); }
     }
     for (const s of g.segs) {
       const t = s.error ? null : segTable(s, M.b);
@@ -284,7 +357,7 @@ function details(D, d, di, a, M, C, sec, hidden) {
     } else parts.push(`<div class="blk">${head}${body.join("")}</div>`);
   }
   const hk = hkHtml(sec.housekeeping, C.mode === "none");
-  if (hk) parts.push(`<div class="blk"><h4>Data housekeeping <small>${esc(M.label)}</small></h4><div class="muted small">Records to fix and numbers that can't be compared yet, and why.</div>${hk}</div>`);
+  if (hk) parts.push(`<div class="blk"><h4>All data checks <small>${esc(M.label)}</small></h4><div class="muted small">Records to fix and numbers that can't be compared yet, and why.</div>${hk}</div>`);
   return `<details class="more" id="more${di}"><summary><span>See details</span><small>other numbers, tables and records to fix</small></summary><div class="more-b">${parts.join("")}</div></details>`;
 }
 
@@ -306,7 +379,7 @@ function deptCard(D, d, di, a, M, C, fb, hidden) {
   const heads = all.filter(isHeadline), out = all.filter(leftOutOfHeadlines);
   const none = C.mode === "none";
   const vc = none || !sm.judged ? "none" : sm.worse > sm.better ? "bad" : sm.better > sm.worse ? "good" : "same";
-  const tiles = heads.length ? `<div class="tiles">${heads.map(o => tile(D, o.k, o.r, M, C, d.owner)).join("")}</div>`
+  const tiles = heads.length ? `<div class="tiles">${heads.map(o => tile(D, d, o.k, o.r, M, C)).join("")}</div>`
     : `<div class="nodata">${out.length ? `No headline number has ${esc(M.name)} data.` : "No headline numbers set for this department."}</div>`;
   const leftOut = out.length ? `<div class="muted small">Not in the headlines: ${out.map(o => `${esc(kname(o.k, M))} (${o.k.unavailable ? "no data source yet" : `no ${esc(M.name)} data`})`).join(", ")}. See details.</div>` : "";
   const only = onlyFb(fb), osec = only ? ((only.sections || {})[d.name] || {}) : {};
@@ -549,14 +622,42 @@ export function renderPage(D, opts = {}) {
     ${checkedLine(D, R) ? `<div class="hchk"><span class="ck ok">✓</span> ${esc(checkedLine(D, R))}</div>` : ""}
     <ul class="legend">${legend}
       <li>The small bars show the 6 months up to ${esc(M.month)}. The darker bar is ${esc(M.month)}.</li>
-      <li><span class="ck ok">✓ Matches Power BI</span> = confirmed against the Power BI report by a person or by a different measure. <span class="ck no">⚠ Not confirmed</span> = not confirmed yet (the ⓘ says why). Tap or hover ⓘ to see how a number is counted.</li>
+      <li><span class="ck ok">✓ Matches Power BI</span> = checked against the Power BI report. <span class="ck no">⚠ Not yet confirmed</span> = not checked yet: point at it to see who is being asked. Open “How is this counted?” under any number for the full detail.</li>
+      <li class="noprint"><a class="link" data-go="help">New here? Read the 1-minute help.</a></li>
     </ul>
   </header>
   <section class="card mt" id="feedback"><h2 class="ct">Written feedback <small>${esc(M.head)}</small></h2>${company}</section>
   ${depts}
+  ${appendix(D, M)}
   <footer class="foot">Numbers from Power BI, ${esc(M.head)}. ${fb ? `Written feedback by ${esc(fb.source === "rules" || !fb.source ? "the built-in rules" : fb.source)}.` : ""} Numbers are rounded for reading: hover over a number for the exact value.
     <a class="link" data-go="sources">Where the numbers come from (for the data team)</a></footer>`;
   return { html, hidden, month: M, compare: C, analysis: R, feedback: fb };
+}
+
+// ---------- printed only: the Store Sales branch and staff tables ----------
+export function appendix(D, M) {
+  const d = D.depts.find(x => x.name === "Store Sales");
+  if (!d) return "";
+  const segs = (d.segments || []).filter(s => !s.error && (s.people || s.block === "Branches"));
+  const parts = segs.map(s => { const t = segTable(s, M.b); return t ? `<h3 class="sub">${esc(s.people ? "Staff" : "Branches")} <small>${esc(M.label)}</small></h3>${t}` : ""; }).filter(Boolean);
+  return parts.length ? `<section class="card appendix"><h2 class="ct">Appendix: Store Sales branches and staff</h2>${parts.join("")}</section>` : "";
+}
+
+// ---------- help: what the page's words mean (at most 8 lines) ----------
+export const HELP = [
+  ["Better / About the same / Worse", "each number is set against another month. Green is better for the business, red is worse, grey is about the same or not judged (like the number of parcels)."],
+  ["Month and Compare with", "the first 📅 button picks the month to show; the second picks the month to set it against: last month, the same month last year or any earlier month. Pick “No comparison” to see the month on its own."],
+  ["Data since", "the first month we have figures for that department."],
+  ["Not yet confirmed", "nobody has checked this number against the Power BI report yet. Point at the tag to see who is being asked."],
+  ["Data to fix", "records someone needs to correct. Each line says who should fix it and what to do."],
+  ["How is this counted?", "Open it under any number to see exactly what it counts, for which dates and where it comes from."],
+  ["Which month", "the report covers the last complete month. The month still running shows as “so far” and is never judged."],
+  ["Print or save as PDF", "gives a short version for management: the summary, each department's headline numbers and the store tables."],
+];
+export function renderHelp() {
+  return `<section class="card help" id="top"><h2 class="ct">Help: reading this report</h2>
+    <ul class="helpl">${HELP.map(([h, x]) => `<li><b>${esc(h)}${h.endsWith("?") ? "" : ":"}</b> ${esc(x)}</li>`).join("")}</ul>
+    <a class="link" data-go="page">← Back to the review</a></section>`;
 }
 
 // ---------- every number the page shows ----------
@@ -582,6 +683,9 @@ export function displayedValues(D, b, cmp) {
       }
       if (r.ly != null) add(fmt(r.ly, k.format));
       if (r.trend && r.base != null) add(changeText(r.delta_pct).replace(/^[▲▼] /, ""));
+      const x = difference(k, r);
+      if (x && x.diff) { add(x.diff); add(x.diff.replace(/^(almost|about) /, "")); add(x.diff.split(" ")[x.diff.startsWith("al") ? 1 : 0]); }
+      if (k.format === "percent" && r.base != null) add(per100(r.base));
       if (r.record) add(r.record.months);
     });
     (d.segments || []).forEach(sg => months.forEach(i => segmentPeriod(sg, i, i).forEach(row =>

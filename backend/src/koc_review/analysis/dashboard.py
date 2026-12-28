@@ -91,6 +91,14 @@ def _generated_on(result: dict) -> date:
 MIN_WIN_UNITS = {"number": 5.0, "currency": 5.0, "percent": 0.05, "days": 0.5, "hours": 0.5, "minutes": 5.0}
 
 
+def the(owner: str | None) -> str:
+    """'Store manager' -> 'the store manager'; 'HR head' -> 'the HR head' (an acronym keeps its capitals)."""
+    if not owner:
+        return ""
+    first = owner.split()[0]
+    return "the " + (owner if first.isupper() else owner[0].lower() + owner[1:])
+
+
 def build_dashboard_data(result: dict, config: Config, with_feedback: bool = True) -> dict:
     keys = result["months"]
     today = _generated_on(result)
@@ -132,6 +140,14 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 # plain sentences (analysis/say.py): the KPI's templates and its always-visible card line
                 "say": dict(k.say) or None, "meaning": k.meaning or None,
                 "say_open": k.say_open or None, "fix": k.fix or None, "short": k.short or None,
+                # the friendly card: why it matters, unit, comparison words, headline; Data to fix owner;
+                # who is asked to confirm a number that is not yet confirmed, and what
+                "matters": k.why_matters or None, "unit": k.unit or None,
+                "diff": {"up": k.diff_up, "down": k.diff_down} if (k.diff_up or k.diff_down) else None,
+                "head": dict(k.head) or None,
+                "fix_owner": k.fix_owner or None, "fix_todo": k.fix_todo or None,
+                "confirm_owner": k.confirm_owner or the(cd.owner) or None,
+                "confirm_question": k.confirm_question or None,
                 "min_win": {"pct": k.min_win_pct, "units": MIN_WIN_UNITS.get(k.format, 5.0) if k.min_win_units is None
                             else k.min_win_units / 100 if k.format == "percent" else k.min_win_units},
                 "src": {"detail": r.get("source") or "", "filters": r.get("filters") or [],

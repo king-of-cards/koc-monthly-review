@@ -69,10 +69,10 @@ def test_rules_feedback(fetched, tmp_path):
     assert "target" not in json.dumps(fb).lower()
     assert set(fb["sections"]) == {"Shop", "Missing"}
     # a source error is housekeeping, not an action
-    errors = next(g for g in fb["housekeeping"] if g["title"] == "Problem reading the data – fix in Power BI")
-    assert any("Broken" in h for h in errors["items"])
+    errors = next(g for g in fb["housekeeping"] if g["title"] == "Problem reading the data")
+    assert any("broken" in h.lower() for h in errors["items"])
     assert not any("Broken" in x["text"] for x in fb["needs_work"])
-    assert any("Broken" in t for t in fb["data_to_fix"])
+    assert any("broken" in t.lower() for t in fb["data_to_fix"])
 
 
 def test_sample_keeps_structure_but_not_numbers(fetched, tmp_path):
@@ -120,7 +120,7 @@ def test_checked_in_sample_is_the_new_shape():
         for sg in d["segments"]:
             if sg["people"]:                             # staff names never reach the sample
                 assert sg["rows"] and all(r[1].startswith("Executive ") for r in sg["rows"])
-    store = next(d for d in data["depts"] if d["name"] == "Store Sales (POS)")
+    store = next(d for d in data["depts"] if d["name"] == "Store Sales")
     assert {s["key"] for s in store["segments"]} >= {"store_branches", "store_staff", "store_lead_sources"}
     assert store["blocks"][:2] == ["Footfall & conversion", "Sales value"]
 

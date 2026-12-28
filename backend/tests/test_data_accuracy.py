@@ -188,7 +188,7 @@ def test_real_config_consistency_checks():
             "Reason given + awaiting reason + still to be added = orders missing in POS",
             "Customers who ordered + walk-ins who didn't order = walk-ins",
             "Staff leaving % + staff staying % = 100%"} <= labels
-    pos = cfg["Store Sales (POS)"]
+    pos = cfg["Store Sales"]
     sums = {s.key: [x["kpi"] for x in s.adds_up_to] for s in pos.segments}
     assert sums["store_branches"] == ["store_walkins", "store_customers_ordered", "store_sales"]
     assert "store_walkins" in sums["store_staff"] and "store_walkins" in sums["store_lead_sources"]

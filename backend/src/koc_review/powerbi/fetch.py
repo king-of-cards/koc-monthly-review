@@ -281,7 +281,7 @@ def _kpi_record(k: KPI, d: Department | None = None) -> dict:
         "combine": k.combine, "judged": k.judged, "info_only": k.info_only, "hidden": k.hidden,
         "unavailable": k.unavailable, "confirm": k.confirm, "verified": k.verified, "note": k.note,
         "housekeeping": k.housekeeping, "source_error": k.source_error, "alternative_to": k.alternative_to,
-        "checks": [dict(c) for c in k.checks], "notice": k.notice, "notice_detail": None,
+        "checks": [dict(c) for c in k.checks], "notice": k.notice, "notice_detail": None, "fix_owner": k.fix_owner,
         **({"ratio": {"numerator": list(k.ratio.numerator), "denominator": list(k.ratio.denominator)}}
            if k.ratio else {}),
         "filters": [filter_dax(f).replace("'", "") for f in k.filters],
@@ -653,6 +653,10 @@ def notices(result: dict) -> list[dict]:
                     .replace("{month}", date(int(months[-1][:4]), int(months[-1][5:]), 1).strftime("%B")) \
                     .replace("{detail}", k.get("notice_detail") or "").replace(" ()", "") \
                     .replace("{s}", "" if one else "s").replace("{it}", "it" if one else "them")
+                if k.get("fix_owner"):                       # "Logistics team: add parcel ..."
+                    text = f"{k['fix_owner']}: {text}"
+                else:
+                    text = text[:1].upper() + text[1:]
                 out.append({"dept": d["name"], "key": k["key"], "value": v, "text": text})
     return out
 

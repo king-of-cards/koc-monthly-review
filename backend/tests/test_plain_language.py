@@ -211,9 +211,9 @@ def test_the_no_comparison_page_has_no_colours_or_changes(sample, tmp_path):
                              capture_output=True, text=True, encoding="utf-8", check=True)
         return json.loads(out.stdout)
     on, off = page("prev"), page("none")
-    assert 'class="pill' in on["html"] and 'class="chg' in on["html"]
+    assert 'class="pill' in on["html"] and 'class="hl good"' in on["html"]
     html = off["html"]
-    for bit in ('class="pill', 'class="chg', "▲", "▼", "Better", "Worse", "got better", "got worse",
+    for bit in ('class="pill', 'class="chg', 'class="hl good"', 'class="hl bad"', " · almost", " · no change", "▲", "▼", "Better", "Worse", "got better", "got worse",
                 "up from", "down from", "Compared with"):
         assert bit not in html, bit
     assert off["compare"] is None

@@ -418,8 +418,8 @@ def test_a_real_pdf_with_the_installed_browser(tmp_path):
     if not find_browser():
         pytest.skip("no Edge or Chrome on this machine")
     page = tmp_path / "p.html"
-    page.write_text("<html><body><details><summary>More</summary>" + "<p>Line</p>" * 400 +
-                    "</details></body></html>", encoding="utf-8")
+    page.write_text("<html><body>" + "<p>Line</p>" * 400 + "<details><summary>How</summary>" + "<p>Hidden</p>" * 400 +
+                    "</details></body></html>", encoding="utf-8")       # the closed details stay closed
     pdf = make_report_pdf(page, tmp_path / "out" / "r.pdf", "November 2026")
     data = pdf.read_bytes()
     assert data.startswith(b"%PDF") and len(data) > 2000 and data.count(b"/Type /Page") >= 3

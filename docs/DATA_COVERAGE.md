@@ -30,7 +30,7 @@ Notes:
 | Amazon order shipment details | Amazon | Jan 2026 | 11 |
 | KOC Logistics | Logistics | Dec 2025 | 12 |
 | KOC Work flow Dashboard | Production Workflow | May 2026 | 7 |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | May 2026 | 7 |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | May 2026 | 7 |
 | KOC customer support | Customer Support | Apr 2026 | 8 |
 | KOC Callyzer Analytics | Sales Calls | Nov 2026 | 1 |
 | Social media ads report | Social Media Ads | Nov 2024 | 25 |
@@ -59,44 +59,44 @@ Notes:
 | KOC Work flow Dashboard | Production Workflow | Average turnaround time | May 2026 | 7 | none |
 | KOC Work flow Dashboard | Production Workflow | Average delay in placing orders | May 2026 | 7 | none |
 | KOC Work flow Dashboard | Production Workflow | Card text awaiting approval | — | 0 | none (today's value only (recorded within 3 days of the month's end)) |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Walk-ins | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Customers who ordered | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Conversion rate | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Orders | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Walk-ins who didn't order | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Walk-ins not attended | Aug 2026 | 4 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Store sales (₹) | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Average order value | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Printing sales | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Other sales | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Customer budget | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Budget won | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Budget captured % | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Cards ordered | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Google profile count | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Google listing walk-ins | Nov 2024 | 25 | none (0 in every month before May 2026 (probably not recorded yet)) |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Google listing → walk-in % | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Abandoned online carts | — | 0 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Carts awaiting reply | — | 0 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Carts – not interested | — | 0 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Carts converted | — | 0 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Carts to be contacted | — | 0 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | WhatsApp messages sent | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | WhatsApp messages delivered % | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Customers who bought after a message | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Sales from WhatsApp campaigns | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Photographer referrals | Jul 2026 | 4 | Nov 2026 |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Photographer referral meetings held | Jul 2026 | 3 | Oct 2026, Nov 2026 |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Photographer referrals converted | Aug 2026 | 2 | Oct 2026, Nov 2026 |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Bitespeed enquiries | Jul 2026 | 5 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Orders missing in POS | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Missing orders with reason given | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Missing orders awaiting reason | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Orders still to be added | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Cancelled orders | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Orders with wrong order ID | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Walk-ins with lead source missing (%) | May 2026 | 7 | none |
-| KOC POS Analytics Dashboard (Beta) | Store Sales (POS) | Walk-ins with budget band blank (%) | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Walk-ins | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Customers who ordered | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Conversion rate | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Orders | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Walk-ins who didn't order | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Walk-ins not attended | Aug 2026 | 4 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Store sales (₹) | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Average order value | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Printing sales | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Other sales | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Customer budget | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Budget won | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Budget captured % | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Cards ordered | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Google profile count | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Google listing walk-ins | Nov 2024 | 25 | none (0 in every month before May 2026 (probably not recorded yet)) |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Google listing → walk-in % | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Abandoned online carts | — | 0 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Carts awaiting reply | — | 0 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Carts – not interested | — | 0 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Carts converted | — | 0 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Carts to be contacted | — | 0 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | WhatsApp messages sent | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | WhatsApp messages delivered % | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Customers who bought after a message | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Sales from WhatsApp campaigns | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Photographer referrals | Jul 2026 | 4 | Nov 2026 |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Photographer referral meetings held | Jul 2026 | 3 | Oct 2026, Nov 2026 |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Photographer referrals converted | Aug 2026 | 2 | Oct 2026, Nov 2026 |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Bitespeed enquiries | Jul 2026 | 5 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Orders missing in POS | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Missing orders with reason given | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Missing orders awaiting reason | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Orders still to be added | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Cancelled orders | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Orders with wrong order ID | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Walk-ins with lead source missing (%) | May 2026 | 7 | none |
+| KOC POS Analytics Dashboard (Beta) | Store Sales | Walk-ins with budget band blank (%) | May 2026 | 7 | none |
 | KOC customer support | Customer Support | Chats answered | Jul 2026 | 5 | none |
 | KOC customer support | Customer Support | Average reply time | Jul 2026 | 5 | none |
 | KOC customer support | Customer Support | Chats that became orders % | Jul 2026 | 5 | none |
