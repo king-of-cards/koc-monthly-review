@@ -203,11 +203,14 @@ def test_report_pilot_setting(value, expected):
 def test_the_page_carries_the_stored_feedback_of_earlier_runs(setup):
     out = setup["out_dir"]
     hist = out / "history"
-    hist.mkdir(parents=True, exist_ok=True)
-    (hist / "2026-10.json").write_text(json.dumps({"data": {"fb": {"format": 3, "in_30_seconds": ["October in short."]}}}),
-                                       encoding="utf-8")
-    (hist / "2026-09.json").write_text(json.dumps({"data": {"fb": {"overall_summary": "an old average-era text"}}}),
-                                       encoding="utf-8")
+    from koc_review.analysis.period import analyze_period
+    from koc_review.delivery import history as H
+    from test_history import data as small
+    d = small()
+    for month, fb in (("2026-10", {"format": 3, "in_30_seconds": ["October in short."]}),
+                      ("2026-09", {"overall_summary": "an old average-era text"})):
+        H.finish_run(H.start_run(month, hist / "koc_review.db"), "ok", data=d, res=analyze_period(d, 3, 3, "prev"),
+                     fb=fb, db=hist / "koc_review.db")
     rr = R.run_monthly("2026-11", dry_run=True, **setup)
     page = rr.dashboard.read_text(encoding="utf-8")
     assert "October in short." in page and "an old average-era text" not in page

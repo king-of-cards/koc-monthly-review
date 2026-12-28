@@ -9,6 +9,8 @@ dependencies = [
   "msal>=1.28",
   "python-dotenv>=1.0",
   "openpyxl>=3.1",
+  "PyMySQL>=1.1",              # MySQL history (pure Python: no native binaries)
+  "websocket-client>=1.7",     # the PDF: talks to headless Edge / Chrome (pure Python)
 ]
 
 [project.optional-dependencies]

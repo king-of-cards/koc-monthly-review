@@ -2,12 +2,22 @@
 # KOC Monthly Review: install (or replace) the cron line for the monthly run.
 # It runs on the 3rd of every month at 09:00 IST and reports on the previous month (the last
 # complete month), so the month's data has two days to settle.
-# Usage: backend/scripts/install_cron.sh [--utc]   (--utc: the server clock is UTC and cron has no
-# CRON_TZ, e.g. Ubuntu/Debian: schedule 03:30 UTC = 09:00 IST)
+# Usage: backend/scripts/install_cron.sh [--utc] [--no-email]
+#   --utc: the server clock is UTC and cron has no CRON_TZ (e.g. Ubuntu/Debian: 03:30 UTC = 09:00 IST)
+#   --no-email: run --no-email (the report website is the delivery: PUBLISH=cloudflare in .env)
 set -eu
 BACKEND=$(cd "$(dirname "$0")/.." && pwd)
-CMD="cd $BACKEND && .venv/bin/python -m koc_review run >> output/logs/cron.log 2>&1"
-if [ "${1:-}" = "--utc" ]; then
+UTC=no
+ARGS=""
+for a in "$@"; do
+  case "$a" in
+    --utc) UTC=yes ;;
+    --no-email) ARGS=" --no-email" ;;
+    *) echo "unknown option: $a (use --utc and/or --no-email)"; exit 1 ;;
+  esac
+done
+CMD="cd $BACKEND && .venv/bin/python -m koc_review run$ARGS >> output/logs/cron.log 2>&1"
+if [ "$UTC" = "yes" ]; then
   LINES="30 3 3 * * $CMD"
 else
   LINES="CRON_TZ=Asia/Kolkata

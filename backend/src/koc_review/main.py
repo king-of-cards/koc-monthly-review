@@ -155,8 +155,9 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"  ! {p}")
     if rr.feedback_by:
         print(f"  Feedback written by: {rr.feedback_by}")
-    for label, path in (("Dashboard", rr.dashboard), ("Numbers to confirm", rr.confirm_file),
-                        ("Snapshot", rr.snapshot), ("Log", rr.log_file)):
+    for label, path in (("Dashboard", rr.dashboard), ("PDF", rr.pdf), ("Report website", rr.site_dir),
+                        ("Published", rr.url), ("Numbers to confirm", rr.confirm_file), ("Snapshot", rr.snapshot),
+                        ("History database", rr.database), ("Log", rr.log_file)):
         if path:
             print(f"  {label}: {path}")
     for e in rr.emails:
@@ -165,9 +166,108 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 
 def cmd_history(_: argparse.Namespace) -> int:
+    from .delivery.db import DatabaseError, open_database
     from .delivery.history import format_runs, list_runs
-    print(format_runs(list_runs()))
+    try:
+        db = open_database()
+    except DatabaseError as e:
+        print(f"History database: {e}", file=sys.stderr)
+        return 2
+    try:
+        print(format_runs(list_runs(db), where=db.label))
+    finally:
+        db.close()
     return 0
+
+
+def cmd_db(args: argparse.Namespace) -> int:
+    """db check: connect, server version, table counts. db migrate-from-sqlite: copy the SQLite history
+    into MySQL (one-off, safe to repeat)."""
+    from .delivery.db import DB_FILE, DatabaseError, backend, check_text, connect_sqlite, copy_database, migrate, \
+        open_database
+    from .settings import read_env
+    env = read_env()
+    try:
+        if args.action == "check":
+            db = open_database(env)
+            try:
+                print(check_text(db))
+            finally:
+                db.close()
+            return 0
+        if backend(env) != "mysql":
+            print("Set DB_BACKEND=mysql (and the MYSQL_* settings) in .env first: this copies the SQLite "
+                  "history into MySQL.", file=sys.stderr)
+            return 2
+        src_path = Path(args.sqlite) if args.sqlite else DB_FILE
+        if not src_path.exists():
+            print(f"No SQLite history at {src_path}", file=sys.stderr)
+            return 2
+        src = connect_sqlite(src_path)
+        try:
+            migrate(src)                                  # brings an old file to the current schema first
+            dst = open_database(env)
+            try:
+                print(f"Copying {src.label} -> {dst.label}")
+                counts = copy_database(src, dst)
+            finally:
+                dst.close()
+        finally:
+            src.close()
+        print(f"\n{'Table':16} {'Copied':>8} {'Now in MySQL':>13}")
+        print("-" * 39)
+        for table, (copied, now_in) in counts.items():
+            print(f"{table:16} {copied:>8} {now_in:>13}")
+        print("\nDone. Running it again copies nothing new.")
+        return 0
+    except DatabaseError as e:
+        print(f"History database: {e}", file=sys.stderr)
+        return 2
+
+
+def cmd_publish(args: argparse.Namespace) -> int:
+    """Rebuild the report website from the history and upload it, without fetching anything."""
+    from .delivery import history
+    from .delivery.db import DatabaseError, open_database
+    from .delivery.publish import PublishError, file_facts, publish_settings, publish_site
+    from .delivery.site import build_site, month_name
+    from .paths import OUTPUT_DIR
+    from .powerbi.fetch import month_list
+    from .settings import read_env
+    month_list(args.month, 1)
+    env = read_env()
+    try:
+        ps = publish_settings(env)
+        db = open_database(env)
+    except (DatabaseError, PublishError) as e:
+        print(e, file=sys.stderr)
+        return 2
+    try:
+        run_id = history.current_run_id(args.month, db)
+        if run_id is None:
+            print(f"{month_name(args.month)} is not in the history ({db.label}): run it first with "
+                  f"python -m koc_review run --month {args.month}", file=sys.stderr)
+            return 2
+        site = build_site(db, OUTPUT_DIR, run_month=args.month, env=env, log=lambda m: print(f"  ! {m}"))
+        pdf = OUTPUT_DIR / "reports" / f"{args.month}-report.pdf"
+        print(f"Report website: {site.site_dir} ({len(site.months)} months)")
+        if args.month in site.pdfs:
+            print(f"PDF: {pdf} ({pdf.stat().st_size // 1024} KB)")
+        if not ps.on:
+            print("PUBLISH=off in .env: the site was built locally, nothing uploaded.")
+            return 1
+        try:
+            dep = publish_site(site.site_dir, ps)
+        except PublishError as e:
+            print(f"Publish failed: {e}", file=sys.stderr)
+            return 2
+        page, pdf_url = ps.urls(args.month)
+        size, checksum = file_facts(pdf) if args.month in site.pdfs else (None, None)
+        history.add_report(run_id, args.month, page, pdf_url if size else "", size, checksum, db=db)
+        print(f"Published: {page} ({dep['files']} files, {dep['uploaded']} new)")
+        return 0
+    finally:
+        db.close()
 
 
 def cmd_make_sample(args: argparse.Namespace) -> int:
@@ -372,6 +472,15 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--no-email", action="store_true", help="skip email")
     rn.set_defaults(fn=cmd_run)
     sub.add_parser("history", help="list monthly runs: month, status, Better/Steady/Worse").set_defaults(fn=cmd_history)
+    dbp = sub.add_parser("db", help="the history database (DB_BACKEND=sqlite|mysql in .env)")
+    dbs = dbp.add_subparsers(dest="action", required=True)
+    dbs.add_parser("check", help="connect, show the server version and rows per table").set_defaults(fn=cmd_db)
+    dm = dbs.add_parser("migrate-from-sqlite", help="copy the SQLite history into MySQL (safe to repeat)")
+    dm.add_argument("--sqlite", help="the SQLite file (default: backend/output/history/koc_review.db)")
+    dm.set_defaults(fn=cmd_db)
+    pb = sub.add_parser("publish", help="rebuild the report website from the history and upload it (no fetch)")
+    pb.add_argument("--month", required=True, help="YYYY-MM: the month whose report is published")
+    pb.set_defaults(fn=cmd_publish)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")
     m.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     m.add_argument("--seed", type=int, default=7)

@@ -39,11 +39,11 @@ def test_a_run_stores_values_summaries_feedback_and_a_snapshot(db):
     assert rows == [("Shop", "Orders", "orders", "2026-11", 12, None, None, 10, 20.0, None, "better", "prev", None),
                     ("Shop", "Rate", "rate", "2026-11", 0.45, 9, 20, 0.5, pytest.approx(-10.0), None, "worse", "prev",
                      None)]
-    assert con.execute("SELECT dept, better, steady, worse, judged, verdict FROM dept_summary ORDER BY dept").fetchall() == \
+    assert con.execute("SELECT dept, better, steady, worse, judged, verdict FROM summary ORDER BY dept").fetchall() == \
         [("Shop", 1, 0, 1, 2, "Mixed: some better, some worse"),
          ("overall", 1, 0, 1, 2, "Mixed: some better, some worse")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (0,)              # legacy table, never written
-    assert json.loads(con.execute("SELECT json FROM feedback").fetchone()[0]) == {"overall_summary": "x"}
+    assert json.loads(con.execute("SELECT json FROM feedback WHERE kind = 'comparison'").fetchone()[0]) == {"overall_summary": "x"}
     (run,) = H.list_runs(db)
     assert (run["month"], run["status"], run["better"], run["worse"], run["feedback_source"]) == \
         ("2026-11", "ok", 1, 1, "rules")
@@ -66,7 +66,7 @@ def test_rerunning_a_month_supersedes_the_old_run(db):
     assert runs[other]["status"] == "ok"
     con = sqlite3.connect(db)
     assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE run_id = ?", (first,)).fetchone() == (0,)
-    assert con.execute("SELECT COUNT(*) FROM dept_summary WHERE run_id = ?", (first,)).fetchone() == (0,)
+    assert con.execute("SELECT COUNT(*) FROM summary WHERE run_id = ?", (first,)).fetchone() == (0,)
     assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE month = '2026-11'").fetchone() == (2,)
 
 
@@ -116,7 +116,8 @@ def test_migration_keeps_target_era_rows_and_backs_up_the_database(db):
     assert backup.exists()
     assert sqlite3.connect(backup).execute("SELECT COUNT(*) FROM kpi_values").fetchone() == (1,)
     con = sqlite3.connect(db)
-    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (3,)
+    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (4,)
+    assert con.execute("SELECT MAX(version) FROM schema_version").fetchone() == (4,)
     assert con.execute("SELECT kpi, target, target_source, status, points, basis FROM kpi_values").fetchall() == \
         [("Orders", 9, "baseline", "good", 1.0, "target")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (2,)
