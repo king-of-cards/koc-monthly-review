@@ -2,9 +2,12 @@
 
   python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]
 
-Steps: lock -> Power BI login check (silent, never interactive) -> fetch 25 months (+ the current
-month so far) -> coverage table -> analyze -> numbers to confirm (xlsx) -> feedback (AI or rules) ->
-render dashboard -> save history -> email. The current month so far is shown on the page only: it is
+Steps: lock -> history database (DB_BACKEND: SQLite or MySQL; can't connect = the run stops, nothing
+written) -> Power BI login check (silent, never interactive) -> fetch 25 months (+ the current month so
+far) -> coverage table -> analyze -> numbers to confirm (xlsx) -> feedback (AI or rules) -> render
+dashboard -> save history (one transaction) -> report website + PDF of every month (output/site/,
+output/reports/<YYYY-MM>-report.pdf) -> publish to Cloudflare Pages (PUBLISH=cloudflare, never in a dry
+run) -> email. The current month so far is shown on the page only: it is
 never judged, never in the feedback or email, and never saved in the history.
 
   - One report failing doesn't stop the others: it is listed on the dashboard and in the email,
@@ -13,8 +16,10 @@ never judged, never in the feedback or email, and never saved in the history.
     fails the run: the admin gets a failure email with the fix. Nothing goes to management.
   - Exit code 0 ok, 1 partial, 2 failed.
   - Log: output/logs/<YYYY-MM-DD>.log; raw AI answers: output/logs/<YYYY-MM>-ai-response.json. Lock: output/run.lock (a lock older than 12 hours is stale).
-  - --dry-run writes the emails to output/email/*.eml instead of sending them (Power BI is still
-    read, read-only as always). --no-email skips email entirely.
+  - --dry-run writes the emails to output/email/*.eml instead of sending them and never uploads the
+    site (Power BI is still read, read-only as always). --no-email skips email entirely.
+  - The run's log lines go into the history's `logs` table too; secrets (passwords, tokens, API keys)
+    are blanked in every log.
 """
 from __future__ import annotations
 
@@ -57,6 +62,10 @@ class RunResult:
     hidden_blocks: list[str] = field(default_factory=list)  # blocks hidden for no report-month data
     confirm_file: Path | None = None        # output/confirm/<month>-numbers-to-confirm.xlsx
     reading_list: Path | None = None        # output/confirm/<month>-reading-list.md
+    pdf: Path | None = None                 # output/reports/<month>-report.pdf
+    site_dir: Path | None = None            # output/site
+    url: str | None = None                  # the published report (PUBLISH=cloudflare)
+    database: str | None = None             # where the history went ('SQLite ...' / 'MySQL user@host...')
 
     @property
     def status(self) -> str:
@@ -100,7 +109,20 @@ class Lock:
 
 
 # ---------- logging ----------
-def make_logger(log_dir: Path) -> tuple[logging.Logger, Path]:
+class _Keep(logging.Handler):
+    """Keeps the run's log lines for the history's logs table."""
+
+    def __init__(self):
+        super().__init__(logging.INFO)
+        self.records: list[tuple[str, str, str]] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.records.append((datetime.fromtimestamp(record.created).isoformat(timespec="seconds"),
+                             record.levelname, record.getMessage()))
+
+
+def make_logger(log_dir: Path, env: dict | None = None) -> tuple[logging.Logger, Path]:
+    from ..settings import RedactSecrets
     log_dir.mkdir(parents=True, exist_ok=True)
     log_file = log_dir / f"{date.today().isoformat()}.log"
     log = logging.getLogger(f"koc_review.run.{log_dir}")
@@ -115,6 +137,9 @@ def make_logger(log_dir: Path) -> tuple[logging.Logger, Path]:
     sh.setFormatter(logging.Formatter("%(message)s"))
     log.addHandler(fh)
     log.addHandler(sh)
+    for f in list(log.filters):
+        log.removeFilter(f)
+    log.addFilter(RedactSecrets(env or {}))                 # before any handler sees the message
     return log, log_file
 
 
@@ -145,6 +170,52 @@ def _is_auth_error(e: Exception) -> bool:
     return isinstance(e, (AuthError, PowerBIAuthError))
 
 
+# ---------- what the history keeps of the checks ----------
+def check_rows(crossed: list[dict], readings: list[dict], month: str) -> list[dict]:
+    """The checks table: every verify result of the run (verify.md) and the hand readings of the month."""
+    rows = [{"kind": "verify", "dept": c["dept"], "kpi": c["kpi"], "kpi_key": None, "month": c["month"],
+             "label": c["label"], "ours": c.get("ours"), "theirs": c.get("theirs"), "result": c["result"],
+             "source": c.get("kind"), "read_on": None} for c in crossed]
+    rows += [{"kind": "hand_reading", "dept": r.get("dept"), "kpi": r.get("name"), "kpi_key": r.get("kpi"),
+              "month": (r.get("period") or "")[:7], "label": "hand reading", "ours": None, "theirs": r.get("value"),
+              "result": None, "source": r.get("source"), "read_on": r.get("read_on")}
+             for r in readings if (r.get("period") or "")[:7] == month]
+    return rows
+
+
+def publish_step(month: str, rr: "RunResult", env: dict, db: Any, dry_run: bool, log: logging.Logger,
+                 session: Any = None) -> str | None:
+    """Upload output/site when PUBLISH=cloudflare (never in a dry run); a reports row after success."""
+    from . import history
+    from .publish import PublishError, file_facts, publish_settings, publish_site
+    try:
+        ps = publish_settings(env)
+    except PublishError as e:
+        rr.problems.append(f"Publish: {e}")
+        log.error(rr.problems[-1])
+        return None
+    if rr.site_dir is None:
+        log.info("Publish skipped: no site was built")
+        return None
+    if dry_run:
+        log.info("Publish skipped (dry run): the site is in %s", rr.site_dir)
+        return None
+    if not ps.on:
+        log.info("Publish skipped (PUBLISH=off): the site is in %s", rr.site_dir)
+        return None
+    try:
+        dep = publish_site(rr.site_dir, ps, session=session)
+        page, pdf_url = ps.urls(month)
+        size, checksum = file_facts(rr.pdf) if rr.pdf else (None, None)
+        history.add_report(rr.run_id, month, page, pdf_url if rr.pdf else "", size, checksum, db=db)
+        log.info("Published: %s (%d files, %d new; deployment %s)", page, dep["files"], dep["uploaded"], dep.get("url"))
+        return page
+    except Exception as e:  # noqa: BLE001
+        rr.problems.append(f"Publish to Cloudflare Pages failed: {e}")
+        log.error(rr.problems[-1])
+        return None
+
+
 # ---------- the run ----------
 def default_fetcher(month: str, config) -> dict:
     """Silent login check, then the read-only fetch. Never prompts."""
@@ -170,7 +241,9 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 out_dir: Path = OUTPUT_DIR, template: Path = TEMPLATE_FILE,
                 fetcher: Callable[[str, Any], dict] | None = None, config=None,
                 env: dict | None = None, feedback_callers: dict | None = None,
-                feedback_sleep: Callable[[float], None] = time.sleep) -> RunResult:
+                feedback_sleep: Callable[[float], None] = time.sleep,
+                make_pdf: Callable[..., Path] | None = None, publish_session: Any = None,
+                db_connector: Any = None) -> RunResult:
     from ..analysis.checks import coverage, coverage_markdown, coverage_table
     from ..analysis.dashboard import build_dashboard_data, so_far_page
     from ..analysis.period import analyze_period, summary_text
@@ -179,16 +252,20 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     from ..powerbi.fetch import consistency_checks, cross_checks, month_list, save as save_fetch, segment_checks
     from ..render.dashboard import render_dashboard
     from ..settings import read_env, report_pilot
+    from . import db as dbmod
     from . import email as mail
     from . import history
     from .confirm import write_confirm_xlsx
+    from ..powerbi.readings import load_readings
     from .reading_list import write_reading_list
 
     month_list(month, 1)                              # validates YYYY-MM
-    log, log_file = make_logger(out_dir / "logs")
-    rr = RunResult(month, log_file=log_file)
     env = read_env() if env is None else env
-    db = out_dir / "history" / "koc_review.db"
+    log, log_file = make_logger(out_dir / "logs", env)
+    keep = _Keep()
+    log.addHandler(keep)
+    rr = RunResult(month, log_file=log_file)
+    db: Any = None                                    # the open history database (db.Database)
     settings = mail.load_mail_settings(env)
     email_dir = out_dir / "email"
 
@@ -215,6 +292,17 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     try:
         log.info("KOC Monthly Review run for %s%s%s", month, " (dry run)" if dry_run else "",
                  " (no email)" if no_email else "")
+        try:                                          # before anything is fetched or written
+            db = dbmod.open_database(env, sqlite_path=out_dir / "history" / "koc_review.db", connector=db_connector)
+        except dbmod.DatabaseError as e:
+            rr.code = FAILED
+            rr.problems.append(f"History database: {e}. Nothing was fetched or written. Fix .env "
+                               "(DB_BACKEND, MYSQL_*) or the database server, then run again.")
+            log.error(rr.problems[-1])
+            admin_email(failed=True)
+            return rr
+        rr.database = db.label
+        log.info("History database: %s", db.label)
         rr.run_id = history.start_run(month, db)
         config = config or load_config()
 
@@ -236,7 +324,8 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.warning("Problem: %s", p)
         log.info("Fetched %s months (%s to %s) from %d reports", len(result["months"]), result["months"][0],
                  result["months"][-1], len(result["departments"]))
-        for c in cross_checks(result):
+        crossed = cross_checks(result)
+        for c in crossed:
             (log.warning if c["result"].startswith("MISMATCH") else log.info)(
                 "Cross-check %s / %s %s: ours %s, %s %s -> %s", c["dept"], c["kpi"], c["month"],
                 c["ours_text"], c["label"], c["theirs_text"], c["result"])
@@ -275,7 +364,6 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         log.info("%d of %d numbers match Power BI (confirmed independently)", n_ok, n_all)
         rr.confirm_file = write_confirm_xlsx(data, out_dir, config)
         log.info("Numbers to confirm: %s", rr.confirm_file)
-        from ..powerbi.readings import load_readings
         rr.reading_list = write_reading_list(data, out_dir, config, load_readings())
         log.info("Reading list for hand checks: %s", rr.reading_list)
         sf = result.get("so_far")
@@ -334,10 +422,33 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         # 6. history
         rr.code = PARTIAL if rr.problems else OK
         rr.snapshot = history.finish_run(rr.run_id, rr.status, errors=rr.problems, data=data, res=res, fb=fb,
-                                         feedback_source=fb["source"], feedback_model=fb.get("ai_model"), db=db)
-        log.info("History: run %s saved (%s), snapshot %s", rr.run_id, rr.status, rr.snapshot)
+                                         feedback_source=fb["source"], feedback_model=fb.get("ai_model"), db=db,
+                                         snapshot_dir=out_dir / "history",
+                                         checks=check_rows(crossed, load_readings(), month), coverage=cov)
+        log.info("History: run %s saved (%s) in %s, snapshot %s", rr.run_id, rr.status, db.label, rr.snapshot)
 
-        # 7. email
+        # 7. the report website and the PDFs, rebuilt from the database; then publish
+        n_before = len(rr.problems)
+        try:
+            from .site import build_site
+            site = build_site(db, out_dir, template=template, run_month=month, so_far=page_so_far, env=env,
+                              make_pdf=make_pdf, log=log.warning)
+            rr.site_dir = site.site_dir
+            rr.problems += site.problems
+            if month in site.pdfs:
+                rr.pdf = out_dir / "reports" / f"{month}-report.pdf"
+                log.info("PDF: %s (%d KB)", rr.pdf, rr.pdf.stat().st_size // 1024)
+            log.info("Report website: %s (%d month%s; PDF printed for %s)", site.site_dir, len(site.months),
+                     "" if len(site.months) == 1 else "s", ", ".join(site.printed) or "none: unchanged")
+        except Exception as e:  # noqa: BLE001 - the report and its history are already saved
+            rr.problems.append(f"Report website / PDF failed: {type(e).__name__}: {e}")
+            log.error(rr.problems[-1])
+        rr.url = publish_step(month, rr, env, db, dry_run, log, publish_session)
+        if len(rr.problems) > n_before:
+            rr.code = PARTIAL
+            history.update_run(rr.run_id, rr.status, rr.problems, db=db)
+
+        # 8. email
         if no_email:
             log.info("Email skipped (--no-email)")
         else:
@@ -366,6 +477,13 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         return rr
     finally:
         log.info("Finished: %s (exit %d)", rr.status, rr.code)
+        if db is not None:
+            if rr.run_id is not None:
+                try:
+                    history.save_logs(rr.run_id, keep.records, db=db)
+                except Exception as e:  # noqa: BLE001 - the log file still has every line
+                    log.error("Could not save the log lines in the history: %s", e)
+            db.close()
         lock.__exit__(None, None, None)
         for h in list(log.handlers):
             h.close()
