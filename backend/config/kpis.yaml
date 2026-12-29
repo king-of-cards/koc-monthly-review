@@ -320,17 +320,22 @@ departments:
     key: logistics_rto_not_in_master
     fix_owner: "Logistics team"
     # Returns booked in the month (by their own booking date) with no LR number, or an LR number that
-    # is in no MASTER row at all (Nov 2026: 1, LR ...0854 booked 4 Nov).
+    # is in no MASTER row at all, of any month (Nov 2026: 1, LR ...0854 booked 4 Nov). The MASTER list is
+    # read with ALL(): ALL(MASTER) is not enough, because the month filter on 'RTO shipment'[Booking date]
+    # (and, inside FILTER, the return's own row) reaches MASTER through the Booking date relationship,
+    # so a return booked a day after its MASTER row (LR ...5761: 10 Nov in MASTER, 11 Nov here) was missed.
     dax: >-
-      0 + COUNTROWS(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
-      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))))
+      VAR __lrs = CALCULATETABLE(VALUES(MASTER[LR number]), ALL())
+      RETURN 0 + COUNTROWS(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN __lrs)))
     date_column: "RTO shipment[Booking date]"
     date_guessed: false
     hidden: true
     notice: "add parcel{s} {detail} to the shipment sheet."
     notice_detail: >-
-      CONCATENATEX(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
-      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))),
+      VAR __lrs = CALCULATETABLE(VALUES(MASTER[LR number]), ALL())
+      RETURN CONCATENATEX(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN __lrs)),
       IF(LEN('RTO shipment'[LR number]) = 0, "with no LR number", "LR …" & RIGHT('RTO shipment'[LR number], 4))
       & " (booked " & FORMAT('RTO shipment'[Booking date], "d mmm") & ")", ", ", 'RTO shipment'[Booking date], ASC)
   - name: Shipping cost

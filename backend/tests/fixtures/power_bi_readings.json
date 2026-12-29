@@ -458,16 +458,6 @@
       "query_sha": "0182ea8f1d0f"
     },
     {
-      "kpi": "hr_attrition",
-      "dept": "HR",
-      "name": "Staff leaving %",
-      "period": "2026-11",
-      "value": 0.0814,
-      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
-      "read_on": "2026-12",
-      "query_sha": "adf29a02b127"
-    },
-    {
       "kpi": "hr_retention",
       "dept": "HR",
       "name": "Staff staying %",
@@ -556,6 +546,16 @@
       "source": "HR Main Dashboard / Retention rate table, Nov row (On Notice Period)",
       "read_on": "2026-12-28",
       "query_sha": "6b332649c9b6"
+    },
+    {
+      "kpi": "hr_attrition",
+      "dept": "HR",
+      "name": "Staff leaving %",
+      "period": "2026-11",
+      "value": 0.069,
+      "source": "Main Dashboard / Net Attrition % card",
+      "read_on": "2026-12-28",
+      "query_sha": "adf29a02b127"
     }
   ]
 }

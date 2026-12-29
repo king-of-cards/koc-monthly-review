@@ -122,6 +122,8 @@ def build_dashboard_data(result: dict, config: Config, with_feedback: bool = Tru
                 "confirm": bool(r.get("confirm") or k.confirm),
                 # ✓ Matches Power BI (confirmed independently, fetch.check_status); trust counts use it
                 "verified": st["checked"], "checked": st["checked"], "basis": st["basis"],
+                # a hand reading that today's value no longer matches: ⚠ Needs re-check, said on the card
+                "recheck": st.get("recheck"), "reading": st.get("reading"),
                 # a number still to confirm says so on its ⚠ Not confirmed badge (not under Data to fix)
                 "why": (f"a new number that still has to be checked against Power BI"
                         f"{' – ' + st['why'] if st['why'] else ''}") if (r.get("confirm") or k.confirm) and not st["checked"]

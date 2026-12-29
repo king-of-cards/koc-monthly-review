@@ -191,6 +191,7 @@ ul.thirty{margin:0;padding-left:20px;line-height:1.6;font-size:15px} ul.thirty l
 .tc{font-size:13.5px;color:var(--text)}
 .tx{font-size:12.5px;font-weight:600;color:var(--text2)}
 .todo{margin-top:6px;font-size:13px;background:var(--bad-bg);color:var(--text);border-radius:8px;padding:7px 9px;line-height:1.45}
+.recheck{margin-top:6px;font-size:13px;background:var(--watch-bg);color:var(--text);border-radius:8px;padding:6px 9px;line-height:1.45}
 .mini{width:100%;max-width:220px;height:auto;margin-top:6px;overflow:visible}
 .mini rect{fill:var(--bar)} .mini rect.nob{fill:var(--track)}
 .mini rect.cur.good{fill:var(--good)} .mini rect.cur.bad{fill:var(--bad)} .mini rect.cur.same,.mini rect.cur.none{fill:var(--same)}
@@ -311,7 +312,7 @@ details.how summary::before{content:"▸ "} details.how[open] summary::before{co
   .appendix{display:block;break-before:page}
   body{font-size:11.5px}
   .tiles{gap:8px;grid-template-columns:repeat(4,1fr)!important} .tile{padding:8px 9px;gap:2px;border-radius:8px} .tile .tv{font-size:17px} .hl{font-size:12.5px}
-  .tm,.tc,.tx,.why,.todo{font-size:10.5px} .tn{font-size:10.5px} .why,.todo{padding:4px 6px;margin-top:2px}
+  .tm,.tc,.tx,.why,.todo,.recheck{font-size:10.5px} .tn{font-size:10.5px} .why,.todo,.recheck{padding:4px 6px;margin-top:2px}
   .mini{display:none}
   .lists,.dgrid{grid-template-columns:1fr!important;gap:6px;margin-top:6px} .lists .fl{padding:6px 10px}
   .lists .fl ul,.thirty{margin:2px 0;font-size:11px} .lists .fl li,.thirty li{margin:1px 0}

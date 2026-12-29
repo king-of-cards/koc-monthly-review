@@ -236,7 +236,7 @@ Version 3, built by `analysis/dashboard.py` from a fetch: `month_keys` / `months
 `depts[]` (name, report, owner, `pages[]`, `kpis[]` with monthly `values` (null = no data),
 `num`/`den` for ratios, `key`, `tip`, `block`, `steady`, flags and `src`, `breakdowns[]` and
 `segments[]` (per-branch / per-executive tables) with `rows`), and `fb`
-(feedback for the default period). Each KPI also has `checked` (✓ confirmed independently against Power BI: a saved hand reading, a different measure that agrees, or a ratio of two ✓ parts),
+(feedback for the default period). Each KPI also has `checked` (✓ confirmed independently against Power BI: a saved hand reading that today's value still matches within tolerance, a different measure that agrees, or a ratio of two ✓ parts; a reading it no longer matches gives `recheck`, "⚠ Needs re-check"),
 `basis` / `why` and `how` ("how this is counted"). The data also has `generated_on`, `last_complete` and
 `checked [n, of]`. At render time only (not saved in the history) the run adds `feedback_by_month` and `so_far` (the
 current month to yesterday vs the same days of the report month). See `frontend/src/sample-data.json`

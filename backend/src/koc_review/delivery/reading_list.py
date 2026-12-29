@@ -136,6 +136,7 @@ def reading_items(data: dict, config: Config, readings: list[dict] | None = None
             saved = [r for r in readings or [] if r.get("kpi") == ck.key and r.get("period") == month]
             item = {"dept": cd.name, "report": cd.report, "page": ck.page, "key": ck.key, "name": ck.name,
                     "value": fmt_value(v, ck.format) if v is not None else None, "why": why,
+                    "recheck": k.get("recheck"),
                     "blocker": blocker(ck, why, cd.owner),
                     "saved": [f"{fmt_value(r['value'], ck.format)} read {r.get('read_on') or 'earlier'} "
                               f"({r.get('source')})" for r in saved]}
@@ -174,7 +175,10 @@ def _entry(out: list[str], it: dict, label: str, month_label: str, part_of: str 
     out.append(f"- **Read:** {it['read']}")
     if it.get("slicers"):
         out.append(f"- **Slicers:** {it['slicers']}; all other slicers at their default")
-    if it.get("why"):
+    if it.get("recheck"):
+        out.append(f"- **⚠ {it['recheck']}.** Read it again: if Power BI now shows our value, save the new reading; "
+                   "if not, tell us which figure is right.")
+    elif it.get("why"):
         out.append(f"- **Why it is ⚠:** {it['why']}")
     for s in it.get("saved") or []:
         out.append(f"- **Reading already saved:** {s}")
@@ -201,6 +205,12 @@ def reading_list_markdown(data: dict, config: Config, readings: list[dict] | Non
            "It compares the value with ours and refuses a mismatch (then tell us: the number needs fixing). "
            "A saved reading turns the number ✓ Matches Power BI from the next run, unless the number's note says "
            "a reading alone won't.", ""]
+    rech = [it for it in read if it.get("recheck")]
+    if rech:
+        out += ["## ⚠ Needs re-check", "",
+                "A saved reading that today's number no longer matches (outside ±1 for counts or ±0.5%). Read these "
+                "first; each is also listed under its report below.", ""]
+        out += [f"- {it['report']} / {it['name']} (`{it['key']}`): {it['recheck']}" for it in rech] + [""]
     reports: dict[str, dict[str, list[dict]]] = {}
     for it in read:
         reports.setdefault(it["report"], {}).setdefault(it["page"] or "(no page)", []).append(it)

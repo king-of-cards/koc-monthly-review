@@ -135,15 +135,21 @@ export function confirmTip(k) {
     : `Waiting for ${who} to check this number against the Power BI report.`;
 }
 export function badge(k) {
-  return k.checked ? '<span class="ck ok" title="Checked against the Power BI report">✓ Matches Power BI</span>'
-    : `<span class="ck no" title="${esc(confirmTip(k))}">⚠ Not yet confirmed</span>`;
+  if (k.checked) return '<span class="ck ok" title="Checked against the Power BI report">✓ Matches Power BI</span>';
+  if (k.recheck) return `<span class="ck no re" title="${esc(k.recheck)}.">⚠ Needs re-check</span>`;
+  return `<span class="ck no" title="${esc(confirmTip(k))}">⚠ Not yet confirmed</span>`;
 }
 // "How is this counted?": the full detail, closed (the one place where report words may appear)
 export function howDetails(k, M, d) {
   const how = (k.how || k.tip || k.name).replace(/\{month\}/g, M.month);
   const src = [d && d.report, k.page].filter(Boolean).join(", ");
-  const basis = /^hand reading/.test(k.basis || "") ? "someone read the same number off the Power BI report" : k.basis;
-  const st = k.checked ? `Checked: ${basis || "matches the Power BI report"}.` : `Not yet confirmed: ${k.why || "nothing independent to compare with yet"}. ${confirmTip(k)}`;
+  const rd = k.reading;
+  const basis = /^hand reading/.test(k.basis || "")
+    ? (rd ? `someone read ${rd.value} for ${rd.period} off the Power BI report on ${rd.on}` : "someone read the number off the Power BI report")
+    : k.basis;
+  const st = k.checked ? `Checked: ${basis || "matches the Power BI report"}.`
+    : k.recheck ? `${k.recheck}. Someone needs to read it off the Power BI report again.`
+    : `Not yet confirmed: ${k.why || "nothing independent to compare with yet"}. ${confirmTip(k)}`;
   return `<details class="how"><summary>How is this counted?</summary><div class="how-b">
     <p>${esc(how)}</p>
     <p><b>Period:</b> ${esc(M.label)}</p>
@@ -241,6 +247,7 @@ function card(D, d, k, r, M, C, small) {
     ${small ? "" : miniBars(D, k, M.b, st, name)}
     ${k.matters ? `<div class="why">💡 <b>Why it matters:</b> ${esc(k.matters)}</div>` : ""}
     ${todo}
+    ${k.recheck && !k.checked ? `<div class="recheck">⚠ ${esc(k.recheck)}</div>` : ""}
     ${howDetails(k, M, d)}
   </div>`;
 }

@@ -891,10 +891,16 @@ def to_verify_markdown(result: dict, per_page: int = 2) -> str:
             "of the same query, a different measure that agrees, or a ratio of two ✓ numbers; ⚠ = not confirmed yet, "
             "with why)", "",
             "| Report | KPI | | Why |", "|---|---|---|---|"]
+    names0 = {(d["name"], k.get("key") or k["name"]): (d["report"], k["name"]) for d in result["departments"] for k in d["kpis"]}
+    rech = [(names0[key], st["recheck"]) for key, st in status.items() if st.get("recheck")]
+    if rech:
+        out[-2:-2] = ["### ⚠ Needs re-check", ""] + [f"- {_cell(rep)} / {_cell(name)}: {_cell(t)}"
+                                                    for (rep, name), t in rech] + [""]
     names = {(d["name"], k.get("key") or k["name"]): (d["report"], k["name"]) for d in result["departments"] for k in d["kpis"]}
     for key, st in status.items():
         rep, name = names[key]
-        out.append(f"| {_cell(rep)} | {_cell(name)} | {'✓ Matches Power BI' if st['checked'] else '⚠ Not confirmed'} | "
+        mark = "✓ Matches Power BI" if st["checked"] else "⚠ Needs re-check" if st.get("recheck") else "⚠ Not confirmed"
+        out.append(f"| {_cell(rep)} | {_cell(name)} | {mark} | "
                    f"{_cell(st['basis'] or st['why'])} |")
     out += second_source_markdown(result, status, checks)
     gone = [(d["report"], k["name"], k.get("note") or "") for d in result["departments"] for k in d["kpis"]
@@ -976,6 +982,45 @@ def second_source_markdown(result: dict, status: dict, checks: list[dict]) -> li
     return out
 
 
+def read_on_label(read_on: str | None) -> str:
+    """'2026-12-28' -> '28 Dec 2026', '2026-12' -> 'Dec 2026'."""
+    if not read_on:
+        return "an earlier day"
+    try:
+        if len(read_on) == 7:
+            return month_label(read_on)
+        d = date.fromisoformat(read_on)
+        return f"{d.day} {d:%b %Y}"
+    except ValueError:
+        return read_on
+
+
+def reading_now(r: dict, k: dict, months: list[str]) -> float | None:
+    """Today's value of the number for the reading's period (a month or a 'start..end' range), if fetched."""
+    if ".." in r["period"]:
+        return (k.get("range_values") or {}).get(r["period"])
+    vals = k.get("values") or []
+    i = months.index(r["period"]) if r["period"] in months else None
+    return vals[i] if i is not None and i < len(vals) else None
+
+
+def reading_state(r: dict, k: dict, months: list[str]) -> tuple[str, float | None]:
+    """('agrees' | 'differs' | 'unknown', today's value): a reading counts only while today's value for its
+    period is within the usual tolerance of it (±1 for counts or ±0.5%, or the reading's own tolerance_pct)."""
+    now = reading_now(r, k, months)
+    if now is None:
+        return "unknown", None
+    return ("agrees" if _good(compare(now, r["value"], k["format"], r.get("tolerance_pct") or 0)) else "differs"), now
+
+
+def recheck_text(r: dict, k: dict, now: float, report_month: str) -> str:
+    """'Needs re-check: Power BI showed 8.1% when read on Dec 2026, now 6.9%' (the period named when it is
+    not the report month)."""
+    per = "" if r["period"] == report_month else f" for {period_label(r['period'])}"
+    return (f"Needs re-check: Power BI showed {fmt_value(r['value'], k['format'])}{per} when read on "
+            f"{read_on_label(r.get('read_on'))}, now {fmt_value(now, k['format'])}")
+
+
 def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> list[str]:
     """verify.md: every saved hand reading, whether its query is still ours, and our value now."""
     from .readings import load_readings
@@ -989,12 +1034,10 @@ def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> 
             continue
         d, k = hit
         same = bool(k.get("query_sha")) and r.get("query_sha") == k.get("query_sha")
-        if ".." in r["period"]:
-            now = (k.get("range_values") or {}).get(r["period"])
-        else:
-            vals = k.get("values") or []
-            now = vals[result["months"].index(r["period"])] if r["period"] in result["months"] and vals else None
+        now = reading_now(r, k, result["months"])
         vs = compare(now, r["value"], k["format"], r.get("tolerance_pct") or 0) if now is not None else "not fetched this run"
+        if same and now is not None and not _good(vs):
+            vs = f"**⚠ Needs re-check** ({vs})"
         rows.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | {period_label(r['period'])} | "
                     f"{fmt_value(r['value'], k['format'])} | {_cell(r.get('source') or '')} | {r.get('read_on') or ''} | "
                     f"{'same' if same else '**changed: read it again**'} | "
@@ -1003,8 +1046,9 @@ def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> 
         return []
     return ["", "## Hand readings (independent confirmation)", "",
             "Numbers a person read off the report, saved with `python -m koc_review checks add`. A reading gives ✓ while "
-            "the number's query is the same as when it was read. \"Now\" is today's value for that period: a gap means "
-            "the data changed since the reading, not that the query is wrong.", "",
+            "the number's query is the same as when it was read and today's value for that period (\"Now\") is within "
+            "±1 (counts) or ±0.5% of it (or the reading's own tolerance). Outside that the number shows ⚠ Needs re-check: "
+            "the data changed since the reading, or the reading was wrong; read it again.", "",
             "| Report | Number | Period | Read | Where | Read on | Query | Now | Now vs read |",
             "|---|---|---|---:|---|---|---|---:|---|"] + rows
 
@@ -1206,11 +1250,22 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
             bad = [c for c in indep if c["result"].startswith("MISMATCH")]
             tech = [c for c in mine if c.get("kind") == "technical check"]
             mine_r = [r for r in readings if r.get("kpi") == key and r.get("dept", d["name"]) == d["name"]]
-            fresh = [r for r in mine_r if k.get("query_sha") and r.get("query_sha") == k["query_sha"]]
+            same_q = [r for r in mine_r if k.get("query_sha") and r.get("query_sha") == k["query_sha"]]
+            latest: dict[str, dict] = {}          # the newest reading of each period decides
+            for r in same_q:
+                if r["period"] not in latest or (r.get("read_on") or "") >= (latest[r["period"]].get("read_on") or ""):
+                    latest[r["period"]] = r
+            fresh, recheck = [], None
+            for r in latest.values():
+                state, now = reading_state(r, k, result["months"])
+                if state == "agrees":
+                    fresh.append(r)
+                elif state == "differs" and (recheck is None or r["period"] == month):
+                    recheck = recheck_text(r, k, now, month)
             v = None if k.get("error") or not k.get("values") else k["values"][-1]
-            ok = v is not None and not k.get("confirm") and not k.get("unavailable") and not bad
-            raw[key] = {"k": k, "v": v, "good": good, "bad": bad, "tech": tech, "fresh": fresh,
-                        "stale": [r for r in mine_r if r not in fresh], "ok": ok,
+            ok = v is not None and not k.get("confirm") and not k.get("unavailable") and not bad and not recheck
+            raw[key] = {"k": k, "v": v, "good": good, "bad": bad, "tech": tech, "fresh": fresh, "recheck": recheck,
+                        "stale": [r for r in mine_r if r not in same_q], "ok": ok,
                         "checked": ok and bool(fresh or good)}
         by_key = {key: x["k"] for key, x in raw.items()}
         for key, x in raw.items():
@@ -1218,7 +1273,9 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
                 continue
             k = x["k"]
             if x["fresh"]:
-                r = x["fresh"][-1]
+                r = next((r for r in x["fresh"] if r["period"] == month), x["fresh"][-1])
+                x["reading"] = {"value": fmt_value(r["value"], k["format"]), "on": read_on_label(r.get("read_on")),
+                                "period": period_label(r["period"])}
                 x["basis"] = (f"hand reading on the Power BI report ({r.get('source') or 'report'}, read "
                               f"{r.get('read_on') or 'earlier'}): {fmt_value(r['value'], k['format'])} for {period_label(r['period'])}")
             else:
@@ -1251,6 +1308,11 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
             if k.get("hidden"):
                 continue
             basis = why = None
+            recheck = x["recheck"] or next((f"Needs re-check: it is worked out from {by_key[p]['name']}, and "
+                                            + raw[p]["recheck"].removeprefix("Needs re-check: ")
+                                            for p in (k.get("ratio") or {}).get("numerator", [])
+                                            + (k.get("ratio") or {}).get("denominator", [])
+                                            if raw.get(p, {}).get("recheck")), None)
             parts = (k.get("ratio") or {}).get("numerator", []) + (k.get("ratio") or {}).get("denominator", [])
             if x["checked"]:
                 basis = x["basis"]
@@ -1258,8 +1320,9 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
                 unchecked = [by_key[p]["name"] for p in parts if p in raw and not raw[p]["checked"]]
                 fails = [c for c in consistency if c["dept"] == d["name"] and c["ok"] is False
                          and key in _terms_of(c, d)]
-                why = _why_not_checked(k, x["v"], x["bad"], month, unchecked, x, fails)
-            out[(d["name"], key)] = {"checked": x["checked"], "basis": basis, "why": why}
+                why = recheck or _why_not_checked(k, x["v"], x["bad"], month, unchecked, x, fails)
+            out[(d["name"], key)] = {"checked": x["checked"], "basis": basis, "why": why, "recheck": recheck,
+                                     "reading": x.get("reading")}
     return out
 
 
