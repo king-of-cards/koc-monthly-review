@@ -206,8 +206,8 @@ def test_migration_from_schema_3_keeps_everything_and_imports_the_snapshot(tmp_p
     (path.parent / "2026-11.json").write_text(json.dumps({"run_id": 2, "month": "2026-11", "status": "ok",
                                                           "data": d, "analysis": {"summary": {}}}), encoding="utf-8")
     db = DB.connect_sqlite(path)
-    assert db.version() == 3 and DB.migrate(db) is True and db.version() == 5
-    assert path.with_name("koc_review.pre-v5.db").exists()              # backed up first
+    assert db.version() == 3 and DB.migrate(db) is True and db.version() == 6
+    assert path.with_name("koc_review.pre-v6.db").exists()              # backed up first
     assert "dept_summary" not in db.tables()
     assert db.query("SELECT dept, better, verdict FROM summary") == [{"dept": "overall", "better": 1, "verdict": "Mixed"}]
     fb = {r["kind"]: (json.loads(r["json"]), r["written_by"], r["model"]) for r in db.query("SELECT * FROM feedback")}
@@ -222,7 +222,7 @@ def test_migration_from_schema_3_keeps_everything_and_imports_the_snapshot(tmp_p
     assert H.stored_feedback(["2026-11"], db=db)["2026-11"]["this_month_only"] == {"lines": ["y"]}
     assert set(H.month_snapshots(db)) == {"2026-11"}
     assert DB.migrate(db) is False                                      # a second time changes nothing
-    assert db.query("SELECT version FROM schema_version") == [{"version": 5}]
+    assert db.query("SELECT version FROM schema_version") == [{"version": 6}]
     db.close()
 
 
@@ -360,7 +360,7 @@ def test_db_commands(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(DB, "open_database", opened)
     assert M.main(["db", "check"]) == 0
     out = capsys.readouterr().out
-    assert "Server: SQLite" in out and "Schema version: 5" in out and re.search(r"kpi_values\s+2", out)
+    assert "Server: SQLite" in out and "Schema version: 6" in out and re.search(r"kpi_values\s+2", out)
     assert M.main(["db", "migrate-from-sqlite"]) == 2
     assert "Set DB_BACKEND=mysql" in capsys.readouterr().err
 

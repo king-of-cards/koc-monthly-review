@@ -36,8 +36,22 @@ Nothing is published to management until an admin approves it. Each month goes t
    approved run, renders the final page and PDF without the banner (`2026-11-dashboard.html`,
    `2026-11-report.pdf`), rebuilds the report website with approved months only, publishes it when
    `PUBLISH=cloudflare` (the URLs go in the `reports` table) and sends the management email
-   (`--no-email` to skip it). It refuses when the month has no draft, and when Power BI was refreshed
-   after the draft was synced: then sync again, review, approve.
+   (`--no-email` to skip it). It refuses when the month has no draft.
+
+   If Power BI was refreshed after the draft was synced, approve reads the month's numbers again and
+   compares them with the draft, with the same tolerance as the re-check rule (within 5%, 5 points for
+   a percentage, ±1 for a count under 20). Nothing changed: it approves as normal. Something changed:
+   it lists what changed and refuses with "Sync again first". To approve the draft anyway:
+
+   ```bash
+   python -m koc_review approve --month 2026-11 --by "Asha" --force --reason "late orders, shown next month"
+   ```
+
+   A forced approval is recorded with who, why and what had changed, and `status` marks it "(forced)".
+
+   **Old drafts**: the drafts synced before a month's approved run are kept for 90 days after the
+   approval; then their detail rows are deleted. The run itself and its Better / Same / Worse summary
+   stay in `history`, and so do the approved run and its logs.
 
 ```bash
 python -m koc_review status           # each month: draft / approved, last synced, approved by / at, URL

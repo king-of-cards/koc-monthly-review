@@ -1,19 +1,24 @@
 """Approve: the admin's sign-off that turns a month's draft into the final, published report.
 
   python -m koc_review approve --month YYYY-MM --by "<name or email>" [--yes] [--no-email]
+                               [--force --reason "<why>"]
 
 Flow per month: SYNC (`run`, a draft, can repeat) -> REVIEW (the draft page and PDF in output/reports/)
 -> APPROVE (this): final, locked, published. Nothing reaches management before it.
 
   1. Refuses when the month has no draft, or is already approved.
-  2. Refuses when Power BI was refreshed after the draft was synced (the draft may be out of date):
-     sync again. The refresh times are read live (GET only); if Power BI can't be reached, the last
-     refresh known at sync time is used, with a warning.
+  2. When Power BI was refreshed after the draft was synced, re-reads the month's numbers (read-only)
+     and compares them with the draft, with the re-check tolerance (within 5%, 5 points for a
+     percentage, ±1 for a count under 20). Nothing changed: approves as normal. Something changed:
+     lists it and refuses ("Sync again first"), unless --force --reason "<why>" is given; that approval
+     is recorded with who, why and what had changed (runs / months approval_note). The refresh times
+     are read live (GET only); if Power BI can't be reached, the last refresh known at sync is used.
   3. Shows a short summary and asks "Approve and publish? (y/N)" (--yes skips the question: for the
      admin page later).
   4. Marks the run approved (locked), renders the final page and PDF without the DRAFT banner, rebuilds
      the report website (approved months only), publishes it when PUBLISH=cloudflare and records the
      URLs in the reports table, then sends the management email (unless --no-email).
+  5. Drafts synced before an approval are kept 90 days after it, then pruned (history.prune_old_drafts).
 """
 from __future__ import annotations
 
@@ -79,6 +84,48 @@ def power_bi_refresh(datasets: list[str]) -> str | None:
     return latest_refresh([client.latest_refresh(s.workspace_id, d) for d in datasets])
 
 
+def refetch_month(month: str, config=None) -> dict:
+    """The month's numbers read again from Power BI (read-only; two months, the second for ratios' context)."""
+    from ..config import load_config
+    from ..powerbi.auth import get_token
+    from ..powerbi.client import PowerBIClient
+    from ..powerbi.fetch import fetch
+    from ..settings import load_powerbi_settings
+    s = load_powerbi_settings()
+    if not s.workspace_id:
+        raise ValueError("POWERBI_WORKSPACE_ID is not set")
+    get_token(s)
+    client = PowerBIClient(lambda: get_token(s))
+    return fetch(client, s.workspace_id, config or load_config(), month, 2)
+
+
+def changes_since_draft(data: dict, fresh: dict, month: str) -> list[str]:
+    """The draft's shown numbers for the month against a fresh fetch: 'Store Sales / Orders: 541 in the
+    draft, now 560'. Within the re-check tolerance (reading_gap) counts as unchanged."""
+    from ..powerbi.fetch import fmt_value, reading_gap
+    i = (data.get("month_keys") or []).index(month)
+    j = fresh["months"].index(month)
+    now = {(d["name"], k.get("key")): k for d in fresh["departments"] for k in d["kpis"]}
+    out = []
+    for d in data.get("depts") or []:
+        for k in d.get("kpis") or []:
+            if k.get("unavailable"):
+                continue
+            vals = k.get("values") or []
+            old = vals[i] if i < len(vals) else None
+            fk = now.get((d["name"], k.get("key")))
+            new = None if fk is None or fk.get("error") or not fk.get("values") else fk["values"][j]
+            if old is None and new is None:
+                continue
+            fmt = k.get("format") or "number"
+            if old is None or new is None:
+                out.append(f"{d['name']} / {k['name']}: {fmt_value(old, fmt) if old is not None else 'no value'} in "
+                           f"the draft, now {fmt_value(new, fmt) if new is not None else 'no value'}")
+            elif abs(new - old) > reading_gap(old, fmt) + 1e-9:
+                out.append(f"{d['name']} / {k['name']}: {fmt_value(old, fmt)} in the draft, now {fmt_value(new, fmt)}")
+    return out
+
+
 def summary(month: str, run: dict, state: dict, snap: dict) -> dict:
     """What the admin sees before approving."""
     from .run import feedback_by
@@ -113,7 +160,9 @@ def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = Fa
                   ask: Callable[[str], str] = input, say: Callable[[str], None] = print,
                   refresh_checker: Callable[[list[str]], str | None] | None = power_bi_refresh,
                   make_pdf: Callable[..., Path] | None = None, publish_session: Any = None,
-                  db_connector: Any = None, email_to_file: bool = False) -> ApproveResult:
+                  db_connector: Any = None, email_to_file: bool = False, force: bool = False,
+                  reason: str | None = None, refetcher: Callable[[str], dict] | None = refetch_month,
+                  today: str | None = None) -> ApproveResult:
     """email_to_file: write the management email to output/email/<month>.eml instead of sending it."""
     from ..powerbi.fetch import month_list
     from ..render.dashboard import render_dashboard
@@ -136,6 +185,8 @@ def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = Fa
 
     if not (by or "").strip():
         return refuse('Say who approves: --by "<name or email>"')
+    if force and not (reason or "").strip():
+        return refuse('--force needs a reason: --reason "<why it is approved anyway>"')
     try:
         publish_settings(env)                         # a bad PUBLISH setting: refuse before locking anything
     except PublishError as e:
@@ -180,10 +231,25 @@ def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = Fa
             say("⚠ This draft didn't record which Power BI datasets it read, so newer refreshes can't be checked.")
         known = latest_refresh([live, run.get("refreshed_at")])
         synced = parse_time(run.get("started_at"))
+        note = None
         if known and synced and parse_time(known) > synced:
-            return refuse(f"⚠ Power BI was refreshed at {show_time(known)}, after this draft was synced "
-                          f"({show_time(run.get('started_at'))}): the draft may be out of date. Sync again with "
-                          f"python -m koc_review run --month {month}, review it, then approve.")
+            say(f"Power BI was refreshed at {show_time(known)}, after this draft was synced "
+                f"({show_time(run.get('started_at'))}): reading {month}'s numbers again to compare with the draft…")
+            try:
+                changed = changes_since_draft(snap["data"], refetcher(month), month)
+            except Exception as e:  # noqa: BLE001
+                changed = [f"the numbers could not be read again ({type(e).__name__}: {e})"]
+            if not changed:
+                say("Nothing changed beyond the re-check tolerance: the draft still stands.")
+            elif not force:
+                return refuse("Sync again first: since the draft was synced, these changed:\n"
+                              + "\n".join(f"  - {c}" for c in changed)
+                              + f"\nSync with python -m koc_review run --month {month}, review it, then approve "
+                              "(or approve this draft anyway with --force --reason \"<why>\").")
+            else:
+                note = (f"Approved with --force by {by.strip()}: {reason.strip()}. Changed since the draft: "
+                        + "; ".join(changed))
+                say("⚠ " + note)
 
         s = summary(month, run, state, snap)
         say(summary_text(s))
@@ -195,8 +261,12 @@ def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = Fa
             if answer.strip().lower() not in ("y", "yes"):
                 return refuse("Not approved: nothing was changed.")
 
-        ar.approved_at = history.approve_run(month, run["id"], by, db)
-        say(f"Approved: {month}, run {run['id']}, by {by.strip()} at {show_time(ar.approved_at)}")
+        ar.approved_at = history.approve_run(month, run["id"], by, db, note=note)
+        say(f"Approved: {month}, run {run['id']}, by {by.strip()} at {show_time(ar.approved_at)}"
+            + (" (forced)" if note else ""))
+        pruned = history.prune_old_drafts(db, today=today)
+        if pruned:
+            say(f"Old drafts pruned (more than 90 days after their month's approval): runs {', '.join(map(str, pruned))}")
 
         # the final page (no DRAFT banner), the site of approved months with their PDFs, then publish
         data = snap["data"]

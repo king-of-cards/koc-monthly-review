@@ -9,6 +9,7 @@
   python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email] [--reopen --by NAME]
                                         SYNC: the month's DRAFT, never published (exit 0/1/2)
   python -m koc_review approve --month YYYY-MM --by "<name or email>" [--yes] [--no-email]
+        [--force --reason "<why>"]
                                         APPROVE the draft: locked, final report + PDF, published, emailed
   python -m koc_review status           each month: draft / approved, synced, approved by / at, URL
   python -m koc_review publish --month YYYY-MM   rebuild and upload the site (approved months only)
@@ -181,7 +182,8 @@ def cmd_approve(args: argparse.Namespace) -> int:
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
-    return approve_month(args.month, args.by, yes=args.yes, no_email=args.no_email).code
+    return approve_month(args.month, args.by, yes=args.yes, no_email=args.no_email, force=args.force,
+                         reason=args.reason).code
 
 
 def cmd_status(_: argparse.Namespace) -> int:
@@ -517,6 +519,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--by", required=True, help='who approves: "<name or email>"')
     ap.add_argument("--yes", action="store_true", help="don't ask \"Approve and publish? (y/N)\"")
     ap.add_argument("--no-email", action="store_true", help="don't send the management email")
+    ap.add_argument("--force", action="store_true",
+                    help="approve even if the numbers changed since the draft (needs --reason; recorded)")
+    ap.add_argument("--reason", help="why it is approved with --force")
     ap.set_defaults(fn=cmd_approve)
     sub.add_parser("status", help="each month: draft / approved, last synced, approved by / at, published URL"
                    ).set_defaults(fn=cmd_status)

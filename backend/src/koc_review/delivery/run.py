@@ -463,6 +463,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             log.warning("Power BI refresh time not read: %s", err)
         log.info("History: run %s saved as the %s DRAFT (%s) in %s, snapshot %s", rr.run_id, month, rr.status,
                  db.label, rr.snapshot)
+        pruned = history.prune_old_drafts(db)
+        if pruned:
+            log.info("Old drafts pruned (more than 90 days after their month's approval): runs %s",
+                     ", ".join(map(str, pruned)))
         if pbi.get("refreshed_at"):
             log.info("Latest Power BI refresh known: %s", pbi["refreshed_at"])
 

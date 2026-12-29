@@ -40,7 +40,12 @@ def env(tmp_path, fetched):
         r["power_bi"] = {"datasets": ["ds1"], "refreshed_at": "2026-12-01T02:00:00Z", "errors": []}
         return r
     out = tmp_path / "output"
-    return {"out": out, "tpl": tpl, "cfg": write_cfg(tmp_path), "fetcher": fetcher, "calls": calls,
+    refetched = []
+
+    def refetch(month):                                              # what Power BI says at approve time
+        refetched.append(month)
+        return json.loads(json.dumps(result))
+    return {"refetch": refetch, "refetched": refetched, "result": result, "out": out, "tpl": tpl, "cfg": write_cfg(tmp_path), "fetcher": fetcher, "calls": calls,
             "db": out / "history" / "koc_review.db"}
 
 
@@ -54,7 +59,7 @@ def sync(e, extra_env=None, session=None, **kw):
 def approve(e, session=None, said=None, **kw):
     said = [] if said is None else said
     session = session or FakeCloudflare()                            # never the real Cloudflare
-    kw = {"yes": True, "refresh_checker": None, **kw}
+    kw = {"yes": True, "refresh_checker": None, "refetcher": e["refetch"], **kw}
     return approve_month("2026-11", kw.pop("by", "Asha (admin)"), no_email=True, env=ENV | CF, out_dir=e["out"],
                          template=e["tpl"], make_pdf=fake_pdf, publish_session=session, say=said.append, **kw)
 
@@ -145,14 +150,108 @@ def test_approve_refuses_a_month_already_approved(env):
     assert ar.code == REFUSED and "is already approved" in ar.message and "--reopen" in ar.message
 
 
-def test_approve_refuses_a_draft_older_than_the_latest_power_bi_refresh(env):
+def _later(env, rr):
+    return (parse_time(H.run_row(rr.run_id, env["db"])["started_at"]) + timedelta(minutes=5)).isoformat()
+
+
+def test_no_refresh_since_the_sync_approves_without_reading_again(env):
+    sync(env)
+    assert approve(env, refresh_checker=lambda ds: "2026-12-01T03:00:00Z").code == 0
+    assert env["refetched"] == []
+
+
+def test_a_refresh_with_nothing_changed_approves_normally(env):
     rr = sync(env)
-    later = (parse_time(H.run_row(rr.run_id, env["db"])["started_at"]) + timedelta(minutes=5)).isoformat()
-    ar = approve(env, refresh_checker=lambda ds: later)
-    assert ar.code == REFUSED and "Power BI was refreshed at" in ar.message and "Sync again" in ar.message
+    said = []
+    ar = approve(env, refresh_checker=lambda ds: _later(env, rr), said=said)
+    assert ar.code == 0 and env["refetched"] == ["2026-11"]
+    assert "Nothing changed beyond the re-check tolerance: the draft still stands." in said
+    assert H.month_state("2026-11", env["db"])["approval_note"] is None
+
+
+def _bump(env, name, factor):
+    """The fresh fetch with one shown number of the month changed."""
+    def refetch(month):
+        env["refetched"].append(month)
+        r = json.loads(json.dumps(env["result"]))
+        k = next(k for d in r["departments"] for k in d["kpis"] if k["name"] == name)
+        k["values"][r["months"].index(month)] *= factor
+        return r
+    return refetch
+
+
+def test_a_refresh_that_changed_numbers_refuses_and_lists_them(env):
+    rr = sync(env)
+    small = approve(env, refresh_checker=lambda ds: _later(env, rr), refetcher=_bump(env, "Orders", 1.04))
+    assert small.code == 0                                           # 4%: within the tolerance
+    H.reopen_month("2026-11", "Asha", env["db"])
+    rr = sync(env)
+    ar = approve(env, refresh_checker=lambda ds: _later(env, rr), refetcher=_bump(env, "Orders", 1.10))
+    assert ar.code == REFUSED and ar.message.startswith("Sync again first: since the draft was synced, these changed:")
+    assert "  - Shop / Orders: 130 in the draft, now 143" in ar.message and "--force --reason" in ar.message
     assert H.month_state("2026-11", env["db"])["status"] == "draft"
-    earlier = "2026-12-01T03:00:00Z"
-    assert approve(env, refresh_checker=lambda ds: earlier).code == 0
+
+
+def test_force_approves_anyway_and_records_who_and_why(env, monkeypatch, capsys):
+    rr = sync(env)
+    bumped = _bump(env, "Orders", 1.10)
+    ar = approve(env, refresh_checker=lambda ds: _later(env, rr), refetcher=bumped, force=True)
+    assert ar.code == REFUSED and ar.message.startswith("--force needs a reason")
+    ar = approve(env, refresh_checker=lambda ds: _later(env, rr), refetcher=bumped, force=True,
+                 reason="late orders, will show next month")
+    assert ar.code == 0
+    note = ("Approved with --force by Asha (admin): late orders, will show next month. Changed since the draft: "
+            "Shop / Orders: 130 in the draft, now 143")
+    assert H.month_state("2026-11", env["db"])["approval_note"] == note
+    assert H.run_row(rr.run_id, env["db"])["approval_note"] == note
+    from koc_review import main as M
+    orig = DB.open_database
+    monkeypatch.setattr(DB, "open_database", lambda *a, **k: orig({}, sqlite_path=env["db"]))
+    M.main(["status"])
+    out = capsys.readouterr().out
+    assert "Asha (admin) (forced)" in out and note in out
+
+
+def test_a_failed_re_read_refuses_unless_forced(env):
+    rr = sync(env)
+
+    def down(month):
+        raise ConnectionError("no network")
+    ar = approve(env, refresh_checker=lambda ds: _later(env, rr), refetcher=down)
+    assert ar.code == REFUSED and "the numbers could not be read again (ConnectionError: no network)" in ar.message
+
+
+# ---------- old drafts ----------
+def test_drafts_before_the_approval_are_pruned_90_days_after_it(tmp_path):
+    db = DB.open_database({}, sqlite_path=tmp_path / "h.db")
+    d1 = one_run(db, "2026-11", approve=False)
+    d2 = one_run(db, "2026-11", approve=False)
+    H.approve_run("2026-11", d2, "Admin", db)
+    approved_at = H.month_state("2026-11", db)["approved_at"]
+    at = parse_time(approved_at)
+    assert H.prune_old_drafts(db, today=(at + timedelta(days=89)).isoformat()) == []
+    assert H.prune_old_drafts(db, today=(at + timedelta(days=90)).isoformat()) == [d1]
+    assert db.scalar("SELECT COUNT(*) FROM kpi_values WHERE run_id = ?", (d1,)) == 0
+    assert db.scalar("SELECT COUNT(*) FROM snapshots WHERE run_id = ?", (d1,)) == 0
+    assert db.scalar("SELECT COUNT(*) FROM feedback WHERE run_id = ?", (d1,)) == 0
+    assert db.scalar("SELECT COUNT(*) FROM summary WHERE run_id = ?", (d1,)) > 0          # the summary stays
+    row = H.run_row(d1, db)
+    assert row["pruned_at"] and row["status"] == "superseded" and row["month"] == "2026-11"
+    assert db.scalar("SELECT COUNT(*) FROM kpi_values WHERE run_id = ?", (d2,)) > 0       # the approved run: kept
+    assert H.prune_old_drafts(db, today=(at + timedelta(days=200)).isoformat()) == []    # once
+    db.close()
+
+
+def test_a_draft_after_a_reopen_is_not_pruned(tmp_path):
+    db = DB.open_database({}, sqlite_path=tmp_path / "h.db")
+    a = one_run(db, "2026-11")                                       # approved
+    H.reopen_month("2026-11", "Asha", db)
+    b = one_run(db, "2026-11", approve=False)                        # the new draft: still the month's draft
+    assert H.prune_old_drafts(db, today="2027-06-01T00:00:00+00:00") == []
+    H.approve_run("2026-11", b, "Asha", db)
+    assert H.prune_old_drafts(db, today="2027-12-01T00:00:00+00:00") == []   # a: reopened, b: approved
+    assert H.run_row(a, db)["approval"] == "reopened" and H.run_row(a, db)["pruned_at"] is None
+    db.close()
 
 
 def test_approve_falls_back_to_the_known_refresh_when_power_bi_is_unreachable(env):
@@ -237,7 +336,9 @@ def test_migration_to_v5_approves_months_already_published_and_drafts_the_rest(t
     db = DB.connect_sqlite(path)
     with db.transaction():                                           # a schema 4 database, as before
         for table in DB.TABLES:
-            cols = [(c, t) for c, t in DB.TABLES[table] if not (table == "runs" and c in DB.RUN_APPROVAL_COLUMNS)]
+            v6 = {c for tb, c, _ in DB.V6_COLUMNS if tb == table}
+            cols = [(c, t) for c, t in DB.TABLES[table]
+                    if not (table == "runs" and c in DB.RUN_APPROVAL_COLUMNS) and c not in v6]
             if table == "months":
                 continue
             ty = DB.TYPES["sqlite"]
@@ -248,7 +349,7 @@ def test_migration_to_v5_approves_months_already_published_and_drafts_the_rest(t
                                "finished_at": "2026-12-01T00:05:00+00:00", "status": "ok"})
         db.insert("reports", {"run_id": 1, "month": "2026-10", "dashboard_url": "u", "pdf_url": "p",
                               "published_at": "2026-12-02T00:00:00+00:00"})
-    assert db.version() == 4 and DB.migrate(db) and db.version() == 5
+    assert db.version() == 4 and DB.migrate(db) and db.version() == 6
     oct_, nov = H.month_state("2026-10", db), H.month_state("2026-11", db)
     assert (oct_["status"], oct_["approved_run_id"], oct_["approved_by"]) == ("approved", 1, "before approvals")
     assert (nov["status"], nov["run_id"], nov["approved_run_id"]) == ("draft", 2, None)

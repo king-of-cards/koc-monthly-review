@@ -241,8 +241,8 @@ def set_run_sources(run_id: int, datasets: list[str], refreshed_at: str | None, 
                   (json.dumps(sorted(set(datasets))), refreshed_at, run_id))
 
 
-def approve_run(month: str, run_id: int, by: str, db: Path | Database = DB_FILE) -> str:
-    """Lock run_id as the month's approved run. Returns approved_at."""
+def approve_run(month: str, run_id: int, by: str, db: Path | Database = DB_FILE, note: str | None = None) -> str:
+    """Lock run_id as the month's approved run (note: why it was approved with --force). Returns approved_at."""
     if not (by or "").strip():
         raise ValueError("say who approves: --by \"<name or email>\"")
     with opened(db) as d, d.transaction():
@@ -250,10 +250,10 @@ def approve_run(month: str, run_id: int, by: str, db: Path | Database = DB_FILE)
         if m is None or m["status"] != "draft" or m["run_id"] != run_id:
             raise MonthLocked(f"run {run_id} is not the current draft of {month}")
         at = now()
-        d.execute("UPDATE runs SET approval = 'approved', approved_by = ?, approved_at = ? WHERE id = ?",
-                  (by.strip(), at, run_id))
-        d.execute("UPDATE months SET status = 'approved', approved_run_id = ?, approved_by = ?, approved_at = ? "
-                  "WHERE month = ?", (run_id, by.strip(), at, month))
+        d.execute("UPDATE runs SET approval = 'approved', approved_by = ?, approved_at = ?, approval_note = ? "
+                  "WHERE id = ?", (by.strip(), at, note, run_id))
+        d.execute("UPDATE months SET status = 'approved', approved_run_id = ?, approved_by = ?, approved_at = ?, "
+                  "approval_note = ? WHERE month = ?", (run_id, by.strip(), at, note, month))
         return at
 
 
@@ -268,6 +268,39 @@ def reopen_month(month: str, by: str, db: Path | Database = DB_FILE) -> dict:
         d.execute("UPDATE months SET status = 'draft', approved_run_id = NULL, reopened_by = ?, reopened_at = ? "
                   "WHERE month = ?", (by, at, month))
         return {**m, "status": "draft", "reopened_by": by, "reopened_at": at}
+
+
+DRAFT_KEEP_DAYS = 90
+KEEP_WHEN_PRUNED = ("summary", "scores")       # a pruned draft keeps its run row and these
+
+
+def prune_old_drafts(db: Path | Database = DB_FILE, today: str | None = None, keep_days: int = DRAFT_KEEP_DAYS) -> list[int]:
+    """Drafts synced before their month's approval are kept for keep_days after the approval; then their
+    row data is deleted (the run row and its Better / Steady / Worse summary stay, marked pruned_at).
+    The approved run, a reopened (once approved) run and logs are never pruned. Returns the run ids."""
+    from datetime import datetime, timedelta, timezone
+
+    from .db import RUN_TABLES
+
+    def t(x):
+        dt = datetime.fromisoformat(x.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    when = t(today or now())
+    pruned = []
+    with opened(db) as d, d.transaction():
+        for m in d.query("SELECT month, approved_run_id, approved_at FROM months WHERE status = 'approved' "
+                         "AND approved_at IS NOT NULL"):
+            if when - t(m["approved_at"]) < timedelta(days=keep_days):
+                continue
+            # the drafts synced before the approved run (run ids only grow)
+            for r in d.query("SELECT id FROM runs WHERE month = ? AND id < ? AND approval = 'draft' "
+                             "AND pruned_at IS NULL", (m["month"], m["approved_run_id"])):
+                for table in RUN_TABLES:
+                    if table not in KEEP_WHEN_PRUNED:
+                        d.execute(f"DELETE FROM {table} WHERE run_id = ?", (r["id"],))
+                d.execute("UPDATE runs SET pruned_at = ? WHERE id = ?", (when.isoformat(timespec="seconds"), r["id"]))
+                pruned.append(r["id"])
+    return pruned
 
 
 def list_months(db: Path | Database = DB_FILE) -> list[dict]:
@@ -291,8 +324,11 @@ def format_months(rows: list[dict], where: str | None = None) -> str:
              f"{'Approved at (UTC)':17}  Published", "-" * 110]
     for r in rows:
         run = r["approved_run_id"] if r["status"] == "approved" else r["run_id"]
+        by = (r["approved_by"] or "—") + (" (forced)" if r.get("approval_note") and r["status"] == "approved" else "")
         lines.append(f"{r['month']:7}  {r['status']:8}  {run or '—':>4}  {t(r['synced_at']):17}  "
-                     f"{(r['approved_by'] or '—')[:22]:22}  {t(r['approved_at']):17}  {r.get('url') or '—'}")
+                     f"{by[:22]:22}  {t(r['approved_at']):17}  {r.get('url') or '—'}")
+        if r.get("approval_note") and r["status"] == "approved":
+            lines.append(f"{'':9}{r['approval_note']}")
         if r.get("reopened_at") and r["status"] == "draft":
             lines.append(f"{'':9}reopened by {r['reopened_by']} at {t(r['reopened_at'])}")
     return "\n".join(lines)

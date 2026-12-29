@@ -74,6 +74,7 @@ python -m koc_review run                       # SYNC the previous calendar mont
 python -m koc_review run --month 2026-11 --dry-run   # the admin email written to output/email/*.eml, not sent
 python -m koc_review run --month 2026-11 --reopen --by "Asha"   # sync an approved month again (back to draft)
 python -m koc_review approve --month 2026-11 --by "Asha"        # summary, "Approve and publish? (y/N)", then publish + email
+#   (Power BI refreshed since the sync: re-reads the month; changed numbers refuse unless --force --reason "<why>")
 python -m koc_review status                    # each month: draft / approved, synced, approved by / at, URL
 python -m koc_review history                   # runs: month, status, Better / Steady / Worse, feedback source
 
