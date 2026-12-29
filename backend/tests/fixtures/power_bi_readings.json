@@ -556,6 +556,56 @@
       "source": "Main Dashboard / Net Attrition % card",
       "read_on": "2026-12-28",
       "query_sha": "adf29a02b127"
+    },
+    {
+      "kpi": "logistics_shipments",
+      "dept": "Logistics",
+      "name": "Shipments",
+      "period": "2026-11",
+      "value": 73.0,
+      "source": "KOC Logistics / domestic 70 + international 3, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "a46d4199d67a"
+    },
+    {
+      "kpi": "logistics_profit",
+      "dept": "Logistics",
+      "name": "Logistics profit",
+      "period": "2026-11",
+      "value": 87292.0,
+      "source": "KOC Logistics / Profit card 87.29K, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "b7817a34b8e1"
+    },
+    {
+      "kpi": "logistics_cost_per_shipment",
+      "dept": "Logistics",
+      "name": "Shipping cost per shipment",
+      "period": "2026-11",
+      "value": 1014.0,
+      "source": "KOC Logistics / Expenses 74.05K / 73 shipments, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "dd3f0559fa7b"
+    },
+    {
+      "kpi": "store_orders",
+      "dept": "Store Sales",
+      "name": "Orders",
+      "period": "2026-11",
+      "value": 541.0,
+      "source": "POS GMB page / Converted Orders POS total, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "7362c3468532"
+    },
+    {
+      "kpi": "store_customers_ordered",
+      "dept": "Store Sales",
+      "name": "Customers who ordered",
+      "period": "2026-11",
+      "value": 498.0,
+      "source": "POS GMB page / Converted POS total, 1-30 Nov",
+      "read_on": "2026-12-28",
+      "query_sha": "dfcdab2c5967"
     }
   ]
 }
