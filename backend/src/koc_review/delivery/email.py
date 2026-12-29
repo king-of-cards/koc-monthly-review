@@ -204,7 +204,7 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
             if is_headline(k, r):
                 todo = (f"<br><span style=\"font-size:12px\"><b>What to do:</b> {_e(k['action'])}</span>"
                         if r["state"] == "worse" and k.get("action") else "")
-                meaning = k.get("meaning") or k.get("tip")
+                meaning = (k.get("meaning") or k.get("tip") or "").replace("{month}", month.split()[0])
                 tip = f"<br><span style=\"font-size:12px;color:#8a909c\">{_e(meaning)}</span>" if meaning else ""
                 head.append(f"<tr><td {td}><b>{_e(k['name'])}</b>{tip}</td>"
                             f"<td {td} style=\"white-space:nowrap\"><b style=\"font-size:15px\">{_e(_val(k, r['value']))}</b></td>"
@@ -229,7 +229,8 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
     hk = fb.get("housekeeping") or []
     housekeeping = "".join(
         f"<h4 style=\"margin:10px 0 2px;font-size:13px\">{_e(g['title'])} ({g['count']})"
-        f" <span style=\"font-weight:400;color:#8a909c\">· {_e(g['owner'])}</span></h4>"
+        + (f" <span style=\"font-weight:400;color:#8a909c\">· {_e(g['owner'])}</span>" if g.get("owner") else "")
+        + "</h4>"
         "<ul style=\"font-size:13px;color:#535a67;margin-top:2px\">"
         + "".join(f"<li>{_e(h)}</li>" for h in g["items"]) + "</ul>"
         for g in hk if g.get("count")) if hk else "<p style=\"font-size:13px;color:#535a67\">Nothing to tidy up.</p>"
@@ -259,7 +260,7 @@ def management_html(data: dict, res: dict, fb: dict, problems: list[str]) -> str
 <h2 {h2}>🧹 Data to fix</h2><ul style="margin-top:0">{fix}</ul>
 {prob}
 {''.join(depts)}
-<h3 style="margin:22px 0 6px">Data housekeeping</h3>
+<h3 style="margin:22px 0 6px">All data checks</h3>
 {housekeeping}
 {('<h3 style="margin:22px 0 6px">Notes</h3><p style="font-size:13px;color:#535a67">' + '<br>'.join(_e(n) for n in notes) + '</p>') if notes else ''}
 <p style="font-size:12px;color:#8a909c;margin-top:24px">The full dashboard is attached ({_e(data['month_keys'][b])}-dashboard.html: open it in a browser; pick any month and comparison at the top).
@@ -298,9 +299,9 @@ def management_text(data: dict, res: dict, fb: dict, problems: list[str]) -> str
                     text += f" What to do: {k['action']}"
             lines.append(text)
     if fb.get("housekeeping"):
-        lines += ["", "Data housekeeping:"]
+        lines += ["", "All data checks:"]
         for g in (g for g in fb["housekeeping"] if g.get("count")):
-            lines += [f"  {g['title']} ({g['count']}) · {g['owner']}:"] + [f"    - {h}" for h in g["items"]]
+            lines += [f"  {g['title']} ({g['count']})" + (f" · {g['owner']}" if g.get("owner") else "") + ":"] + [f"    - {h}" for h in g["items"]]
     if data.get("hidden_blocks"):
         lines += ["", f"No {month} data, so not shown: " + "; ".join(data["hidden_blocks"])]
     lines += ["", "* = headline number", "The dashboard is attached (open it in a browser)."]

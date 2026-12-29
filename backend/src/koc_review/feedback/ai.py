@@ -180,7 +180,7 @@ def build_input(data: dict, res: dict) -> dict:
                 continue
             six = r.get("six") or None
             item = {
-                "kpi": k["name"], "what_it_means": k.get("meaning") or k.get("tip") or None, "block": k.get("block"),
+                "kpi": k["name"], "what_it_means": (k.get("meaning") or k.get("tip") or "").replace("{month}", period) or None, "block": k.get("block"),
                 "better_when": {"higher": "higher", "lower": "lower", "neutral": "neither"}[k["dir"]],
                 "value": _f(r["value"], k["format"]),
                 "trend": STATE_LABELS[r["state"]] if r["trend"] else None,
@@ -594,7 +594,7 @@ BANNED = re.compile(r"\btargets?\b|\btargeted\b|\bgoals?\b|\bon[- ]track\b|\boff
 # words managers should never have to decode (the plain-language rules)
 JARGON = re.compile(r"(?<!\bon )\baverages?\b|\busual levels?\b|\b(?:3|three)[- ]month\b(?! (?:high|low))|\bbaselines?\b|"
                     r"\bmomentum\b|\b(?:un)?settled\b|\battrition\b|\bstw\b|\bconv\b|\bdb\b|\bKPIs?\b|"
-                    r"\bmeasures?\b|\bratios?\b", re.I)
+                    r"\bmeasures?\b|\bmetrics?\b|\bratios?\b|\bPOS\b|\bGMB\b|\bRTOs?\b", re.I)
 MAX_WORDS = 30          # a sentence over this many words is rejected (the rules ask for about 20)
 # the "No comparison" version never compares
 COMPARING = re.compile(r"\bbetter\b|\bworse\b|\bup from\b|\bdown from\b|\bcompared?\b|\bcomparison\b|"
@@ -849,11 +849,13 @@ def check_wording(fb: dict, inp: dict) -> list[str]:
                 by_value = [f for fs in facts.values() for f in fs if f["values"] & written]
             if not TREND.search(original):
                 continue
-            # department names are not KPI names: "Store Sales (POS)" must not read as "Store sales (₹)"
-            # (blanked only where it is longer than any KPI name there: "Amazon orders" stays a KPI)
+            # department names are not KPI names: "Store Sales" must not read as "Store sales (₹)"
+            # (blanked where it is longer than any KPI name there, or as long and written exactly as the
+            # department's name: "Amazon orders" and "store sales" stay KPIs)
             def blank(m: re.Match) -> str:
                 k = names.match(original, m.start())
-                return " " * len(m.group(0)) if not k or k.end() < m.end() else m.group(0)
+                exact = k is not None and k.end() == m.end() and m.group(0) in depts
+                return " " * len(m.group(0)) if not k or k.end() < m.end() or exact else m.group(0)
             sentence = dept_rx.sub(blank, original) if dept_rx else original
             hits = list(names.finditer(sentence))
             # Text before the first KPI name ("Customer Support answered 10,765 chats (highest on record)")

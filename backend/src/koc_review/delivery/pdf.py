@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import html
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -29,11 +30,12 @@ WINDOWS_BROWSERS = (
 PATH_BROWSERS = ("chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "microsoft-edge",
                  "msedge", "chrome")
 A4 = {"paperWidth": 8.27, "paperHeight": 11.69}          # inches
+# The short version for management: the page's own print rules decide what shows (no "See details",
+# no "How is this counted?", plus the store tables appendix), so nothing is opened here.
 PREPARE_JS = """(() => {
   window.dispatchEvent(new Event('beforeprint'));
   document.documentElement.dataset.theme = 'light';
-  document.querySelectorAll('details').forEach(d => { d.open = true; });
-  return document.querySelectorAll('details').length;
+  return document.querySelectorAll('.tile').length;
 })()"""
 READY_JS = "document.readyState === 'complete' && !!(document.querySelector('#view .dept, #view .card') || !document.querySelector('#view'))"
 
@@ -175,7 +177,7 @@ def make_report_pdf(html_file: Path, pdf_file: Path, month_label: str, env: dict
             time.sleep(0.2)
         cdp.eval(PREPARE_JS)
         time.sleep(0.6)                                          # re-render after beforeprint
-        cdp.eval(PREPARE_JS)                                     # details created by the re-render open too
+        cdp.eval(PREPARE_JS)                                     # again, after the re-render
         head, foot = header_footer(month_label)
         r = cdp.call("Page.printToPDF", {**A4, "printBackground": True, "displayHeaderFooter": True,
                                          "headerTemplate": head, "footerTemplate": foot,
@@ -210,6 +212,10 @@ def make_report_pdf(html_file: Path, pdf_file: Path, month_label: str, env: dict
 
 
 def pdf_pages(pdf: Path) -> int:
-    """A rough page count (the /Type /Page objects), for the run log and tests."""
+    """The page count, for the run log and tests: the page tree's largest /Count (its root), else the
+    /Type /Page objects."""
     data = Path(pdf).read_bytes()
+    counts = [int(n) for n in re.findall(rb"/Count (\d+)", data)]
+    if counts:
+        return max(counts)
     return data.count(b"/Type /Page") - data.count(b"/Type /Pages") or data.count(b"/Type/Page") - data.count(b"/Type/Pages")

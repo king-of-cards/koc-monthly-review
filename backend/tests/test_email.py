@@ -151,7 +151,7 @@ def test_three_lists_and_housekeeping(data, settings, tmp_path):
     html = msg.get_body(("html",)).get_content()
     assert html.index("Fewer people visited.") < html.index("What went well") < html.index("Shop · E: 14")
     assert html.index("What needs work") < html.index("Bring B back.") < html.index("Data to fix")
-    assert html.index("Data housekeeping") < html.index("Fix in the store records (Alert report) (2)") \
+    assert html.index("All data checks") < html.index("Fix in the store records (Alert report) (2)") \
         < html.index("To confirm against Power BI (1)")
     assert "· store manager" in html and "Shop · D" in html
     assert "No data this month" not in html                                      # empty group hidden
@@ -166,9 +166,9 @@ def test_three_lists_and_housekeeping(data, settings, tmp_path):
 
 
 def test_hidden_blocks_are_listed(data, settings):
-    data["hidden_blocks"] = ["Store Sales (POS) / Google listing"]
+    data["hidden_blocks"] = ["Store Sales / Google listing"]
     msg = M.build_management_email(data, analyze_period(data, 4, 4, "prev"), fb(), settings, None)
-    assert "No November 2026 data, so not shown: Store Sales (POS) / Google listing" in msg.get_body(("plain",)).get_content()
+    assert "No November 2026 data, so not shown: Store Sales / Google listing" in msg.get_body(("plain",)).get_content()
 
 
 def test_headline_numbers_first_with_comparison_and_what_to_do(settings, tmp_path):

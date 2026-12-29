@@ -20,7 +20,7 @@ WS = "ws1"
 
 
 def test_every_hand_reading_now_has_a_live_check():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
     assert len(CARDS) == 22
     for r in CARDS:
         k = pos.kpi(r["kpi"])
@@ -36,7 +36,7 @@ def test_every_hand_reading_now_has_a_live_check():
 
 
 def test_the_new_live_checks_are_configured():
-    pos = next(d for d in load_config().departments if d.name == "Store Sales (POS)")
+    pos = next(d for d in load_config().departments if d.name == "Store Sales")
     want = {"store_customer_budget": "Full Potential Budget", "store_budget_won": "Converted Budget",
             "store_walkins_not_ordered": "Not Converted count", "store_walkins_not_attended": "Non Interaction"}
     for key, measure in want.items():

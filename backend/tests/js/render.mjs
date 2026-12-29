@@ -19,6 +19,6 @@ const year = opts.year || (num ? +D.month_keys[b].slice(0, 4) : +D.so_far.month.
 process.stdout.write(JSON.stringify({
   cal_month: V.monthCalendar(D, b, year), years: V.calendarYears(D),
   cal_compare: num ? V.compareCalendar(D, b, out.compare, opts.year || (out.compare.i >= 0 ? +D.month_keys[out.compare.i].slice(0, 4) : year)) : "",
-  html: out.html, hidden: out.hidden, label: out.month.label, compare: out.compare.name,
+  help: V.renderHelp(), html: out.html, hidden: out.hidden, label: out.month.label, compare: out.compare.name,
   months: V.monthOptions(D), compares: typeof out.month.b === "number" ? V.compareOptions(D, out.month.b) : [],
 }));

@@ -191,7 +191,7 @@ def test_phone_numbers_are_scrubbed_from_every_text():
 
 
 def test_store_insights_go_in_as_aggregates_only(data):
-    data["depts"][0]["name"] = "Store Sales (POS)"
+    data["depts"][0]["name"] = "Store Sales"
     data["depts"][0]["kpis"][0]["key"] = "store_walkins"          # marks the Store Sales department
     data["depts"][0]["segments"][0].update(
         {"rank_by": "conversion_rate", "rank_min": ["customers_attended", 1], "sort_by": "customers_attended",
@@ -605,13 +605,13 @@ def test_the_prompt_has_no_targets_and_reserves_trend_words():
 
 
 def test_a_department_name_is_not_read_as_a_kpi_name():
-    # the live Gemini false positive: "Store Sales (POS)" was read as the KPI "Store sales (₹)"
+    # the live Gemini false positive: "Store Sales" was read as the KPI "Store sales (₹)"
     inp = {"departments": [
-        {"department": "Store Sales (POS)", "kpis": [
+        {"department": "Store Sales", "kpis": [
             {"kpi": "Walk-ins", "better_when": "higher", "six_months": "6-month low"},
             {"kpi": "Store sales (₹)", "better_when": "higher"}]},
         {"department": "Amazon", "kpis": [{"kpi": "Amazon orders", "better_when": "higher"}]}]}
-    ok = "Walk-ins in Store Sales (POS) are at a 6-month low of 1,132."
+    ok = "Walk-ins in Store Sales are at a 6-month low of 1,132."
     assert ai.check_wording({"went_well": [ok]}, inp) == []
     (bad,) = ai.check_wording({"went_well": ["Store sales hit a 6-month low."]}, inp)   # the KPI itself
     assert "no high, low or record is marked in the input for Store sales" in bad
@@ -780,7 +780,7 @@ def test_a_claim_without_the_numbers_name_is_checked_against_the_number_it_wrote
 
 
 # ---------- feedback polish ----------
-CARD_INP = {"departments": [{"department": "Store Sales (POS)", "kpis": [
+CARD_INP = {"departments": [{"department": "Store Sales", "kpis": [
     {"kpi": "Conversion rate", "better_when": "higher", "value": "44%", "out_of_every_100": "44",
      "write_share_as": "44 out of every 100", "plain_sentence": "x",
      "card_context": "That's the highest in 7 months. It has improved every month since June."},

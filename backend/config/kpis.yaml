@@ -103,13 +103,15 @@ departments:
   kpis:
   - name: Amazon orders
     key: amazon_orders
+    unit: "orders"
+    why: "Amazon sells for us around the clock. More orders there means more income without extra store staff."
     headline: true
     say_up: "We got more orders on Amazon: {value} in {month}, up from {base} in {base_month}."
     say_down: "We got fewer orders on Amazon: {value} in {month}, down from {base} in {base_month}."
     say_same: "Amazon orders held steady: {value} in {month}, close to {base} in {base_month}."
     say_only: "We got {value} orders on Amazon in {month}."
-    meaning: "Orders customers placed with us on Amazon."
-    action: "Fewer Amazon orders means less online income. Check our Amazon listings, prices and stock."
+    meaning: "Orders customers placed with us on Amazon in {month}."
+    action: "Check our Amazon listings, prices and stock."
     tip: Orders received on Amazon in the month.
     page: Amazon Orders Dashboard
     measure: Total Orders
@@ -117,13 +119,15 @@ departments:
     steady_pct: 25
   - name: Orders delivered %
     key: amazon_delivered_pct
+    unit: "out of every 100 orders"
+    why: "An order only turns into money once it reaches the customer. Stuck orders lead to refunds and bad reviews."
     headline: true
     say_up: "More Amazon orders reached customers: {per100} out of every 100 were delivered, up from {base_per100} in {base_month}."
     say_down: "Fewer Amazon orders reached customers: {per100} out of every 100 were delivered, down from {base_per100} in {base_month}."
     say_same: "About the same share of Amazon orders was delivered: {per100} out of every 100, close to {base_per100} in {base_month}."
     say_only: "{num} of the {den} Amazon orders from {month} have been delivered. That is {per100} out of every 100."
-    meaning: "Out of every 100 Amazon orders, how many have reached the customer."
-    action: "Undelivered orders lead to refunds and bad reviews. Ask the courier about orders that are stuck."
+    meaning: "Out of every 100 Amazon orders placed in {month}, how many have reached the customer."
+    action: "Ask the courier about orders that are stuck."
     tip: Share of the month's Amazon orders that have been delivered.
     page: Amazon Orders Dashboard
     format: percent
@@ -133,13 +137,15 @@ departments:
     steady_pct: 25
   - name: Cancelled orders
     key: amazon_cancelled_orders
+    unit: "orders"
+    why: "Every cancelled order is a sale we lost after the customer had already chosen us."
     headline: true
     say_up: "More Amazon orders were cancelled: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer Amazon orders were cancelled: {value} in {month}, down from {base} in {base_month}."
     say_same: "Amazon cancellations held steady at {value}, close to {base} in {base_month}."
     say_only: "{value} Amazon orders were cancelled in {month}."
-    meaning: "Amazon orders that were cancelled by the customer or by Amazon."
-    action: "Every cancellation is a lost sale. Find out why customers cancelled."
+    meaning: "Amazon orders from {month} that the customer or Amazon cancelled."
+    action: "Find out why customers cancelled, and fix the most common reason."
     tip: Amazon orders cancelled in the month.
     page: Amazon Orders Dashboard
     measure: Total Cancelled Orders 1
@@ -164,13 +170,14 @@ departments:
       note: "Returned to seller plus still returning (Nov 2026: 2 + 1)."
   - name: Delivered order value
     key: amazon_delivered_value
+    why: "This is the money Amazon actually brings in, after undelivered orders."
     headline: true
     say_up: "Delivered Amazon orders brought in more money: {value} in {month}, up from {base} in {base_month}."
     say_down: "Delivered Amazon orders brought in less money: {value} in {month}, down from {base} in {base_month}."
     say_same: "Money from delivered Amazon orders held steady at {value}, close to {base} in {base_month}."
     say_only: "Delivered Amazon orders from {month} are worth {value} so far."
-    meaning: "The value of Amazon orders that have reached customers."
-    action: "Less money is coming in from Amazon. Check which products are selling less."
+    meaning: "The value of Amazon orders from {month} that reached customers."
+    action: "Check which products are selling less on Amazon."
     tip: Value of the month's Amazon orders that have been delivered.
     page: Amazon Orders Dashboard
     measure: Total Delivered Amount
@@ -193,12 +200,14 @@ departments:
   kpis:
   - name: Shipments
     key: logistics_shipments
+    unit: "parcels"
+    why: "It shows how busy dispatch was. More parcels need more packing time and courier pickups."
     headline: true
     say_up: "We booked more parcels: {value} in {month}, up from {base} in {base_month}."
     say_down: "We booked fewer parcels: {value} in {month}, down from {base} in {base_month}."
     say_same: "We booked about as many parcels: {value} in {month}, close to {base} in {base_month}."
     say_only: "We booked {value} parcels with couriers in {month}."
-    meaning: "Parcels booked with couriers, in India and abroad."
+    meaning: "Parcels booked with couriers in {month}, within India and abroad."
     tip: Parcels booked with couriers in the month (domestic and international).
     page: Page 1
     column: {table: MASTER, agg: count_rows}
@@ -206,13 +215,16 @@ departments:
     verified: true                            # Nov 2026: 75 (72 domestic + 3 international)
   - name: Average delivery time
     key: logistics_delivery_days
+    diff_down: "{diff} faster"
+    diff_up: "{diff} slower"
+    why: "Invitations must reach guests before the wedding. Faster delivery means happier customers."
     headline: true
     say_up: "Parcels took longer to reach customers: {value} on average from booking to delivery, up from {base} in {base_month}."
     say_down: "Parcels reached customers faster: {value} on average from booking to delivery, down from {base} in {base_month}."
     say_same: "Parcels took about as long to arrive: {value} on average, close to {base} in {base_month}."
     say_only: "Parcels took {value} on average to go from booking to delivery in {month}."
-    meaning: "Days from booking a parcel to the customer receiving it."
-    action: "Slow delivery upsets customers. Ask the couriers why parcels are taking longer."
+    meaning: "From booking with the courier to the customer receiving it, parcels booked in {month}."
+    action: "Ask the couriers why parcels are taking longer, and send more parcels with the faster courier."
     tip: Average days from booking to delivery.
     how: "Average days from booking to delivery for shipments booked in {month_full}; delivery status as of {today}."
     page: Page 1
@@ -244,13 +256,16 @@ departments:
     note: "MASTER[Amount] is the amount paid to the courier. Mixes domestic and international."
   - name: Shipping cost per shipment (domestic)
     key: logistics_cost_per_shipment_domestic
+    diff_down: "{diff} less per parcel"
+    diff_up: "{diff} more per parcel"
+    why: "Courier charges come straight out of the profit on every order we ship."
     headline: true
     say_up: "Each domestic parcel cost us more to send: {value}, up from {base} in {base_month}. Comparing courier rates could bring this down."
     say_down: "Each domestic parcel cost us less to send: {value}, down from {base} in {base_month}."
     say_same: "Each domestic parcel cost about the same to send: {value}, close to {base} in {base_month}."
     say_only: "Each domestic parcel cost us {value} to send in {month}."
-    meaning: "What couriers charged us for each parcel sent within India."
-    action: "Each parcel costs more to send, which cuts profit. Compare courier rates."
+    meaning: "What couriers charged us for each parcel sent within India in {month}."
+    action: "Compare courier rates and send more parcels with the cheaper courier."
     tip: Courier charges per domestic shipment.
     page: Page 1
     format: currency
@@ -268,13 +283,14 @@ departments:
     steady_pct: 25
   - name: Logistics profit
     key: logistics_profit
+    why: "Shipping should pay for itself. A loss here eats into what we earn on the cards."
     headline: true
     say_up: "Shipping earned us more: {value} in {month}, up from {base} in {base_month}."
     say_down: "Shipping earned us less: {value} in {month}, down from {base} in {base_month}."
     say_same: "Shipping earned about the same: {value} in {month}, close to {base} in {base_month}."
     say_only: "Shipping earned us {value} in {month}."
-    meaning: "What customers paid for shipping, minus what couriers charged us."
-    action: "Shipping is earning less. Compare courier charges with what customers pay for shipping."
+    meaning: "What customers paid for shipping in {month}, minus what couriers charged us."
+    action: "Compare courier charges with what customers pay for shipping, and update shipping prices if needed."
     tip: What customers paid for shipping minus what the couriers charged.
     page: Page 1
     measure: Profit
@@ -302,20 +318,26 @@ departments:
       note: "Matches the LR numbers as two lists instead of filtering one table by the other."
   - name: Returns not in the shipment log
     key: logistics_rto_not_in_master
+    fix_owner: "Logistics team"
     # Returns booked in the month (by their own booking date) with no LR number, or an LR number that
-    # is in no MASTER row at all (Nov 2026: 1, LR ...0854 booked 4 Nov).
+    # is in no MASTER row at all, of any month (Nov 2026: 1, LR ...0854 booked 4 Nov). The MASTER list is
+    # read with ALL(): ALL(MASTER) is not enough, because the month filter on 'RTO shipment'[Booking date]
+    # (and, inside FILTER, the return's own row) reaches MASTER through the Booking date relationship,
+    # so a return booked a day after its MASTER row (LR ...5761: 10 Nov in MASTER, 11 Nov here) was missed.
     dax: >-
-      0 + COUNTROWS(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
-      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))))
+      VAR __lrs = CALCULATETABLE(VALUES(MASTER[LR number]), ALL())
+      RETURN 0 + COUNTROWS(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN __lrs)))
     date_column: "RTO shipment[Booking date]"
     date_guessed: false
     hidden: true
-    notice: "{n} returned parcel{s} not found in the shipment log ({detail}). Add {it} to MASTER."
+    notice: "add parcel{s} {detail} to the shipment sheet."
     notice_detail: >-
-      CONCATENATEX(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
-      || NOT ('RTO shipment'[LR number] IN CALCULATETABLE(VALUES(MASTER[LR number]), ALL(MASTER)))),
-      IF(LEN('RTO shipment'[LR number]) = 0, "no LR number", "LR …" & RIGHT('RTO shipment'[LR number], 4))
-      & " booked " & FORMAT('RTO shipment'[Booking date], "d mmm"), ", ", 'RTO shipment'[Booking date], ASC)
+      VAR __lrs = CALCULATETABLE(VALUES(MASTER[LR number]), ALL())
+      RETURN CONCATENATEX(FILTER('RTO shipment', LEN('RTO shipment'[LR number]) = 0
+      || NOT ('RTO shipment'[LR number] IN __lrs)),
+      IF(LEN('RTO shipment'[LR number]) = 0, "with no LR number", "LR …" & RIGHT('RTO shipment'[LR number], 4))
+      & " (booked " & FORMAT('RTO shipment'[Booking date], "d mmm") & ")", ", ", 'RTO shipment'[Booking date], ASC)
   - name: Shipping cost
     key: logistics_shipping_cost
     column: {table: MASTER, column: Amount, agg: sum}
@@ -372,12 +394,14 @@ departments:
   kpis:
   - name: Orders received
     key: production_orders
+    unit: "orders"
+    why: "It shows how much work came into production. A big rise needs more people on the floor."
     headline: true
     say_up: "More orders reached production: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer orders reached production: {value} in {month}, down from {base} in {base_month}."
     say_same: "About as many orders reached production: {value}, close to {base} in {base_month}."
     say_only: "{value} orders reached production in {month}."
-    meaning: "Orders that entered production."
+    meaning: "Orders that entered production in {month}."
     tip: Orders that entered production in the month.
     page: Main Dashboard
     column: {table: order_line_items, column: order_id, agg: distinct_count}
@@ -385,13 +409,15 @@ departments:
     verified: true                            # Nov 2026: 767
   - name: Jobs completed
     key: production_jobs_completed
+    unit: "jobs"
+    why: "Finished jobs are orders that can go out to customers on time."
     headline: true
     say_up: "Production finished more jobs: {value} in {month}, up from {base} in {base_month}."
     say_down: "Production finished fewer jobs: {value} in {month}, down from {base} in {base_month}."
     say_same: "Production finished about as many jobs: {value}, close to {base} in {base_month}."
     say_only: "Production finished {value} jobs from {month}'s orders by the end of the month."
-    meaning: "Jobs from the month's orders finished by the month's end. One job per item ordered."
-    action: "Fewer finished jobs can delay customer orders. Check where jobs are getting stuck."
+    meaning: "Jobs from {month}'s orders finished by the end of the month. One job per item ordered."
+    action: "Check which production step jobs are waiting at, and add people there."
     tip: Production jobs (one per item ordered) from the month's orders that were finished by the month's end.
     page: Main Dashboard
     column: {table: wf_workflow_instances, agg: count_rows}
@@ -425,13 +451,15 @@ departments:
     note: "Today's status, as on the report's card. It was 'in progress at the month's end' (279), but that needs the date each job was cancelled, and the step history doesn't record cancellations."
   - name: Jobs cancelled
     key: production_jobs_cancelled
+    unit: "jobs"
+    why: "A cancelled job is paper, ink and time we spent without getting paid."
     headline: true
     say_up: "More production jobs were cancelled: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer production jobs were cancelled: {value} in {month}, down from {base} in {base_month}."
     say_same: "Cancelled jobs held steady at {value}, close to {base} in {base_month}."
     say_only: "{value} production jobs from {month}'s orders were cancelled."
-    meaning: "Jobs from the month's orders that were cancelled."
-    action: "Cancelled jobs are wasted work. Find out why they were cancelled."
+    meaning: "Jobs from {month}'s orders that were cancelled."
+    action: "Find out why jobs were cancelled, and fix the most common reason."
     tip: Jobs from the month's orders that have been cancelled (the report's own definition).
     how: "Jobs from orders created in {month_full} whose status is cancelled, as of {today} (the report's own card)."
     page: Main Dashboard
@@ -448,13 +476,18 @@ departments:
     note: "Today's status, as on the report's card (Nov 2026: 97). 'Cancelled by the month's end' (84) needed a cancellation date, which the step history doesn't record."
   - name: Average turnaround time
     key: production_turnaround_days
+    confirm_question: "1.9 or 2.3 days per production step"
+    confirm_owner: "the Production head"
+    diff_down: "{diff} faster"
+    diff_up: "{diff} slower"
+    why: "The faster orders move through production, the sooner customers get their cards."
     headline: true
     say_up: "Orders moved through production more slowly: {value} on average per step, up from {base} in {base_month}."
     say_down: "Orders moved through production faster: {value} on average per step, down from {base} in {base_month}."
     say_same: "Orders moved through production at about the same pace: {value} per step, close to {base} in {base_month}."
     say_only: "Each production step was done {value} after the order came in, on average, in {month}."
-    meaning: "Days from an order coming in to each production step being done."
-    action: "Customers wait longer for their orders. Find the slowest production step."
+    meaning: "Days from an order coming in to each production step being done, for {month}'s orders."
+    action: "Find the slowest production step and give it more people."
     tip: Average days from an order being created to each production step, for steps done in the month.
     page: Main Dashboard
     column: {table: wf_step_movements, column: "Order Created Time Difference (Days)", agg: average}
@@ -474,6 +507,8 @@ departments:
     note: "The 'Order Created Time Difference (Days)' column is filled for only about 1 step move in 9 (767 of 7,093 for Nov 2026), and rebuilding it from the timestamps gives 2.3 days, not 1.9: ask how the column is worked out."
   - name: Average delay in placing orders
     key: production_order_delay_days
+    confirm_question: "how many days late orders are placed, as the report counts it"
+    confirm_owner: "the Production head"
     tip: Average days between the order date and when it was entered for production.
     page: Delay in order placed
     # Not the report's [Day Difference]: that column is TODAY() - order date (the order's age), so the old
@@ -489,6 +524,8 @@ departments:
     note: "Fixed: the report's Day Difference column is today minus the order date (Nov 2026: 26 to 55 days, median 41, 79% over 30 days, all from the order's age), not a delay. Now: order date to the day it was entered (0 days for Nov 2026; 56 of 5,515 line items since May differ). Confirm with Production that this is the delay they mean."
   - name: Card text awaiting approval
     key: production_matter_pending
+    confirm_question: "30, 32 or 59 orders waiting for card text approval"
+    confirm_owner: "the Production head"
     tip: Printing jobs waiting for the customer to approve the card text. Recorded only when the review runs in the first 3 days after the month ends.
     page: "Matter approval "
     column: {table: order_line_items, agg: count_rows}
@@ -503,7 +540,7 @@ departments:
     note: "Power BI's 'Not approved' card shows 30; this count (line items with no matter approval yet) gives 59. Closest found: 36 workflows / 32 orders active at the Matter Approval step."
 
 # ---------------------------------------------------------------- Store Sales (POS)
-- name: Store Sales (POS)
+- name: Store Sales
   report: KOC POS Analytics Dashboard (Beta)
   owner: Store manager
   date_column: "Date Dimension[Date]"         # spin_customer[Date Only] -> Date Dimension[Date]
@@ -526,13 +563,15 @@ departments:
   # ---- Footfall & conversion (Over view page, monthly table)
   - name: Walk-ins
     key: store_walkins
+    unit: "walk-ins"
+    why: "Every store sale starts with someone walking in. Fewer visitors means fewer chances to sell."
     headline: true
     say_up: "More people visited our stores: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer people visited our stores: {value} in {month}, down from {base} in {base_month}."
     say_same: "About as many people visited our stores: {value} in {month}, close to {base} in {base_month}."
     say_only: "{value} people visited our stores in {month}."
-    meaning: "People who came into a store. Each person is counted once."
-    action: "Fewer visitors means fewer chances to sell. Check local promotion, Google listings and ads."
+    meaning: "People who came into one of our stores in {month}. Each person is counted once."
+    action: "Check local promotion, the Google listing and ads for the stores that lost visitors."
     tip: Customers who came into a store (each customer counted once).
     page: "Over view "
     block: Footfall & conversion
@@ -548,13 +587,15 @@ departments:
     verified: true                            # Nov 2026: 495 (19 Dec fetch; 497 after a later refresh)
   - name: Conversion rate
     key: store_conversion_rate
+    unit: "out of every 100 visitors"
+    why: "It shows how well our staff turn visitors into customers, without spending more to bring people in."
     headline: true
     say_up: "More visitors bought something: {per100} out of every 100, up from {base_per100} in {base_month}."
     say_down: "Fewer visitors bought something: {per100} out of every 100, down from {base_per100} in {base_month}."
     say_same: "About as many visitors bought something: {per100} out of every 100, close to {base_per100} in {base_month}."
     say_only: "{num} of the {den} people who visited bought something. That is {per100} out of every 100."
-    meaning: "Out of every 100 people who walk in, how many place an order."
-    action: "Fewer visitors are buying. Look at the branch and staff tables to see where it dropped."
+    meaning: "Out of every 100 people who walked into a store in {month}, how many placed an order."
+    action: "Look at the branch and staff tables to see where buying dropped, and coach those teams."
     tip: Out of every 100 walk-ins, how many placed an order.
     page: "Over view "
     block: Footfall & conversion
@@ -607,13 +648,14 @@ departments:
   # ---- Sales value (Main Dashboard)
   - name: Store sales (₹)
     key: store_sales
+    why: "This is the money our stores bring in, the biggest part of our income."
     headline: true
     say_up: "Our stores sold more: {value} in {month}, up from {base} in {base_month}."
     say_down: "Our stores sold less: {value} in {month}, down from {base} in {base_month}."
     say_same: "Our stores sold about the same: {value} in {month}, close to {base} in {base_month}."
     say_only: "Our stores sold {value} in {month}."
-    meaning: "The total value of orders placed in our stores."
-    action: "Store income is down. See whether fewer people came in or fewer of them bought."
+    meaning: "The total value of orders placed in our stores in {month}."
+    action: "See whether fewer people came in or fewer of them bought, and act on that one."
     tip: Total value of the orders placed in the stores.
     page: Main Dashboard
     block: Sales value
@@ -623,13 +665,16 @@ departments:
     priority: true
   - name: Average order value
     key: store_aov
+    diff_down: "{diff} less per customer"
+    diff_up: "{diff} more per customer"
+    why: "When each customer spends more, we earn more from the same number of visitors."
     headline: true
     say_up: "Each buying customer spent more: {value} on average, up from {base} in {base_month}."
     say_down: "Each buying customer spent less: {value} on average, down from {base} in {base_month}."
     say_same: "Each buying customer spent about the same: {value} on average, close to {base} in {base_month}."
     say_only: "Each customer who bought spent {value} on average in {month}."
-    meaning: "What each customer who placed an order spent, on average."
-    action: "Customers are spending less per order. Show higher-value cards and add-ons."
+    meaning: "What each customer who placed an order in {month} spent, on average."
+    action: "Show higher-value cards and add-ons to every customer."
     tip: Average amount each customer who ordered spent.
     page: Main Dashboard
     block: Sales value
@@ -639,6 +684,8 @@ departments:
     note: "Power BI's AOV card = store sales ÷ customers who ordered, not ÷ orders."
   - name: Printing sales
     key: store_printing_sales
+    confirm_question: "the Printing card, or orders marked Printing"
+    confirm_owner: "the store manager"
     tip: Store sales of orders with printing.
     page: Main Dashboard
     block: Sales value
@@ -696,13 +743,20 @@ departments:
       date_column: "Date Dimension[Date]"
   - name: Budget captured %
     key: store_budget_captured
+    head_same: "We sold about the same share of what customers planned to spend"
+    head_down: "We sold less of what customers planned to spend"
+    head_up: "We sold more of what customers planned to spend"
+    diff_down: "₹{diff} less out of every ₹100"
+    diff_up: "₹{diff} more out of every ₹100"
+    unit: "out of every ₹100"
+    why: "It shows how much of what customers planned to spend we actually sold them."
     headline: true
     say_up: "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, up from {base_per100} in {base_month}."
     say_down: "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, down from {base_per100} in {base_month}."
     say_same: "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100, close to {base_per100} in {base_month}."
     say_only: "Customers came in planning to spend {den}. We turned {num} of that into orders, which is {per100} out of every ₹100."
-    meaning: "Out of every ₹100 customers planned to spend, how much we turned into orders."
-    action: "Customers are buying below the budget they told us. Show options closer to their budget."
+    meaning: "Out of every ₹100 customers planned to spend in {month}, how much we turned into orders."
+    action: "Show options closer to each customer's budget."
     tip: Out of what customers said they would spend, the share we actually sold.
     page: Main Dashboard
     block: Sales value
@@ -726,7 +780,7 @@ departments:
       label: Quantity db (POS order quantity)
       tolerance_pct: 20                        # a gap up to 20% is shown as info, above that flagged
       note: "Quantity db is the quantity on the POS orders themselves; a gap means the customers' converted quantity and the POS orders disagree."
-  - name: Cards on POS orders
+  - name: Cards on billed orders
     key: store_cards_quantity_db
     hidden: true
     column: {table: spin_interaction_outcome, column: Quantity db, agg: sum}
@@ -786,6 +840,8 @@ departments:
   # ---- Follow-ups: abandoned online carts (cart created date)
   - name: Abandoned online carts
     key: store_carts
+    confirm_question: "whether the abandoned-cart sheet is still filled in"
+    confirm_owner: "the store manager"
     tip: Website carts left without paying, by the date the cart was created.
     page: Abandoned Cart Analysis
     block: Follow-ups
@@ -796,6 +852,8 @@ departments:
     note: "The abandoned-cart table starts after November 2026: no data for earlier months."
   - name: Carts awaiting reply
     key: store_carts_awaiting
+    confirm_question: "whether the abandoned-cart sheet is still filled in"
+    confirm_owner: "the store manager"
     tip: Abandoned carts with no final outcome yet (awaiting a response).
     page: Abandoned Cart Analysis
     block: Follow-ups
@@ -805,6 +863,8 @@ departments:
     date_guessed: false
   - name: Carts – not interested
     key: store_carts_not_interested
+    confirm_question: "whether the abandoned-cart sheet is still filled in"
+    confirm_owner: "the store manager"
     tip: Abandoned carts where the customer said they are not interested.
     page: Abandoned Cart Analysis
     block: Follow-ups
@@ -814,6 +874,8 @@ departments:
     date_guessed: false
   - name: Carts converted
     key: store_carts_converted
+    confirm_question: "whether the abandoned-cart sheet is still filled in"
+    confirm_owner: "the store manager"
     tip: Abandoned carts that turned into an order after follow-up.
     page: Abandoned Cart Analysis
     block: Follow-ups
@@ -823,6 +885,8 @@ departments:
     steady_pct: 25
   - name: Carts to be contacted
     key: store_carts_to_contact
+    confirm_question: "whether the abandoned-cart sheet is still filled in"
+    confirm_owner: "the store manager"
     tip: Abandoned carts nobody has contacted yet.
     page: Abandoned Cart Analysis
     block: Follow-ups
@@ -894,7 +958,7 @@ departments:
     - {page: Kwik Engage Analytics, label: "Net total conv card (10 May – 18 Dec)", measure: Net Total Converted Value, filter: *kwik_engage_page, from: 2026-05-10, to: 2026-12-18}
     - {kpi: store_wa_sales_db, label: Net Total db, info: true,
        note: "Net Total db is the value on the POS orders themselves; shown for information only."}
-  - name: Sales from WhatsApp campaigns (POS orders)
+  - name: Sales from WhatsApp campaigns (billed orders)
     key: store_wa_sales_db
     page: Kwik Engage Analytics
     measure: Net Total Value db
@@ -909,6 +973,8 @@ departments:
   # ---- Follow-ups: photographer referrals (referral date)
   - name: Photographer referrals
     key: store_photo_referrals
+    confirm_question: "whether photographer referrals are still recorded"
+    confirm_owner: "the store manager"
     tip: Customers referred by partner photographers.
     page: Photographer's details
     block: Follow-ups
@@ -917,6 +983,8 @@ departments:
     steady_pct: 25
   - name: Photographer referral meetings held
     key: store_photo_meetings
+    confirm_question: "whether photographer referrals are still recorded"
+    confirm_owner: "the store manager"
     tip: Referred customers we met (status "Meeting done").
     page: Photographer's details
     block: Follow-ups
@@ -926,6 +994,8 @@ departments:
     steady_pct: 25
   - name: Photographer referrals converted
     key: store_photo_converted
+    confirm_question: "whether photographer referrals are still recorded"
+    confirm_owner: "the store manager"
     tip: Referred customers who placed an order.
     page: Photographer's details
     block: Follow-ups
@@ -935,6 +1005,8 @@ departments:
   # ---- Follow-ups: Bitespeed WhatsApp enquiries (submission date)
   - name: Bitespeed enquiries
     key: store_bitespeed_enquiries
+    confirm_question: "whether a form sent twice counts once"
+    confirm_owner: "the store manager"
     tip: WhatsApp enquiries received through Bitespeed (our WhatsApp chat tool).
     page: Bite speed Analytics
     block: Follow-ups
@@ -959,15 +1031,17 @@ departments:
   # ---- Alert report (Backend created date = Order Summary Table[Created Date]; the page counts the
   # "KOC" branch group, which leaves out Banjara Hills Hyderabad: it isn't in that group yet).
   # Missing orders = with reason given + awaiting reason + still to be added (checked in verify.md).
-  - name: Orders missing in POS
+  - name: Orders missing from the billing system
     key: store_orders_missing_in_pos
-    say_open: "{value} orders are still missing from POS"
-    fix: "Add them in POS."
+    fix_todo: "add the {value} orders missing from the billing system"
+    fix_owner: "Store managers"
+    say_open: "{value} orders are still missing from the billing system"
+    fix: "Add them to the billing system."
     say_up: "More store orders are missing from the billing system: {value}, up from {base} in {base_month}."
     say_down: "Fewer store orders are missing from the billing system: {value}, down from {base} in {base_month}."
     say_same: "About as many store orders are missing from the billing system: {value}, close to {base} in {base_month}."
     say_only: "{value} store orders are missing from the billing system."
-    tip: Orders in the order system that have no entry in the store billing system (POS).
+    tip: "Orders in the order system that have no entry in the store billing system."
     dax: &alert_missing >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0))
     page: Alert report
@@ -985,8 +1059,10 @@ departments:
       note: "The Alert report's three cards always add up to Non recorded orders."
   - name: Missing orders with reason given
     key: store_missing_with_reason
-    say_open: "{value} missing orders have a reason written down but are still not in POS"
-    fix: "Check the reasons, then accept them or add the orders in POS."
+    fix_todo: "check the reasons written for {value} missing orders, then accept them or add the orders to the billing system"
+    fix_owner: "Store managers"
+    say_open: "{value} missing orders have a reason written down but are still not in the billing system"
+    fix: "Check the reasons, then accept them or add the orders to the billing system."
     say_up: "More missing orders have a reason written down: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders have a reason written down: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders have a reason written down: {value}, close to {base} in {base_month}."
@@ -1005,8 +1081,10 @@ departments:
     check: {page: Alert report, label: Reason updated card, dax: *alert_reason, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Missing orders awaiting reason
     key: store_missing_awaiting_reason
+    fix_todo: "write a reason for each of the {value} missing orders that have none, or add them to the billing system"
+    fix_owner: "Store managers"
     say_open: "{value} missing orders still have no reason written down"
-    fix: "Write a reason for each one, or add the order in POS."
+    fix: "Write a reason for each one, or add the order to the billing system."
     say_up: "More missing orders still have no reason written down: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders still have no reason written down: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders still have no reason written down: {value}, close to {base} in {base_month}."
@@ -1025,8 +1103,10 @@ departments:
     check: {page: Alert report, label: Reason pending card, dax: *alert_pending, filter: *koc_group, date_column: "Order Summary Table[Created Date]"}
   - name: Orders still to be added
     key: store_orders_to_add
-    say_open: "{value} missing orders still have to be added in POS"
-    fix: "Add them in POS."
+    fix_todo: "add the {value} missing orders to the billing system"
+    fix_owner: "Store managers"
+    say_open: "{value} missing orders still have to be added to the billing system"
+    fix: "Add them to the billing system."
     say_up: "More missing orders still have to be entered in the billing system: {value}, up from {base} in {base_month}."
     say_down: "Fewer missing orders still have to be entered in the billing system: {value}, down from {base} in {base_month}."
     say_same: "About as many missing orders still have to be entered: {value}, close to {base} in {base_month}."
@@ -1062,8 +1142,12 @@ departments:
     check: {page: Alert report, label: Count of Cancelled card, dax: *alert_cancelled, date_column: "order_order[Created Date]"}
   - name: Orders with wrong order ID
     key: store_wrong_order_ids
-    say_open: "{value} POS entries still have an order ID that does not exist"
-    fix: "Correct the order IDs in POS."
+    fix_todo: "correct the {value} wrong order numbers in the billing system"
+    fix_owner: "Store managers"
+    confirm_question: "whether these orders really have a wrong order number"
+    confirm_owner: "the store manager"
+    say_open: "{value} billing entries still have an order number that does not exist"
+    fix: "Correct the order numbers in the billing system."
     tip: Order numbers typed into the store billing system that don't exist in the order system.
     page: Alert report
     block: Data housekeeping
@@ -1080,6 +1164,8 @@ departments:
     no_second_source: "no card or measure counts wrong order numbers; it compares the POS entries with the order system"
   - name: Walk-ins with lead source missing (%)
     key: store_lead_source_missing
+    fix_todo: "fill in how every walk-in heard about us: {value} of walk-ins have none"
+    fix_owner: "Store managers"
     say_open: "{value} of walk-ins still have no lead source written down"
     fix: "Ask every walk-in how they heard about us and fill it in."
     say_up: "More walk-ins have no lead source written down: {value}, up from {base} in {base_month}."
@@ -1095,6 +1181,8 @@ departments:
     housekeeping: true
   - name: Walk-ins with budget band blank (%)
     key: store_budget_band_blank
+    fix_todo: "record every walk-in's budget per card: {value} of walk-ins have none"
+    fix_owner: "Store managers"
     say_open: "{value} of walk-ins still have no budget recorded"
     fix: "Record every walk-in's budget per card."
     say_up: "More walk-ins have no budget recorded: {value}, up from {base} in {base_month}."
@@ -1110,12 +1198,13 @@ departments:
     housekeeping: true
   - name: Missing orders at Banjara Hills
     key: store_missing_banjara
+    fix_owner: "Power BI team"
     dax: >-
       IF(COUNTROWS('Order Summary Table') > 0, 0 + CALCULATE(COUNTROWS('Order Summary Table'), LEN('Order Summary Table'[Present in POS]) = 0))
     filter: [{column: "Order Summary Table[Branch (groups)]", value: KOC Hyderabad - Banjara Hills}]
     date_column: "Order Summary Table[Created Date]"
     hidden: true
-    notice: "Banjara Hills Hyderabad is not in the KOC branch group. Its {n} missing orders from {month} are not counted. Ask the Power BI team to add it to the KOC branch group."
+    notice: "add Banjara Hills Hyderabad to the KOC branch group, so its {n} missing orders from {month} are counted."
   - name: Walk-ins with lead source missing
     key: store_walkins_lead_missing
     dax: 'CALCULATE([Gross walkins], LEN(spin_customer[referral_source]) = 0 || spin_customer[referral_source] = "NA")'
@@ -1178,7 +1267,7 @@ departments:
     sort_by: store_sales
     rank_by: conversion_rate
     rank_min: {column: customers_attended, min: 10}
-    tip: Per store executive. Conversion rate = customers who ordered ÷ customers attended (the report's "Executive conv %"; verify.md checks it against the two counts).
+    tip: "Each store executive's customers, orders and sales. Buying rate = customers who ordered out of the customers they attended."
     adds_up_to:                               # a customer helped by two executives counts for both
     - {column: customers_attended, kpi: store_walkins, rule: at_most}
     - {column: store_sales, kpi: store_sales}
@@ -1272,12 +1361,14 @@ departments:
   # Online
   - name: Chats answered
     key: support_chats
+    unit: "chats"
+    why: "It shows how many customers reached out by chat. More chats need more people answering."
     headline: true
     say_up: "Support answered more chats: {value} in {month}, up from {base} in {base_month}."
     say_down: "Support answered fewer chats: {value} in {month}, down from {base} in {base_month}."
     say_same: "Support answered about as many chats: {value}, close to {base} in {base_month}."
     say_only: "Support answered {value} chats in {month}."
-    meaning: "Customer chats the support team answered."
+    meaning: "Customer chats the support team answered in {month}."
     tip: Customer chats the support team answered.
     page: Online
     measure: Total attended chats
@@ -1286,13 +1377,16 @@ departments:
   # (Resolved % removed: unattended chats are 0 in Power BI too, so it is always 100%.)
   - name: Average reply time
     key: support_reply_minutes
+    diff_down: "{diff} faster"
+    diff_up: "{diff} slower"
+    why: "Customers who wait long for a reply often buy somewhere else."
     headline: true
     say_up: "Customers waited longer for a reply: {value} on average, up from {base} in {base_month}."
     say_down: "Customers got replies faster: {value} on average, down from {base} in {base_month}."
     say_same: "Customers waited about as long for a reply: {value}, close to {base} in {base_month}."
     say_only: "Customers waited {value} on average for a first reply in {month}."
-    meaning: "Minutes a customer waited for the first reply to a chat."
-    action: "Slow replies lose customers. Check chat cover at busy times."
+    meaning: "Minutes a customer waited for the first reply to a chat in {month}."
+    action: "Put more people on chat at the busiest hours."
     tip: Average minutes before a customer's chat got a reply.
     page: Online
     measure: Response time (min)
@@ -1302,13 +1396,15 @@ departments:
     verified: true                            # Nov 2026: 13.2
   - name: Chats that became orders %
     key: support_chat_conversion
+    unit: "out of every 100 chats"
+    why: "People who chat are already interested. Turning more of them into orders is the cheapest way to sell more."
     headline: true
     say_up: "More chats turned into orders: {value} of chats, up from {base} in {base_month}."
     say_down: "Fewer chats turned into orders: {value} of chats, down from {base} in {base_month}."
     say_same: "About as many chats turned into orders: {value}, close to {base} in {base_month}."
     say_only: "{value} of chats turned into an order in {month}."
-    meaning: "Out of every 100 chats, how many ended in an order."
-    action: "Fewer chats are turning into orders. Review how chats are followed up."
+    meaning: "Out of every 100 chats in {month}, how many ended in an order."
+    action: "Follow up every chat that asked for a price, within the day."
     tip: Share of chats that ended in an order.
     page: Online
     measure: Conversion Rate (%)
@@ -1318,13 +1414,14 @@ departments:
   # Website
   - name: Website sales (net)
     key: support_website_sales
+    why: "This is the money the website brings in after cancellations."
     headline: true
     say_up: "The website sold more: {value} in {month} after cancellations, up from {base} in {base_month}."
     say_down: "The website sold less: {value} in {month} after cancellations, down from {base} in {base_month}."
     say_same: "The website sold about the same: {value}, close to {base} in {base_month}."
     say_only: "The website sold {value} in {month} after cancellations."
-    meaning: "Website order value after cancellations."
-    action: "Online income is down. Check website visits and cancellations."
+    meaning: "Website order value in {month} after cancellations."
+    action: "Check website visits and why orders were cancelled."
     tip: Website order value after cancellations.
     page: Website
     measure: Net Conversion
@@ -1332,6 +1429,8 @@ departments:
     verified: true                            # Nov 2026: 101,124
   - name: Website cancellations (₹)
     key: support_website_cancelled
+    confirm_question: "whether the website figures are still updated"
+    confirm_owner: "the Support lead"
     tip: Value of website orders that were cancelled.
     page: Website
     measure: Cancelled Amount
@@ -1339,6 +1438,8 @@ departments:
     direction: lower
   - name: Website payments pending (₹)
     key: support_website_pending
+    confirm_question: "whether the website figures are still updated"
+    confirm_owner: "the Support lead"
     tip: Value of website orders still waiting for payment.
     page: Website
     measure: Net pending amount
@@ -1358,26 +1459,30 @@ departments:
   # Main Dashboard
   - name: Calls
     key: calls_total
+    unit: "calls"
+    why: "Every call is a chance to win or keep a customer."
     headline: true
     say_up: "The sales team handled more calls: {value} in {month}, up from {base} in {base_month}."
     say_down: "The sales team handled fewer calls: {value} in {month}, down from {base} in {base_month}."
     say_same: "The sales team handled about as many calls: {value}, close to {base} in {base_month}."
     say_only: "The sales team made and took {value} calls in {month}."
-    meaning: "Voice calls the sales team made and received."
-    action: "Fewer calls means fewer chances to sell. Check call activity by team."
+    meaning: "Voice calls the sales team made and received in {month}."
+    action: "Check call activity per person, and make sure every enquiry gets a call."
     tip: Voice calls made and received.
     page: Main Dashboard
     measure: Total Voice Call
     verified: true                            # Nov 2026: 1,233
   - name: Calls answered %
     key: calls_answered_pct
+    unit: "out of every 100 calls"
+    why: "A call that doesn't connect is a customer we couldn't talk to."
     headline: true
     say_up: "More calls got through: {per100} out of every 100, up from {base_per100} in {base_month}."
     say_down: "Fewer calls got through: {per100} out of every 100, down from {base_per100} in {base_month}."
     say_same: "About as many calls got through: {per100} out of every 100, close to {base_per100} in {base_month}."
     say_only: "{num} of the {den} calls got through in {month}. That is {per100} out of every 100."
-    meaning: "Out of every 100 calls, how many connected."
-    action: "Unanswered calls are lost customers. Check who covers the phones."
+    meaning: "Out of every 100 calls in {month}, how many connected."
+    action: "Make sure someone covers the phones at all times, including lunch hours."
     tip: Share of calls that connected (incoming answered + outgoing answered).
     page: Main Dashboard
     format: percent
@@ -1385,13 +1490,15 @@ departments:
     verified: true                            # Nov 2026: 72.5%
   - name: Missed calls
     key: calls_missed
+    unit: "callers"
+    why: "A caller nobody answers often calls another shop next."
     headline: true
     say_up: "More callers went unanswered: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer callers went unanswered: {value} in {month}, down from {base} in {base_month}."
     say_same: "About as many callers went unanswered: {value}, close to {base} in {base_month}."
     say_only: "{value} callers rang and nobody answered in {month}."
-    meaning: "Incoming calls nobody answered. Each caller is counted once."
-    action: "Missed calls are lost customers. Call them back the same day."
+    meaning: "Incoming calls nobody answered in {month}. Each caller is counted once."
+    action: "Call every missed number back the same day."
     tip: Incoming calls nobody answered (each number counted once).
     page: Main Dashboard
     measure: Unique Missed Calls
@@ -1426,21 +1533,26 @@ departments:
     verified: true                            # Nov 2026: 196
   - name: New callers who ordered
     key: calls_new_callers_ordered
-    tip: New callers found in the POS with an order.
+    confirm_question: "21 or 26 new callers who ordered"
+    confirm_owner: "the Sales head"
+    tip: New callers who then placed an order in a store (found in the billing system).
     page: Unknown numbers analytics
     measure: Converted Present in POS Count
     no_second_source: "a recount needs the callers' phone numbers, which we never query (a one-off count in Dec 2026 found 21 numbers, not 26: to confirm)"
     read_at: "the Unknown numbers analytics page's 'Converted present in POS' card"
   - name: Sales from new callers
     key: calls_new_callers_sales
+    confirm_question: "₹6.45 L or ₹7.10 L from new callers"
+    confirm_owner: "the Sales head"
+    why: "It shows how much new business our phone line brings in."
     headline: true
     say_up: "New callers bought more: {value} in {month}, up from {base} in {base_month}."
     say_down: "New callers bought less: {value} in {month}, down from {base} in {base_month}."
     say_same: "New callers bought about the same: {value}, close to {base} in {base_month}."
     say_only: "People who called us for the first time bought {value} in {month}."
-    meaning: "Store sales to people who called us for the first time."
-    action: "New callers are buying less. Review how new enquiries are handled."
-    tip: POS order value from new callers.
+    meaning: "Store sales in {month} to people who called us for the first time."
+    action: "Call new callers back quickly, and check how their enquiries are followed up."
+    tip: The value of store orders from new callers (from the billing system).
     page: Unknown numbers analytics
     measure: Order Value from POS (Unknown)
     format: currency
@@ -1475,12 +1587,13 @@ departments:
   # Main Dashboard
   - name: Ad spend
     key: social_ad_spend
+    why: "It is what we invest to bring in new customers. Judge it by the enquiries it brings."
     headline: true
     say_up: "We spent more on social media ads: {value} in {month}, up from {base} in {base_month}."
     say_down: "We spent less on social media ads: {value} in {month}, down from {base} in {base_month}."
     say_same: "We spent about the same on social media ads: {value}, close to {base} in {base_month}."
     say_only: "We spent {value} on social media ads in {month}."
-    meaning: "Money spent on social media ads."
+    meaning: "Money spent on social media ads in {month}."
     tip: Money spent on social media ads.
     page: Main Dashboard
     measure: Total Amount Spent for Social Media
@@ -1489,26 +1602,31 @@ departments:
     direction: "neutral"
   - name: Leads (messages)
     key: social_leads
+    unit: "messages"
+    why: "Each message is a possible customer asking about our cards."
     headline: true
     say_up: "Our ads brought more enquiries: {value} messages in {month}, up from {base} in {base_month}."
     say_down: "Our ads brought fewer enquiries: {value} messages in {month}, down from {base} in {base_month}."
     say_same: "Our ads brought about as many enquiries: {value}, close to {base} in {base_month}."
     say_only: "Our ads brought {value} enquiries in {month}."
-    meaning: "Messages people sent us after seeing our ads."
-    action: "Ads are bringing fewer enquiries. Review the ads and who they are shown to."
+    meaning: "Messages people sent us in {month} after seeing our ads."
+    action: "Keep the ads that bring messages and change who the others are shown to."
     tip: Enquiries (messages) received from the ads.
     page: Main Dashboard
     column: {table: Master, column: Messages, agg: sum}
     verified: true                            # Nov 2026: 2,589 (Messages)
   - name: Cost per lead
     key: social_cost_per_lead
+    diff_down: "{diff} less per message"
+    diff_up: "{diff} more per message"
+    why: "The lower this is, the more customers we get for the same ad budget."
     headline: true
     say_up: "Each enquiry from ads cost more: {value}, up from {base} in {base_month}."
     say_down: "Each enquiry from ads cost less: {value}, down from {base} in {base_month}."
     say_same: "Each enquiry from ads cost about the same: {value}, close to {base} in {base_month}."
     say_only: "Each enquiry from our ads cost {value} in {month}."
-    meaning: "Ad spend for each enquiry the ads brought in."
-    action: "Each enquiry from ads costs more. Pause the ads that bring few enquiries."
+    meaning: "Ad spend for each message the ads brought in, in {month}."
+    action: "Pause the ads that bring few messages, and put the money into the ones that work."
     tip: Ad spend divided by the enquiries the ads brought.
     page: Main Dashboard
     format: currency
@@ -1529,6 +1647,8 @@ departments:
       note: "Nov 2026: the organic rows have -2,835 link clicks (a negative number in the sheet), which pulls the rate down slightly; paid ads alone: 2.1%."
   - name: Engagement rate
     key: social_engagement
+    confirm_question: "whether the engagement rate is a share of people or a count"
+    confirm_owner: "the Marketing head"
     tip: Likes, comments and shares as a share of people reached.
     page: Analytics
     measure: Engagement rate
@@ -1550,13 +1670,15 @@ departments:
   # Reach vs Ads Spend
   - name: People reached by ads
     key: social_paid_reach
+    unit: "people"
+    why: "People have to see our ads before they can become customers."
     headline: true
     say_up: "Our ads reached more people: {value} in {month}, up from {base} in {base_month}."
     say_down: "Our ads reached fewer people: {value} in {month}, down from {base} in {base_month}."
     say_same: "Our ads reached about as many people: {value}, close to {base} in {base_month}."
     say_only: "Our ads reached {value} people in {month}."
-    meaning: "People who saw our paid ads."
-    action: "Fewer people are seeing our ads. Check the ad budget and audiences."
+    meaning: "People who saw our paid ads in {month}."
+    action: "Check the ad budget and who the ads are shown to."
     tip: People who saw our paid ads (paid reach).
     page: Reach vs Ads Spend
     measure: Paid reach
@@ -1578,6 +1700,8 @@ departments:
   # Influencer's data
   - name: Influencer spend
     key: social_influencer_spend
+    confirm_question: "whether influencer payments are still recorded"
+    confirm_owner: "the Marketing head"
     tip: Money paid to influencers.
     page: Influencer's data
     measure: Influencers cost
@@ -1594,12 +1718,14 @@ departments:
   # Main Dashboard
   - name: Active employees
     key: hr_headcount
+    unit: "employees"
+    why: "It shows the size of the team we pay every month."
     headline: true
     say_up: "We had more people on the team: {value} in {month}, up from {base} in {base_month}."
     say_down: "We had fewer people on the team: {value} in {month}, down from {base} in {base_month}."
     say_same: "The team stayed about the same size: {value} people, close to {base} in {base_month}."
     say_only: "We had {value} people on the team in {month}."
-    meaning: "Employees on the rolls in the month."
+    meaning: "Employees on the rolls in {month}."
     tip: Employees on the rolls in the month (their status in that month's staff record).
     how: "Employees on the rolls in {month_full}: their status in {month}'s staff record (the month-end record), as of {month_end}."
     page: Main Dashboard
@@ -1617,13 +1743,15 @@ departments:
     note: "Power BI's card filters on today's status (82 on 26 Dec); this uses each month's own record (87), and joining / leaving dates give the same 87."
   - name: Staff leaving %
     key: hr_attrition
+    unit: "out of every 100 staff"
+    why: "Every person who leaves costs time and money to replace and train."
     headline: true
     say_up: "More staff left: {value} of the team in {month}, up from {base} in {base_month}."
     say_down: "Fewer staff left: {value} of the team in {month}, down from {base} in {base_month}."
     say_same: "About as many staff left: {value} of the team, close to {base} in {base_month}."
     say_only: "{value} of the team left in {month}."
-    meaning: "Out of every 100 staff, how many left in the month."
-    action: "More staff are leaving, which costs hiring and training time. Talk to the teams with the most exits."
+    meaning: "Out of every 100 staff, how many left in {month}."
+    action: "Talk to the teams with the most exits, and find out why people left."
     tip: Share of staff who left in the month.
     page: Main Dashboard
     measure: Net Attrition %
@@ -1633,6 +1761,8 @@ departments:
     verified: true                            # Nov 2026: 8.14%
   - name: Attendance %
     key: hr_attendance
+    confirm_question: "where attendance is recorded"
+    confirm_owner: "the HR head"
     tip: Share of working days staff were present.
     page: Main Dashboard
     format: percent
@@ -1652,12 +1782,14 @@ departments:
   # Risk & Hiring Intelligence
   - name: New joiners
     key: hr_new_joiners
+    unit: "people"
+    why: "New people need training before they work at full speed."
     headline: true
     say_up: "More people joined: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer people joined: {value} in {month}, down from {base} in {base_month}."
     say_same: "About as many people joined: {value}, close to {base} in {base_month}."
     say_only: "{value} people joined in {month}."
-    meaning: "People who joined in the month."
+    meaning: "People who joined in {month}."
     tip: People who joined in the month.
     page: Risk & Hiring Intelligence
     measure: New Joiners Count
@@ -1666,13 +1798,15 @@ departments:
     steady_pct: 25
   - name: Early resignations
     key: hr_early_resignations
+    unit: "people"
+    why: "People who leave soon after joining mean the hiring and training effort was lost."
     headline: true
     say_up: "More new joiners resigned early: {value} in {month}, up from {base} in {base_month}."
     say_down: "Fewer new joiners resigned early: {value} in {month}, down from {base} in {base_month}."
     say_same: "About as many new joiners resigned early: {value}, close to {base} in {base_month}."
     say_only: "{value} new joiners resigned soon after joining in {month}."
-    meaning: "People who resigned soon after joining."
-    action: "New staff are leaving early. Review hiring and their first weeks of training."
+    meaning: "People who resigned in {month} soon after joining."
+    action: "Review how new joiners are hired and trained in their first weeks."
     tip: People who resigned soon after joining.
     page: Risk & Hiring Intelligence
     measure: Early Resigned Employee Count
@@ -1691,6 +1825,8 @@ departments:
       note: "Nov 2026: 4 within 90 days, 6 within 180 days; the measure gives 1."
   - name: Staff on notice
     key: hr_on_notice
+    confirm_question: "0 or 2 on notice"
+    confirm_owner: "the HR head"
     tip: People serving their notice period.
     page: Risk & Hiring Intelligence
     measure: On Notice Period Count

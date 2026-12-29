@@ -18,7 +18,7 @@ Shape (FORMAT 4; the AI is asked for the same):
   and Z (n) also fell.", and one action. The same for went_well ("also rose"). A `together` group (the
   Google listing seen, and the share who then visited) is one item joined with "and", no cause claimed.
 - data_to_fix: what is still open in the records (Alert report), with the specific fix ("46 orders
-  are still missing from POS (62 in October). Add them in POS."), numbers to confirm against Power
+  are missing from the billing system (62 in October)."), numbers to confirm against Power
   BI go on the number's ⚠ Not confirmed badge instead), problems reading the data, notes such as
   Banjara Hills.
 - sections: the same three lists per department (headline numbers first), plus `housekeeping` (every
@@ -144,24 +144,43 @@ def line(ctx: Ctx, k: dict, r: dict) -> str:
 # ---------- housekeeping ----------
 # (key, title, who acts, shown under "Data to fix"), in the order they are shown; empty groups are left out.
 HK_GROUPS = (
-    ("action", "Fix in the store records (Alert report)", "store manager", True),
+    ("action", "Records to fix", "", True),
     ("notes", "Good to know", "FYI", True),
     ("confirm", "To confirm against Power BI", "report owner", False),   # on the ⚠ Not confirmed badge instead
-    ("errors", "Problem reading the data – fix in Power BI", "report owner", True),
+    ("errors", "Problem reading the data", "", True),
     ("no_base", "Nothing to compare with", "FYI", False),
     ("settle", "Too early to judge", "FYI", False),
     ("no_data", "No data this month", "FYI", False),
     ("no_source", "No data source yet", "FYI", False),
 )
-FIX_HINT = {"action": None, "confirm": None, "errors": "Fix it in Power BI.", "notes": None}
+FIX_HINT = {"action": None, "confirm": None, "errors": None, "notes": None}
+POWER_BI_TEAM = "Power BI team"
+
+
+def owned(text: str) -> bool:
+    """'Store managers: add ...': the item names who fixes it (then no 'Department · ' label is needed)."""
+    head = text.split(": ", 1)[0]
+    return ": " in text and len(head.split()) <= 4 and head[:1].isupper()
+
+
+def labelled(dept: str, text: str) -> str:
+    """The company-wide list's line: 'Store Sales · ...', or the owner's line as it is."""
+    return text if owned(text) else f"{dept} · {text}"
 
 
 def open_item(k: dict, r: dict, ctx: Ctx | None) -> str:
-    """'46 orders are still missing from POS (62 in October). Add them in POS.': what is still open in the
-    records (kpis.yaml say_open), the comparison month's figure when there is one, and the fix."""
+    """Who fixes it and what to do (kpis.yaml fix_owner + fix_todo): 'Store managers: add the 46 orders
+    missing from the billing system (62 in October).' Without them: what is still open (say_open), the
+    comparison month's figure and the fix."""
     if not ctx:
         return f"{_cap(say_name(k))} is {fmt_read(r['value'], k['format'])}."
     vals = values(k, r, ctx.b, ctx.mf, ctx.base_month)
+    base = f" ({fmt_read(r['base'], k['format'])} in {ctx.base_label})" \
+        if r.get("base") is not None and ctx.base_month is not None else ""
+    if k.get("fix_owner") and k.get("fix_todo"):
+        todo = fill(k["fix_todo"], vals)
+        if todo:
+            return f"{k['fix_owner']}: {todo[:1].lower() + todo[1:]}{base}."
     text = fill(k["say_open"], vals) if k.get("say_open") else None
     if not text:
         text = f"{_cap(say_name(k))} is still {vals['value']}"
@@ -179,7 +198,7 @@ def housekeeping_item(k: dict, r: dict, ctx: Ctx | None = None) -> tuple[str, st
     if s == "no_source":
         return "no_source", f"There is no data source yet for {name}."
     if s == "error":
-        return "errors", f"{_cap(name)} could not be read from Power BI."
+        return "errors", f"{POWER_BI_TEAM}: {name} could not be read this month; fix it in the report."
     if s == "to_confirm":
         if r["value"] is None:
             return "confirm", f"{_cap(name)} is a new number that still has to be checked against Power BI."
@@ -237,8 +256,8 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
     for d, rd in zip(data["depts"], res["depts"]):
         mine = hk_by_dept[d["name"]] = []
         if d.get("error"):
-            text = "The Power BI report could not be read this month."
-            hk_all.append(("errors", f"{d['name']} · {text}"))
+            text = f"{POWER_BI_TEAM}: fix the {d['name']} report in Power BI: it could not be read this month."
+            hk_all.append(("errors", text))
             mine.append(("errors", text))
         for k, r in zip(d["kpis"], rd["kpis"]):
             if k.get("hidden"):
@@ -247,13 +266,13 @@ def build_feedback(data: dict, res: dict, with_mentions: bool = False) -> dict:
             rows.append({"d": d, "k": k, "r": r, "area": _area(d["name"]), "hk": bool(hk)})
             if hk:
                 group, text = hk
-                hk_all.append((group, f"{d['name']} · {text}"))
+                hk_all.append((group, labelled(d["name"], text)))
                 mine.append((group, text))
-    for n in data.get("notices") or []:          # e.g. Banjara Hills' missing orders, not counted
-        hk_all.append(("notes", f"{n['dept']} · {n['text']}"))
-        hk_by_dept.setdefault(n["dept"], []).append(("notes", n["text"]))
-    owners = {"action": next((d.get("owner") for d in data["depts"]
-                              if any(k.get("housekeeping") for k in d["kpis"])), None) or "store manager"}
+    for n in data.get("notices") or []:          # e.g. a returned parcel missing from the shipment sheet
+        group = "action" if owned(n["text"]) else "notes"
+        hk_all.append((group, labelled(n["dept"], n["text"])))
+        hk_by_dept.setdefault(n["dept"], []).append((group, n["text"]))
+    owners = {"action": ""}                    # each item names its own owner
 
     def action(x: dict) -> str:
         """The number's specific action; "" when there is none (no general fallback)."""
@@ -404,13 +423,12 @@ def build_this_month_only(data: dict, res: dict) -> dict:
     rows = []
     sections = {}
     hk_all = []
-    owners = {"action": next((d.get("owner") for d in data["depts"]
-                              if any(k.get("housekeeping") for k in d["kpis"])), None) or "store manager"}
+    owners = {"action": ""}                    # each item names its own owner
     for d, rd in zip(data["depts"], only["depts"]):
         lines, mine = [], []
         if d.get("error"):
-            text = "The Power BI report could not be read this month."
-            hk_all.append(("errors", f"{d['name']} · {text}"))
+            text = f"{POWER_BI_TEAM}: fix the {d['name']} report in Power BI: it could not be read this month."
+            hk_all.append(("errors", text))
             mine.append(("errors", text))
         for k, r in zip(d["kpis"], rd["kpis"]):
             if k.get("hidden"):
@@ -418,14 +436,15 @@ def build_this_month_only(data: dict, res: dict) -> dict:
             hk = housekeeping_item(k, r, ctx)
             rows.append({"d": d, "k": k, "r": r, "area": _area(d["name"]), "hk": bool(hk)})
             if hk:
-                hk_all.append((hk[0], f"{d['name']} · {hk[1]}"))
+                hk_all.append((hk[0], labelled(d["name"], hk[1])))
                 mine.append(hk)
             if k.get("headline") and r["value"] is not None and not k.get("unavailable") and not hk:
                 lines.append(ctx.only(k, r))
         for n in data.get("notices") or []:
             if n["dept"] == d["name"]:
-                hk_all.append(("notes", f"{n['dept']} · {n['text']}"))
-                mine.append(("notes", n["text"]))
+                group = "action" if owned(n["text"]) else "notes"
+                hk_all.append((group, labelled(n["dept"], n["text"])))
+                mine.append((group, n["text"]))
         sections[d["name"]] = {"this_month": lines, "data_to_fix": _to_fix(mine), "housekeeping": _groups(mine, owners)}
         store = store_insights(data, only, None) if _area(d["name"]) == "store" else {"lines": []}
         if store["lines"]:
@@ -467,7 +486,7 @@ def _records_to_fix(rows: list[dict]) -> str | None:
         return None
     one = missing["r"]["value"] == 1
     n = fmt_read(missing["r"]["value"], missing["k"]["format"])
-    text = f"{n} order{' is' if one else 's are'} still missing from POS."
+    text = f"{n} order{' is' if one else 's are'} still missing from the billing system."
     if awaiting and awaiting["r"]["value"]:
         text += f" {fmt_read(awaiting['r']['value'], awaiting['k']['format'])} of them still have no reason written down."
     return text

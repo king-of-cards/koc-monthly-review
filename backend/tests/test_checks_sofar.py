@@ -236,8 +236,7 @@ def test_every_number_has_a_badge_and_a_tooltip(tmp_path, fetched):
     html = render(tmp_path, data)["html"]
     ks = [k for d in data["depts"] for k in d["kpis"]]
     assert all(k["how"] for k in ks)
-    for k in ks:
-        assert f'aria-label="How {k["name"]} is counted"' in html, k["name"]
+    assert html.count("<summary>How is this counted?</summary>") == len(ks)
     assert html.count('<span class="ck ok" title=') == 2
     assert html.count('<span class="ck no" title=') == len(ks) - 2
     assert "2 of 8 numbers match Power BI" in html

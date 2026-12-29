@@ -130,13 +130,13 @@ def test_one_report_failing_does_not_stop_the_others():
         routes[("POST", q("d3"), dax)] = err(403, "PowerBINotAuthorizedException")
     routes[("GET", f"/groups/{WS}/reports/r5/pages")] = err(500, "InternalError", "boom")
     result, _ = run(routes)
-    pos = by_dept(result, "Store Sales (POS)")
+    pos = by_dept(result, "Store Sales")
     assert pos["found"] and pos["pages"] and pos["measures"] == []
     assert len(pos["errors"]) == 4
     assert all("No Build permission on dataset 'Dataset 3'" in e for e in pos["errors"])
     calls = by_dept(result, "Sales Calls")
     assert calls["pages"] == [] and calls["measures"] and "pages:" in calls["errors"][0]
-    others = [r for r in result["reports"] if r["department"] not in ("Store Sales (POS)", "Sales Calls")]
+    others = [r for r in result["reports"] if r["department"] not in ("Store Sales", "Sales Calls")]
     assert all(r["measures"] and not r["errors"] for r in others)
 
 
@@ -183,7 +183,7 @@ def test_save_writes_json_and_markdown(tmp_path):
     assert json.loads(j.read_text(encoding="utf-8"))["reports"][0]["department"] == "Amazon"
     md = m.read_text(encoding="utf-8")
     assert md.count("\n## ") == 8
-    assert "## Store Sales (POS) — KOC POS Analytics Dashboard (Beta)" in md
+    assert "## Store Sales — KOC POS Analytics Dashboard (Beta)" in md
     assert "| 1 | Detail \\| trend | `ReportSection2` |" in md          # pipes escaped in tables
     assert "`SUMX( Bills, Bills[Amt] )`" in md                          # newlines collapsed
     assert "**Errors**" in md and "tables: No Build permission" in md

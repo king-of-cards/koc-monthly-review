@@ -136,8 +136,18 @@ class KPI:
     # a win (Better) is listed under What went well only when it moved at least this much, both ways:
     min_win_pct: float = 10.0               # per cent of the comparison month's value
     min_win_units: float | None = None      # in the number's own units (% numbers: points); None = by format
-    say_open: str = ""                      # housekeeping: what is still open, no full stop ("{value} orders are still missing from POS")
-    fix: str = ""                           # housekeeping: the specific fix ("Add them in POS.")
+    say_open: str = ""                      # housekeeping: what is still open, no full stop ("{value} orders are still missing")
+    fix: str = ""                           # housekeeping: the specific fix ("Add them to the billing system.")
+    # --- the friendly card (frontend views.js) and Data to fix ---
+    why_matters: str = ""                   # `why`: one plain sentence on what the number means for the business
+    unit: str = ""                          # shown after the number ("walk-ins", "out of every 100 visitors")
+    diff_up: str = ""                       # the comparison when it rose, with {diff}: "{diff} slower"
+    diff_down: str = ""                     # ... when it fell: "{diff} faster"
+    head: dict = field(default_factory=dict)  # {up, down, same}: the card's headline (default: say_* before ":")
+    fix_owner: str = ""                     # who fixes a Data to fix item ("Store managers", "Logistics team")
+    fix_todo: str = ""                      # what they do, lower case, {value}: "add the {value} orders ..."
+    confirm_owner: str = ""                 # not yet confirmed: who is asked ("the HR head")
+    confirm_question: str = ""              # ... and what ("0 or 2 on notice")
     num_format: str = ""                    # a ratio's parts, for {num} / {den} (from the parts' formats)
     den_format: str = ""
 
@@ -369,6 +379,12 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         meaning=str(k.get("meaning") or "").strip(),
         say_open=str(k.get("say_open") or "").strip().rstrip("."), fix=str(k.get("fix") or "").strip(),
         short=str(k.get("short") or "").strip(),
+        why_matters=str(k.get("why") or "").strip(), unit=str(k.get("unit") or "").strip(),
+        diff_up=str(k.get("diff_up") or "").strip(), diff_down=str(k.get("diff_down") or "").strip(),
+        head={kind: str(k[f"head_{kind}"]).strip() for kind in ("up", "down", "same") if k.get(f"head_{kind}")},
+        fix_owner=str(k.get("fix_owner") or "").strip(), fix_todo=str(k.get("fix_todo") or "").strip().rstrip("."),
+        confirm_owner=str(k.get("confirm_owner") or "").strip(),
+        confirm_question=str(k.get("confirm_question") or "").strip().rstrip("."),
         min_win_pct=float(get("min_win_pct", 10.0)),
         min_win_units=None if get("min_win_units") is None else float(get("min_win_units")),
     )
@@ -411,6 +427,13 @@ def _kpi(k: dict, dept: dict, defaults: dict, default_steady: float) -> KPI:
         raise ValueError(f"{where}: a hidden KPI can't be a headline number")
     if kpi.notice and not kpi.hidden:
         raise ValueError(f"{where}: notice is for hidden helper KPIs")
+    if kpi.headline and not kpi.why_matters:
+        raise ValueError(f"{where}: a headline number needs `why` (one plain sentence: why it matters)")
+    if (kpi.notice or (kpi.housekeeping and not kpi.hidden)) and not kpi.fix_owner:
+        raise ValueError(f"{where}: a Data to fix item needs `fix_owner` (who fixes it)")
+    for f in ("diff_up", "diff_down"):
+        if getattr(kpi, f) and "{diff}" not in getattr(kpi, f):
+            raise ValueError(f"{where}: {f} needs {{diff}}")
     if kpi.notice_detail and "{detail}" not in kpi.notice:
         raise ValueError(f"{where}: notice_detail needs a notice with {{detail}}")
     for c in kpi.checks:

@@ -71,6 +71,8 @@ def test_a_later_month_never_reaches_the_page(sample, tmp_path):
     assert later["html"] == base["html"] and later["hidden"] == base["hidden"]
     # the run date ("Generated 24 Dec 2026", "status as of 24 Dec 2026") is not December data
     html = re.sub(r"(Generated|as of) \d+ Dec 2026", "", later["html"])
+    # "How is this counted?" quotes kpis.yaml's fixed notes ("checked Jul–Dec 2026"), not December data
+    html = re.sub(r'<details class="how">.*?</details>', "", html, flags=re.S)
     for text in ("December 2026", "Dec 2026", "Dec 26", "Marker", "77,77,777", "7777777", "₹77.8 L"):
         assert text not in html, text
     # every section header names the report month and its days
@@ -182,7 +184,8 @@ def test_not_judged_numbers_say_more_less_or_same_in_grey(sample, tmp_path):
     tile = html[html.index('<span class="tn">Shipments</span>') - 200:]
     tile = tile[:tile.index("</svg>")]
     assert 'class="tile st-neu"' in tile and '<span class="pill neu"><i></i>More</span>' in tile
-    assert f"up from 68 in {sample['months_full'][b - 1].split()[0]}." in tile and "That&#39;s the highest in 6 months." in tile
+    assert f"{sample['months_full'][b - 1].split()[0]}: 68 · 5 more parcels" in tile and "That&#39;s the highest in 6 months." in tile
+    assert '<div class="hl neu">We booked more parcels</div>' in tile
     for word in ("Better", "Worse", "neither"):
         assert word not in tile, word
 

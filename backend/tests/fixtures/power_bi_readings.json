@@ -3,7 +3,7 @@
   "readings": [
     {
       "kpi": "store_orders",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Orders",
       "period": "2026-11",
       "value": 538,
@@ -13,7 +13,7 @@
     },
     {
       "kpi": "store_cards_ordered",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Cards ordered",
       "period": "2026-11",
       "value": 133139,
@@ -23,7 +23,7 @@
     },
     {
       "kpi": "store_wa_sent",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages sent",
       "period": "2026-10",
       "value": 166,
@@ -33,7 +33,7 @@
     },
     {
       "kpi": "store_wa_sent",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages sent",
       "period": "2026-11",
       "value": 73,
@@ -43,7 +43,7 @@
     },
     {
       "kpi": "store_wa_sent",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages sent",
       "period": "2026-05-10..2026-12-18",
       "value": 692,
@@ -53,7 +53,7 @@
     },
     {
       "kpi": "store_wa_delivered_pct",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages delivered %",
       "period": "2026-10",
       "value": 0.4036,
@@ -63,7 +63,7 @@
     },
     {
       "kpi": "store_wa_delivered_pct",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages delivered %",
       "period": "2026-11",
       "value": 0.6712,
@@ -73,7 +73,7 @@
     },
     {
       "kpi": "store_wa_delivered_pct",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "WhatsApp messages delivered %",
       "period": "2026-05-10..2026-12-18",
       "value": 0.5419,
@@ -83,7 +83,7 @@
     },
     {
       "kpi": "store_wa_buyers",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Customers who bought after a message",
       "period": "2026-10",
       "value": 83,
@@ -93,7 +93,7 @@
     },
     {
       "kpi": "store_wa_buyers",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Customers who bought after a message",
       "period": "2026-11",
       "value": 41,
@@ -103,7 +103,7 @@
     },
     {
       "kpi": "store_wa_buyers",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Customers who bought after a message",
       "period": "2026-05-10..2026-12-18",
       "value": 322,
@@ -113,7 +113,7 @@
     },
     {
       "kpi": "store_wa_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Sales from WhatsApp campaigns",
       "period": "2026-10",
       "value": 1310000,
@@ -123,7 +123,7 @@
     },
     {
       "kpi": "store_wa_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Sales from WhatsApp campaigns",
       "period": "2026-11",
       "value": 712370,
@@ -133,7 +133,7 @@
     },
     {
       "kpi": "store_wa_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Sales from WhatsApp campaigns",
       "period": "2026-05-10..2026-12-18",
       "value": 4020000,
@@ -143,8 +143,8 @@
     },
     {
       "kpi": "store_wa_sales_db",
-      "dept": "Store Sales (POS)",
-      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "dept": "Store Sales",
+      "name": "Sales from WhatsApp campaigns (billed orders)",
       "period": "2026-10",
       "value": 967480,
       "source": "Kwik Engage Analytics / Net Total db card",
@@ -153,8 +153,8 @@
     },
     {
       "kpi": "store_wa_sales_db",
-      "dept": "Store Sales (POS)",
-      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "dept": "Store Sales",
+      "name": "Sales from WhatsApp campaigns (billed orders)",
       "period": "2026-11",
       "value": 356260,
       "source": "Kwik Engage Analytics / Net Total db card",
@@ -163,8 +163,8 @@
     },
     {
       "kpi": "store_wa_sales_db",
-      "dept": "Store Sales (POS)",
-      "name": "Sales from WhatsApp campaigns (POS orders)",
+      "dept": "Store Sales",
+      "name": "Sales from WhatsApp campaigns (billed orders)",
       "period": "2026-05-10..2026-12-18",
       "value": 2960000,
       "source": "Kwik Engage Analytics / Net Total db card (10 May – 18 Dec)",
@@ -173,7 +173,7 @@
     },
     {
       "kpi": "store_orders_missing_in_pos",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Orders missing in POS",
       "period": "2026-11",
       "value": 46,
@@ -183,7 +183,7 @@
     },
     {
       "kpi": "store_missing_with_reason",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Missing orders with reason given",
       "period": "2026-11",
       "value": 38,
@@ -193,7 +193,7 @@
     },
     {
       "kpi": "store_missing_awaiting_reason",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Missing orders awaiting reason",
       "period": "2026-11",
       "value": 8,
@@ -203,7 +203,7 @@
     },
     {
       "kpi": "store_orders_to_add",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Orders still to be added",
       "period": "2026-11",
       "value": 0,
@@ -213,7 +213,7 @@
     },
     {
       "kpi": "store_cancelled_orders",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Cancelled orders",
       "period": "2026-11",
       "value": 10,
@@ -315,7 +315,7 @@
     },
     {
       "kpi": "store_walkins",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Walk-ins",
       "period": "2026-11",
       "value": 1132,
@@ -325,7 +325,7 @@
     },
     {
       "kpi": "store_customers_ordered",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Customers who ordered",
       "period": "2026-11",
       "value": 495,
@@ -335,7 +335,7 @@
     },
     {
       "kpi": "store_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Store sales (₹)",
       "period": "2026-11",
       "value": 8394938,
@@ -345,7 +345,7 @@
     },
     {
       "kpi": "store_aov",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Average order value",
       "period": "2026-11",
       "value": 16959,
@@ -458,16 +458,6 @@
       "query_sha": "0182ea8f1d0f"
     },
     {
-      "kpi": "hr_attrition",
-      "dept": "HR",
-      "name": "Staff leaving %",
-      "period": "2026-11",
-      "value": 0.0814,
-      "source": "kpis.yaml verified: true (checked by hand, Dec 2026)",
-      "read_on": "2026-12",
-      "query_sha": "adf29a02b127"
-    },
-    {
       "kpi": "hr_retention",
       "dept": "HR",
       "name": "Staff staying %",
@@ -499,7 +489,7 @@
     },
     {
       "kpi": "store_printing_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Printing sales",
       "period": "2026-11",
       "value": 5200000.0,
@@ -509,7 +499,7 @@
     },
     {
       "kpi": "store_other_sales",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Other sales",
       "period": "2026-11",
       "value": 3270000.0,
@@ -519,7 +509,7 @@
     },
     {
       "kpi": "store_gmb_profile_count",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Times our Google listing was seen",
       "period": "2026-11",
       "value": 7016.0,
@@ -529,7 +519,7 @@
     },
     {
       "kpi": "store_gmb_walkins",
-      "dept": "Store Sales (POS)",
+      "dept": "Store Sales",
       "name": "Visits from Google",
       "period": "2026-11",
       "value": 1126.0,
@@ -556,6 +546,16 @@
       "source": "HR Main Dashboard / Retention rate table, Nov row (On Notice Period)",
       "read_on": "2026-12-28",
       "query_sha": "6b332649c9b6"
+    },
+    {
+      "kpi": "hr_attrition",
+      "dept": "HR",
+      "name": "Staff leaving %",
+      "period": "2026-11",
+      "value": 0.069,
+      "source": "Main Dashboard / Net Attrition % card",
+      "read_on": "2026-12-28",
+      "query_sha": "adf29a02b127"
     }
   ]
 }

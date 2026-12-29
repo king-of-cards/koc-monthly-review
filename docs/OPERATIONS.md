@@ -35,7 +35,11 @@ rebuild the files without emailing anyone, add `--no-email`.
   it is confirmed independently of our own query:
   1. a hand reading off the Power BI report, saved in `backend/tests/fixtures/power_bi_readings.json`
      together with a fingerprint of our query (if the query changes, the reading stops counting and the
-     test suite fails until it is read again);
+     test suite fails until it is read again). It counts only while today's value for the period read is
+     within ±1 (counts) or ±0.5% of the reading (or the reading's own `--tolerance-pct`); the newest
+     reading of a period decides. Outside that the number shows **⚠ Needs re-check: Power BI showed X when
+     read on <date>, now Y** on its card, in "How is this counted?", in `verify.md` and at the top of the
+     reading list (`output/confirm/<month>-reading-list.md`): read it again and save the new reading;
   2. a different Power BI measure that agrees this run (e.g. the Not Converted count for "walk-ins who
      didn't order"); or
   3. a ratio whose two parts are both ✓.

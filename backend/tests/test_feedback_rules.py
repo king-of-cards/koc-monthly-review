@@ -169,7 +169,7 @@ def test_data_to_fix_lists_records_and_numbers_to_confirm_and_nothing_else_menti
     assert "D · Orders missing in POS is still 9 (8 in October). Fix this in the store records." in fix
     assert not any("Confirm me" in x for x in fix)                     # on its ⚠ Not confirmed badge instead
     assert any("Confirm me is 5" in x for g in fb["housekeeping"] for x in g["items"])
-    assert "D · Broken could not be read from Power BI. Fix it in Power BI." in fix
+    assert "Power BI team: broken could not be read this month; fix it in the report." in fix
     assert not any("Young" in t or "Open" in t or "Empty" in t or "No source" in t for t in fix)   # FYI stays in the details
     assert fb["sections"]["D"]["data_to_fix"] and all(" · " not in t for t in fb["sections"]["D"]["data_to_fix"])
     body = " ".join(fb["went_well"] + [x["text"] for x in fb["needs_work"]] + fb["in_30_seconds"])
@@ -179,14 +179,14 @@ def test_data_to_fix_lists_records_and_numbers_to_confirm_and_nothing_else_menti
 
 def test_notes_go_to_data_to_fix_as_good_to_know():
     d = data_of(store_dept())
-    d["notices"] = [{"dept": "Store Sales (POS)", "key": "store_missing_banjara", "value": 4,
+    d["notices"] = [{"dept": "Store Sales", "key": "store_missing_banjara", "value": 4,
                      "text": "Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing orders from November are not counted."}]
     n = len(d["month_keys"])
     fb = build_feedback(d, analyze_period(d, n - 1, n - 1, "prev"))
     g = next(g for g in fb["housekeeping"] if g["title"] == "Good to know")
-    assert g["items"] == ["Store Sales (POS) · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing "
+    assert g["items"] == ["Store Sales · Banjara Hills Hyderabad is not in the KOC branch group. Its 4 missing "
                           "orders from November are not counted."]
-    assert any("Banjara Hills" in t for t in fb["sections"]["Store Sales (POS)"]["data_to_fix"])
+    assert any("Banjara Hills" in t for t in fb["sections"]["Store Sales"]["data_to_fix"])
 
 
 # ---------- in 30 seconds and store notes ----------
@@ -197,7 +197,7 @@ def store_dept(**extra):
             "dir": "higher", "combine": "ratio", "steady": 5, "values": None,
             "num": c["values"], "den": w["values"]}
     sales = kpi("Store sales", [9e6, 9e6, 9e6, 9e6, 9e6, 12393531, 8464398], fmt="currency", key="store_sales")
-    return dept("Store Sales (POS)", w, c, conv, sales, owner="Store manager", **extra)
+    return dept("Store Sales", w, c, conv, sales, owner="Store manager", **extra)
 
 
 def test_in_30_seconds_tells_the_store_story_against_last_month():
@@ -229,7 +229,7 @@ def test_store_branch_and_staff_notes_never_name_staff():
                          [5, "HSR Layout", [150, 40, None, 1500000]], [6, "HSR Layout", [158, 33, None, 1192145]],
                          [6, "Tiny", [5, 5, None, 1000]]]}
     d, res, fb = run(store_dept(segments=[staff, branches]))
-    notes = " ".join(fb["sections"]["Store Sales (POS)"]["notes"])
+    notes = " ".join(fb["sections"]["Store Sales"]["notes"])
     assert ("Among branches with enough visitors, Jayanagar turned the most into buyers: 75 out of every 100. "
             "HSR Layout turned the fewest: 21 out of every 100.") in notes
     assert ("Among store executives with enough customers, the best turned 75 out of every 100 visitors into buyers. "
@@ -263,7 +263,7 @@ def store_with_follow_on(**over):
           kpi("Average order value", [18000] * 5 + [17968, 17037], fmt="currency", key="store_aov",
               action="Show higher-value cards."),
           kpi("Walk-ins not attended", [3] * 6 + [1], "lower", key="store_walkins_not_attended")]
-    d = dept("Store Sales (POS)", *ks)
+    d = dept("Store Sales", *ks)
     d["follow_on"] = [{"cause": "store_walkins", "action": over.get("action", ""),
                        "effects": ["store_orders", "store_sales", "store_cards_ordered", "store_walkins_not_attended"]}]
     return run(d)
@@ -271,22 +271,22 @@ def store_with_follow_on(**over):
 
 def test_a_root_cause_and_the_drops_it_explains_are_one_item():
     _, _, fb = store_with_follow_on(action="Fewer visitors: check local promotion.")
-    work = fb["sections"]["Store Sales (POS)"]["needs_work"]
+    work = fb["sections"]["Store Sales"]["needs_work"]
     assert work[0] == {"text": "Walk-ins went down to 1,132 in November, from 1,778 in October. That's the lowest in 7 "
                                "months. Because of that, orders (539), store sales (₹84.7 L) and cards ordered (1.3 L) "
                                "also fell.",
                        "action": "Fewer visitors: check local promotion."}
     assert [x["text"].split()[0] for x in work] == ["Walk-ins", "Average"]          # AOV needs its own action
-    assert fb["needs_work"][0]["text"].startswith("Store Sales (POS) · Walk-ins went down")
+    assert fb["needs_work"][0]["text"].startswith("Store Sales · Walk-ins went down")
     assert not any(x["text"].startswith(("Orders", "Store sales", "Cards")) for x in work)
     # an effect that moved the other way (walk-ins not attended 3 -> 1, better) stays on its own, and is
     # too small a change to list as a win
-    assert fb["sections"]["Store Sales (POS)"]["went_well"] == []
+    assert fb["sections"]["Store Sales"]["went_well"] == []
 
 
 def test_without_a_group_action_the_cause_keeps_its_own():
     _, _, fb = store_with_follow_on()
-    assert fb["sections"]["Store Sales (POS)"]["needs_work"][0]["action"] == "Bring more people in."
+    assert fb["sections"]["Store Sales"]["needs_work"][0]["action"] == "Bring more people in."
 
 
 def test_a_follow_on_sentence_names_at_most_three_numbers():
@@ -309,7 +309,7 @@ def test_data_to_fix_says_what_is_still_open_and_the_fix():
     fb = feedback(k)
     assert fb["data_to_fix"] == ["D · 46 orders are still missing from POS (62 in October). Add them in POS."]
     assert fb["this_month_only"]["data_to_fix"] == ["D · 46 orders are still missing from POS. Add them in POS."]
-    assert fb["in_30_seconds"][-1] == "46 orders are still missing from POS."
+    assert fb["in_30_seconds"][-1] == "46 orders are still missing from the billing system."
 
 
 def test_the_no_comparison_summary_follows_importance_with_no_highs_or_lows():
@@ -357,7 +357,7 @@ def google_and_walkins():
           kpi("Times our Google listing was seen", [7000] * 5 + [7489, 7016], key="store_gmb_profile_count"),
           kpi("Google visit share", None, fmt="percent", combine="ratio", key="store_gmb_walkin_pct",
               num=[1500] * 5 + [1772, 1126], den=[7000] * 5 + [7489, 7016])]
-    d = dept("Store Sales (POS)", *ks)
+    d = dept("Store Sales", *ks)
     d["follow_on"] = [
         {"type": "cause", "cause": "store_walkins", "effects": ["store_orders"], "action": ""},
         {"type": "together", "cause": "store_gmb_profile_count", "effects": ["store_gmb_walkin_pct"],
@@ -369,7 +369,7 @@ def google_and_walkins():
 
 def test_because_of_that_only_for_cause_groups_and_together_groups_join_with_and():
     fb = google_and_walkins()
-    work = fb["sections"]["Store Sales (POS)"]["needs_work"]
+    work = fb["sections"]["Store Sales"]["needs_work"]
     because = [x["text"] for x in work if "Because of that" in x["text"]]
     assert len(because) == 1 and because[0].startswith("Walk-ins went down")
     assert {"text": "Fewer people saw our Google listing (7,016 times, down from 7,489), and fewer of those who saw it "
@@ -389,7 +389,7 @@ def test_a_together_group_without_its_own_wording_joins_the_sentences():
 def test_lists_are_in_order_of_importance_with_cause_groups_first():
     hr = dept("HR", kpi("Staff", [10] * 6 + [5], key="hr_x", headline=True))
     hr["importance"] = 7
-    store = dept("Store Sales (POS)", kpi("Carts", [100] * 6 + [50], key="store_carts"),
+    store = dept("Store Sales", kpi("Carts", [100] * 6 + [50], key="store_carts"),
                  kpi("Walk-ins", [1500] * 6 + [1000], key="store_walkins"),
                  kpi("Orders", [700] * 6 + [500], key="store_orders"))
     store["importance"] = 1

@@ -78,10 +78,13 @@ def test_a_saved_reading_earns_the_tick_while_the_query_is_the_same(fetched):
     stale = _status(result, [_reading(result, "Orders", 130, sha="000000000000")])
     assert not stale[("Shop", "orders")]["checked"]
     assert "the query changed since the hand reading of 2026-12-24" in stale[("Shop", "orders")]["why"]
-    result["readings"] = [_reading(result, "Orders", 128)]     # the data moved since: still the same query
+    result["readings"] = [_reading(result, "Orders", 128)]     # the data moved since: same query, but no ✓
     md = to_verify_markdown(result)
     assert "## Hand readings (independent confirmation)" in md
-    assert "| Shop report | Orders | Nov 2026 | 128 | Main / card | 2026-12-24 | same | 130 | MISMATCH" in md
+    assert "| Shop report | Orders | Nov 2026 | 128 | Main / card | 2026-12-24 | same | 130 | **⚠ Needs re-check** (MISMATCH" in md
+    moved = check_status(result)[("Shop", "orders")]
+    assert not moved["checked"]
+    assert moved["recheck"] == "Needs re-check: Power BI showed 128 when read on 24 Dec 2026, now 130"
 
 
 def test_a_different_measure_that_agrees_earns_the_tick_and_one_that_disagrees_removes_it(fetched):
@@ -113,7 +116,7 @@ def cli_env(tmp_path, monkeypatch):
     fetch_dir = tmp_path / "out" / "fetch"
     fetch_dir.mkdir(parents=True)
     (fetch_dir / "2026-11.json").write_text(json.dumps({"months": ["2026-10", "2026-11"], "departments": [
-        {"name": "Store Sales (POS)", "kpis": [{"key": "store_budget_won", "format": "currency",
+        {"name": "Store Sales", "kpis": [{"key": "store_budget_won", "format": "currency",
                                                 "values": [7000000, 8082080]}]}]}), encoding="utf-8")
     monkeypatch.setattr(cli, "OUTPUT_DIR", tmp_path / "out")
     return tmp_path / "readings.json"
