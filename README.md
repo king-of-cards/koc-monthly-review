@@ -69,10 +69,13 @@ Needs `POWERBI_TENANT_ID`, `POWERBI_CLIENT_ID` and `POWERBI_WORKSPACE_ID` in `.e
 optionally, an AI provider for the monthly run: see `.env.example`).
 
 ```bash
-# the monthly run (what cron calls): login check, fetch 25 months, analyze, feedback, dashboard, history, email
-python -m koc_review run                       # previous calendar month; exit 0 ok, 1 partial, 2 failed
-python -m koc_review run --month 2026-11 --dry-run   # emails written to output/email/*.eml, not sent
-python -m koc_review run --month 2026-11 --no-email
+# every month: SYNC (a draft, can repeat) -> REVIEW -> APPROVE (final, locked, published): docs/OPERATIONS.md
+python -m koc_review run                       # SYNC the previous calendar month (what cron calls): a DRAFT, never published
+python -m koc_review run --month 2026-11 --dry-run   # the admin email written to output/email/*.eml, not sent
+python -m koc_review run --month 2026-11 --reopen --by "Asha"   # sync an approved month again (back to draft)
+python -m koc_review approve --month 2026-11 --by "Asha"        # summary, "Approve and publish? (y/N)", then publish + email
+#   (Power BI refreshed since the sync: re-reads the month; changed numbers refuse unless --force --reason "<why>")
+python -m koc_review status                    # each month: draft / approved, synced, approved by / at, URL
 python -m koc_review history                   # runs: month, status, Better / Steady / Worse, feedback source
 
 # the steps on their own

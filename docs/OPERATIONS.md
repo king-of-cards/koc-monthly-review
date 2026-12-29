@@ -3,31 +3,83 @@
 What to do when something needs a person. Commands are run from `backend/`. On the server, Python
 is `.venv/bin/python`; on the office PC it is `.venv\Scripts\python.exe`.
 
-## Every month (normal case)
+## Every month (normal case): sync → review → approve
 
-The job runs on the 3rd of the next month at 09:00 IST and reports on the previous month (November on 3 December). It is set up with `backend/scripts/install_cron.sh` (Linux) or `backend\scripts\schedule_windows.cmd` (Windows); see docs/DEPLOY.md. Management receives the
-email with the dashboard attached. Check the result with:
+Nothing is published to management until an admin approves it. Each month goes through three steps:
+
+1. **Sync** (a draft, can repeat). The job runs on the 3rd of the next month at 09:00 IST and syncs
+   the previous month (November on 3 December). It is set up with `backend/scripts/install_cron.sh`
+   (Linux) or `backend\scripts\schedule_windows.cmd` (Windows); see docs/DEPLOY.md. Run it again by
+   hand as teams fix their data:
+
+   ```bash
+   python -m koc_review run --month 2026-11
+   ```
+
+   A sync always saves the month as a **draft** and never publishes or emails management (only the
+   admin is emailed when something failed). It writes the draft page and PDF, both with a
+   "DRAFT – not approved" banner: `backend/output/reports/2026-11-dashboard.html` and
+   `2026-11-draft.pdf`. Each new sync replaces the month's draft; earlier drafts stay in the history,
+   marked `superseded`.
+2. **Review** the draft page and PDF, `output/confirm/2026-11-reading-list.md` (numbers to read off
+   Power BI, "⚠ Needs re-check" first) and the Data to fix list. Ask the teams to fix what is wrong,
+   then sync again.
+3. **Approve** (final, locked, published):
+
+   ```bash
+   python -m koc_review approve --month 2026-11 --by "Asha <asha@example.com>"
+   ```
+
+   It shows a short summary (month, run, when it was synced, how many numbers match Power BI, the
+   Needs re-check list, how many Data to fix items, who wrote the feedback) and asks
+   "Approve and publish? (y/N)". `--yes` skips the question. On yes it locks the run as the month's
+   approved run, renders the final page and PDF without the banner (`2026-11-dashboard.html`,
+   `2026-11-report.pdf`), rebuilds the report website with approved months only, publishes it when
+   `PUBLISH=cloudflare` (the URLs go in the `reports` table) and sends the management email
+   (`--no-email` to skip it). It refuses when the month has no draft.
+
+   If Power BI was refreshed after the draft was synced, approve reads the month's numbers again and
+   compares them with the draft, with the same tolerance as the re-check rule (within 5%, 5 points for
+   a percentage, ±1 for a count under 20). Nothing changed: it approves as normal. Something changed:
+   it lists what changed and refuses with "Sync again first". To approve the draft anyway:
+
+   ```bash
+   python -m koc_review approve --month 2026-11 --by "Asha" --force --reason "late orders, shown next month"
+   ```
+
+   A forced approval is recorded with who, why and what had changed, and `status` marks it "(forced)".
+
+   **Old drafts**: the drafts synced before a month's approved run are kept for 90 days after the
+   approval; then their detail rows are deleted. The run itself and its Better / Same / Worse summary
+   stay in `history`, and so do the approved run and its logs.
 
 ```bash
-python -m koc_review history          # month, status, Better / Steady / Worse, feedback source
+python -m koc_review status           # each month: draft / approved, last synced, approved by / at, URL
+python -m koc_review history          # every run: month, status, Better / Steady / Worse, feedback source
 ```
 
-| Exit code / status | Meaning | Who is told |
+| Exit code / status of a sync | Meaning | Who is told |
 |---|---|---|
-| 0 / `ok` | Everything worked | management email |
-| 1 / `partial` | A report or KPI failed; the rest were reported | management email (lists the failure) + admin email |
-| 2 / `failed` | Nothing was reported (login, fetch or a crash) | admin email only |
+| 0 / `ok` | The draft is ready to review | nobody (review it, then approve) |
+| 1 / `partial` | A report or KPI failed; the rest is in the draft | admin email |
+| 2 / `failed` | No draft (login, fetch or a crash), or the month is already approved | admin email (not for an approved month) |
 
 Logs are in `backend/output/logs/<date>.log` (plus `cron.log` on the server).
 
-**Re-run a month** (after fixing a problem):
+**Change a month that is already approved**: an approved month is locked, and a sync refuses it.
+Reopen it with the sync:
 
 ```bash
-python -m koc_review run --month 2026-11
+python -m koc_review run --month 2026-11 --reopen --by "Asha"
 ```
 
-A re-run replaces that month in the history; the old run is kept and marked `superseded`. To
-rebuild the files without emailing anyone, add `--no-email`.
+That sets the month back to draft (who and when are recorded) and makes a new draft; the month drops
+off the website the next time it is published, until the new draft is approved. **Publish again
+without syncing**: `python -m koc_review publish --month 2026-11` rebuilds the site (approved months
+only) and uploads it; it refuses a month that is not approved. Drafts never leave this machine.
+
+Later the admin page will have **Sync** and **Approve** buttons that call these same commands
+(`run --month` and `approve --month --by --yes`).
 
 **What else each run writes and prints:**
 
@@ -236,8 +288,9 @@ no keys or prompts).
 - **Authentication failed**: check `SMTP_USER` / `SMTP_PASSWORD`. Microsoft 365 needs SMTP AUTH
   enabled for the mailbox, or an app password if the account has MFA.
 - **Nothing arrives**: check the spam folder, and that `MAIL_FROM` may send from that mailbox.
-- **Test without sending**: `python -m koc_review run --month YYYY-MM --dry-run` writes
-  `backend/output/email/YYYY-MM.eml`; open it in Outlook.
+- **Test without sending**: `python -m koc_review run --month YYYY-MM --dry-run` writes the admin
+  email (when something failed) to `backend/output/email/YYYY-MM-failure.eml`. The management email
+  is sent only by `approve`.
 
 ## Stuck lock
 

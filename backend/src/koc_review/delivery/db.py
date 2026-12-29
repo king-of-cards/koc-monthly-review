@@ -1,9 +1,18 @@
 """The history database: SQLite (default, backend/output/history/koc_review.db) or MySQL (AWS RDS),
 chosen by DB_BACKEND=sqlite|mysql in .env. One schema for both, kept in `schema_version`.
 
-Tables (schema 4)
+Tables (schema 6)
   schema_version  version, applied_at                     (one row per migration applied)
-  runs            id, month, started_at, finished_at, status, feedback_source, feedback_model, errors
+  runs            id, month, started_at, finished_at, status, feedback_source, feedback_model, errors,
+                  approval (draft | approved | reopened; NULL for a failed run), approved_by, approved_at,
+                  datasets (the Power BI dataset ids read, JSON), refreshed_at (their latest refresh known
+                  when the run fetched), approval_note (an approval with --force: who, why and what had
+                  changed), pruned_at (a draft whose rows were deleted 90 days after the month's approval;
+                  the run row and its summary stay)
+  months          month, status (draft | approved), run_id (the latest draft, or the approved run),
+                  synced_at, approved_run_id, approved_by, approved_at, reopened_by, reopened_at,
+                  approval_note
+                  (one row per month: a month has at most one approved run; earlier drafts stay in runs)
   kpi_values      run_id, dept, kpi, kpi_key, month, value, num, den, base, change_pct, status, basis
                   (+ the target-era and average-era columns, kept for old rows)
   summary         run_id, dept ('overall' for the company), better, steady, worse, up, down, judged, verdict
@@ -40,7 +49,7 @@ from ..paths import OUTPUT_DIR
 
 HISTORY_DIR = OUTPUT_DIR / "history"          # git-ignored (backend/output/*)
 DB_FILE = HISTORY_DIR / "koc_review.db"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 6
 BACKENDS = ("sqlite", "mysql")
 
 
@@ -57,7 +66,12 @@ def now() -> str:
 TABLES: dict[str, list[tuple[str, str]]] = {
     "schema_version": [("version", "int"), ("applied_at", "str")],
     "runs": [("id", "id"), ("month", "str"), ("started_at", "str"), ("finished_at", "str"), ("status", "str"),
-             ("feedback_source", "str"), ("errors", "text"), ("feedback_model", "str")],
+             ("feedback_source", "str"), ("errors", "text"), ("feedback_model", "str"), ("approval", "str"),
+             ("approved_by", "str"), ("approved_at", "str"), ("datasets", "text"), ("refreshed_at", "str"),
+             ("approval_note", "text"), ("pruned_at", "str")],
+    "months": [("month", "str"), ("status", "str"), ("run_id", "int"), ("synced_at", "str"),
+               ("approved_run_id", "int"), ("approved_by", "str"), ("approved_at", "str"),
+               ("reopened_by", "str"), ("reopened_at", "str"), ("approval_note", "text")],
     "kpi_values": [("run_id", "int"), ("dept", "str"), ("kpi", "str"), ("month", "str"), ("value", "real"),
                    ("num", "real"), ("den", "real"), ("target", "real"), ("target_source", "str"),
                    ("status", "str"), ("points", "real"), ("kpi_key", "str"), ("usual", "real"),
@@ -81,11 +95,11 @@ TABLES: dict[str, list[tuple[str, str]]] = {
 NOT_NULL = {("runs", "month"), ("runs", "started_at"), ("runs", "status"), ("kpi_values", "run_id"),
             ("kpi_values", "dept"), ("kpi_values", "kpi"), ("kpi_values", "month"), ("summary", "run_id"),
             ("summary", "dept"), ("feedback", "run_id"), ("feedback", "json"), ("scores", "run_id"),
-            ("scores", "dept")}
+            ("scores", "dept"), ("months", "month"), ("months", "status")}
 INDEXES = {"runs": ["month"], "kpi_values": ["run_id"], "summary": ["run_id"], "breakdowns": ["run_id"],
            "feedback": ["run_id"], "checks": ["run_id"], "coverage": ["run_id"], "snapshots": ["run_id"],
-           "reports": ["month"], "logs": ["run_id"]}
-# tables a run writes, deleted when a later run of the same month supersedes it (reports and logs stay)
+           "reports": ["month"], "logs": ["run_id"], "months": ["month"]}
+# the tables a run writes (a superseded draft keeps its rows, as history)
 RUN_TABLES = ("kpi_values", "summary", "scores", "feedback", "breakdowns", "checks", "coverage", "snapshots")
 TYPES = {"sqlite": {"id": "INTEGER PRIMARY KEY AUTOINCREMENT", "int": "INTEGER", "real": "REAL", "str": "TEXT",
                     "text": "TEXT", "json": "TEXT"},
@@ -279,6 +293,49 @@ def _to_v4(db: Database) -> None:
                 db.insert("breakdowns", {"run_id": run["id"], **row})
 
 
+RUN_APPROVAL_COLUMNS = ("approval", "approved_by", "approved_at", "datasets", "refreshed_at")
+V6_COLUMNS = (("runs", "approval_note", "text"), ("runs", "pruned_at", "str"), ("months", "approval_note", "text"))
+
+
+def _to_v5(db: Database) -> None:
+    """Draft / approved: new runs columns and the months table. A month whose report was already
+    published (a reports row) counts as approved by "before approvals"; every other month with a good
+    run is a draft. Safe to run again (MySQL commits each ALTER on its own)."""
+    have = db.columns("runs")
+    for col in RUN_APPROVAL_COLUMNS:
+        if col not in have:
+            typ = TYPES[db.dialect]["text" if col == "datasets" else "str"]
+            db.execute(f"ALTER TABLE runs ADD COLUMN {col} {typ}")
+    for s in create_table_sql(db.dialect, "months"):
+        db.execute(s)
+    done = {r["month"] for r in db.query("SELECT month FROM months")}
+    current: dict[str, dict] = {}
+    for r in db.query("SELECT id, month, finished_at, started_at FROM runs WHERE status IN ('ok', 'partial') ORDER BY id"):
+        current[r["month"]] = r
+    for month, r in sorted(current.items()):
+        if month in done:
+            continue
+        pub = db.query("SELECT run_id, published_at FROM reports WHERE month = ? ORDER BY id DESC", (month,))
+        synced = r["finished_at"] or r["started_at"]
+        if pub:
+            rid = pub[0]["run_id"] or r["id"]
+            db.insert("months", {"month": month, "status": "approved", "run_id": rid, "synced_at": synced,
+                                 "approved_run_id": rid, "approved_by": "before approvals",
+                                 "approved_at": pub[0]["published_at"]})
+            db.execute("UPDATE runs SET approval = 'approved', approved_by = 'before approvals', approved_at = ? "
+                       "WHERE id = ?", (pub[0]["published_at"], rid))
+        else:
+            db.insert("months", {"month": month, "status": "draft", "run_id": r["id"], "synced_at": synced})
+    db.execute("UPDATE runs SET approval = 'draft' WHERE approval IS NULL AND status IN ('ok', 'partial', 'superseded')")
+
+
+def _to_v6(db: Database) -> None:
+    """--force approvals keep a note; pruned drafts are marked. Safe to run again."""
+    for table, col, typ in V6_COLUMNS:
+        if col not in db.columns(table):
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {TYPES[db.dialect][typ]}")
+
+
 def migrate(db: Database) -> bool:
     """Bring the database up to SCHEMA_VERSION without losing rows. True if anything changed. A SQLite
     file with history is first copied to koc_review.pre-v<N>.db. (SQLite rolls a failed migration back
@@ -305,7 +362,11 @@ def migrate(db: Database) -> bool:
                 for s in create_table_sql(db.dialect, table):
                     db.execute(s)
             _to_v3(db)
-        _to_v4(db)
+        if version < 4:
+            _to_v4(db)
+        if version < 5:
+            _to_v5(db)
+        _to_v6(db)
         db.insert("schema_version", {"version": SCHEMA_VERSION, "applied_at": now()})
     if db.dialect == "sqlite":
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -440,7 +501,10 @@ def copy_database(src: Database, dst: Database) -> dict[str, tuple[int, int]]:
             if table in ("schema_version", "runs"):
                 continue
             names = [c for c, typ in cols if typ != "id"]
-            if table == "reports":
+            if table == "months":
+                seen_m = {r["month"] for r in dst.query("SELECT month FROM months")}
+                rows = [r for r in src.query("SELECT * FROM months") if r["month"] not in seen_m]
+            elif table == "reports":
                 seen = {(r["run_id"], r["month"], r["published_at"]) for r in dst.query(
                     "SELECT run_id, month, published_at FROM reports")}
                 rows = [r for r in src.query("SELECT * FROM reports ORDER BY id")

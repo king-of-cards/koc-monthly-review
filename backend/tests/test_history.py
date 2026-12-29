@@ -51,7 +51,7 @@ def test_a_run_stores_values_summaries_feedback_and_a_snapshot(db):
     assert run["finished_at"] >= run["started_at"]
 
 
-def test_rerunning_a_month_supersedes_the_old_run(db):
+def test_rerunning_a_month_supersedes_the_old_draft_which_keeps_its_rows(db):
     d = data()
     res = analyze_period(d, 3, 3, "prev")
     first = H.start_run("2026-11", db)
@@ -61,13 +61,15 @@ def test_rerunning_a_month_supersedes_the_old_run(db):
     second = H.start_run("2026-11", db)
     H.finish_run(second, "partial", errors=["HR: login failed"], data=d, res=res, db=db)
     runs = {r["id"]: r for r in H.list_runs(db)}
-    assert runs[first]["status"] == "superseded" and runs[first]["better"] is None
+    assert runs[first]["status"] == "superseded" and runs[first]["better"] == 1     # kept, as history
     assert runs[second]["status"] == "partial" and runs[second]["better"] == 1
     assert runs[other]["status"] == "ok"
+    assert {runs[i]["approval"] for i in (first, second, other)} == {"draft"}
+    state = H.month_state("2026-11", db)
+    assert state["status"] == "draft" and state["run_id"] == second and state["approved_run_id"] is None
     con = sqlite3.connect(db)
-    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE run_id = ?", (first,)).fetchone() == (0,)
-    assert con.execute("SELECT COUNT(*) FROM summary WHERE run_id = ?", (first,)).fetchone() == (0,)
-    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE month = '2026-11'").fetchone() == (2,)
+    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE run_id = ?", (first,)).fetchone() == (2,)
+    assert con.execute("SELECT COUNT(*) FROM kpi_values WHERE month = '2026-11'").fetchone() == (4,)
 
 
 def test_a_failed_run_keeps_the_last_good_data(db):
@@ -116,8 +118,8 @@ def test_migration_keeps_target_era_rows_and_backs_up_the_database(db):
     assert backup.exists()
     assert sqlite3.connect(backup).execute("SELECT COUNT(*) FROM kpi_values").fetchone() == (1,)
     con = sqlite3.connect(db)
-    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (4,)
-    assert con.execute("SELECT MAX(version) FROM schema_version").fetchone() == (4,)
+    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (6,)
+    assert con.execute("SELECT MAX(version) FROM schema_version").fetchone() == (6,)
     assert con.execute("SELECT kpi, target, target_source, status, points, basis FROM kpi_values").fetchall() == \
         [("Orders", 9, "baseline", "good", 1.0, "target")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (2,)
@@ -146,7 +148,10 @@ def test_stored_feedback_of_earlier_months_for_the_month_dropdown(db):
     d = data()
     for month, fb in (("2026-09", {"format": 3, "in_30_seconds": ["Sep."]}), ("2026-10", {"overall_summary": "old"}),
                       ("2026-11", {"format": 3, "in_30_seconds": ["Nov."]})):
-        H.finish_run(H.start_run(month, db), "ok", data=d | {"fb": fb}, res=analyze_period(d, 3, 3, "prev"), fb=fb, db=db)
+        rid = H.start_run(month, db)
+        H.finish_run(rid, "ok", data=d | {"fb": fb}, res=analyze_period(d, 3, 3, "prev"), fb=fb, db=db)
+        assert H.stored_feedback(d["month_keys"], db=db).get(month) is None       # a draft: not yet
+        H.approve_run(month, rid, "admin", db)
     got = H.stored_feedback(d["month_keys"], skip="2026-11", db=db)
     assert got == {"2026-09": {"format": 3, "in_30_seconds": ["Sep."]}}      # Oct: old format; Aug: never run
     assert set(H.stored_feedback(d["month_keys"], db=db)) == {"2026-09", "2026-11"}

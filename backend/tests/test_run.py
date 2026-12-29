@@ -44,11 +44,8 @@ def test_dry_run_with_a_failing_report_is_partial(setup):
     con = sqlite3.connect(out / "history" / "koc_review.db")
     assert con.execute("SELECT month, status FROM runs").fetchall() == [("2026-11", "partial")]
     assert con.execute("SELECT COUNT(*) FROM kpi_values").fetchone()[0] > 0
-    m = read_eml(out / "email" / "2026-11.eml")
-    assert m["Subject"] == "KOC Monthly Review – November 2026 – 2 better · 1 about the same · 0 worse than October"
     assert rr.summary == "2 better · 1 about the same · 0 worse"
-    assert "Missing: report failed" in m.get_body(("html",)).get_content()
-    assert [a.get_filename() for a in m.iter_attachments()] == ["2026-11-dashboard.html"]
+    assert not (out / "email" / "2026-11.eml").exists()             # a draft: management gets nothing yet
     admin = read_eml(out / "email" / "2026-11-failure.eml")
     assert admin["To"] == "it@example.com" and "finished with problems" in admin["Subject"]
     log = rr.log_file.read_text(encoding="utf-8")
@@ -57,6 +54,25 @@ def test_dry_run_with_a_failing_report_is_partial(setup):
     assert "feedback_by_month" not in data                         # the stored feedback is not saved again
     assert not (out / "run.lock").exists()                         # released
     assert "tok" not in log                                        # no tokens in the log
+
+
+def test_management_email_is_sent_when_the_draft_is_approved(setup):
+    from koc_review.delivery.approve import approve_month
+    out = setup["out_dir"]
+    R.run_monthly("2026-11", dry_run=True, **setup)
+    ar = approve_month("2026-11", "Admin", yes=True, env=ENV, out_dir=out, template=setup["template"],
+                       refresh_checker=None, make_pdf=_fake_pdf, email_to_file=True, say=lambda _m: None)
+    m = read_eml(out / "email" / "2026-11.eml")
+    assert m["Subject"] == "KOC Monthly Review – November 2026 – 2 better · 1 about the same · 0 worse than October"
+    assert "Missing: report failed" in m.get_body(("html",)).get_content()
+    assert [a.get_filename() for a in m.iter_attachments()] == ["2026-11-dashboard.html"]
+    assert ar.emails and '"draft"' not in ar.dashboard.read_text(encoding="utf-8")
+
+
+def _fake_pdf(page, out, title, env=None):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(b"%PDF-1.4 " + title.encode())
+    return out
 
 
 def test_expired_login_fails_with_the_fix_and_no_management_email(setup):
@@ -185,8 +201,11 @@ def test_ai_gaps_are_logged_and_the_raw_answer_saved(setup):
 
 def test_report_pilot_labels_the_email_and_dashboard_data(setup):
     setup["env"] = {**ENV, "REPORT_PILOT": "true"}
+    from koc_review.delivery.approve import approve_month
     R.run_monthly("2026-11", dry_run=True, **setup)
     out = setup["out_dir"]
+    approve_month("2026-11", "Admin", yes=True, env=setup["env"], out_dir=out, template=setup["template"],
+                  refresh_checker=None, make_pdf=_fake_pdf, email_to_file=True, say=lambda _m: None)
     assert read_eml(out / "email" / "2026-11.eml")["Subject"].startswith("KOC Monthly Review (pilot) – November 2026")
     assert json.loads((out / "history" / "2026-11.json").read_text(encoding="utf-8"))["data"]["pilot"] is True
     assert "Pilot run" in sorted((out / "logs").glob("*.log"))[-1].read_text(encoding="utf-8")
@@ -209,8 +228,9 @@ def test_the_page_carries_the_stored_feedback_of_earlier_runs(setup):
     d = small()
     for month, fb in (("2026-10", {"format": 3, "in_30_seconds": ["October in short."]}),
                       ("2026-09", {"overall_summary": "an old average-era text"})):
-        H.finish_run(H.start_run(month, hist / "koc_review.db"), "ok", data=d, res=analyze_period(d, 3, 3, "prev"),
-                     fb=fb, db=hist / "koc_review.db")
+        rid = H.start_run(month, hist / "koc_review.db")
+        H.finish_run(rid, "ok", data=d, res=analyze_period(d, 3, 3, "prev"), fb=fb, db=hist / "koc_review.db")
+        H.approve_run(month, rid, "Admin", hist / "koc_review.db")          # only approved months' feedback
     rr = R.run_monthly("2026-11", dry_run=True, **setup)
     page = rr.dashboard.read_text(encoding="utf-8")
     assert "October in short." in page and "an old average-era text" not in page
