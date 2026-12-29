@@ -373,19 +373,20 @@ To stop it: `Unregister-ScheduledTask -TaskName "KOC Monthly Review"` (or `schta
 **🔄 Sync**, **👁 Review draft**, **✅ Approve & publish** and **↩ Reopen** buttons. They call the same
 code as the command line (`run`, `approve`, reopen), one job at a time (shared with the command line's
 lock), and show the progress live. Managers keep using the report website (section 12); the admin app
-is separate and admin-only.
+is separate, for admins and reviewers only (roles: docs/OPERATIONS.md "Managing users").
 
 **Sign-in.** The app never faces the internet directly. It listens on `127.0.0.1:8085` and is reached
 through a **Cloudflare Tunnel**, protected by **Cloudflare Access**. Access signs every request it lets
 through; the app checks that signature on every request (the team's public keys, the audience, the
-expiry) and that the email is in `ADMIN_EMAILS`. That email is recorded as who synced, approved or
+expiry). What the person may do is their role in the `users` table (admin or reviewer; viewers and
+anyone not on the list get "You don't have access"). That email is recorded as who synced, approved or
 reopened. Set in `.env`:
 
 | Key | Value |
 |---|---|
 | `CF_ACCESS_TEAM_DOMAIN` | your Zero Trust team domain, e.g. `kingofcards.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | the Access application's **Application Audience (AUD) Tag** (step 4 below) |
-| `ADMIN_EMAILS` | the admins, comma-separated (the same people as the Access policy) |
+| `ADMIN_EMAILS` | optional: admins only while the `users` table is empty (a new install). Better: `python -m koc_review users create-admin` |
 | `ADMIN_URL` | the admin app's address, linked in the daily sync email |
 
 `ADMIN_DEV_USER` is for local development only: with `serve --host 127.0.0.1` it skips the sign-in for
@@ -460,4 +461,57 @@ FastAPI, uvicorn (the plain one, not `uvicorn[standard]`) and PyJWT are pure Pyt
 pydantic, whose core is a compiled wheel, and PyJWT checks signatures with `cryptography` (also
 compiled); both are already installed for the sign-in library (msal) and load under Application Control
 on the office PC. Run the app as `python -m koc_review serve`, never through an `.exe` launcher.
+
+---
+
+## 15. Users and Cloudflare Access
+
+Who may see what is kept in the history database (`users` table; docs/OPERATIONS.md "Managing users").
+When an admin adds someone, changes a role or switches someone off or on, the app updates Cloudflare
+Access to match:
+
+| Access application | Who is allowed |
+|---|---|
+| the report website (Pages, section 12) | every active user: admins, reviewers, viewers |
+| the admin page (section 14) | active admins and reviewers |
+
+For each, the app keeps one **reusable Access policy** of its own, "KOC Monthly Review – report users
+(managed)" and "KOC Monthly Review – admin users (managed)", and rewrites its email list. The first sync
+creates the policy and attaches it to the app (first in order); the app's other settings and policies are
+kept.
+
+**1. The API token.** Cloudflare dashboard → My Profile → **API Tokens** → Create Token → **Custom token**:
+- Permissions: **Account** · **Access: Apps and Policies** · **Edit**
+- Account resources: Include · your account
+- (optional) Client IP filtering: the server's IP
+
+Copy it into `CLOUDFLARE_ACCESS_API_TOKEN`. It is separate from the Pages token (`CLOUDFLARE_API_TOKEN`)
+and is never logged or shown. `CLOUDFLARE_ACCOUNT_ID` (section 12) is used for both.
+
+**2. The two application ids.** Zero Trust → Access → **Applications** → open the application → the id
+is in the address bar (`…/access/apps/<id>/…`), or on its Overview tab as "Application ID". Or list them:
+
+```bash
+curl -s -H "Authorization: Bearer $CLOUDFLARE_ACCESS_API_TOKEN" \
+  "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/access/apps" | python -m json.tool | grep -E '"(id|name|domain)"'
+```
+
+Put the report website's id in `CF_ACCESS_REPORTS_APP_ID` and the admin page's in `CF_ACCESS_ADMIN_APP_ID`
+(the admin page's AUD tag stays in `CF_ACCESS_AUD`). Restart the admin app.
+
+**3. First sync.** `python -m koc_review users sync-access` (or "Send the whole list to Cloudflare now"
+on the Users page). It prints "Cloudflare updated: N people allowed on …" for each app.
+
+**4. Remove the old hand-made policies.** If the apps still have an older "allow these emails" policy
+(the *Management* policy of section 12, the admins policy of section 14), delete it once the managed one
+is in place: Cloudflare lets someone in if **any** Allow policy matches, so a person switched off here
+would still get in through the old one.
+
+Without these settings the app keeps working: the Users page says "Cloudflare not connected: also add
+this email in Cloudflare Access by hand". If an update fails (for example the token lacks the
+permission), the page says so; fix it and press "Send the whole list to Cloudflare now".
+
+Someone switched off loses the admin page at once (the app checks the list on every click). Their
+Cloudflare session to the report website lasts until it expires (the application's session duration,
+24 hours by default); shorten it in the application's settings if that matters.
 

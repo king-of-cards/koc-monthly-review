@@ -13,6 +13,9 @@
                                         APPROVE the draft: locked, final report + PDF, published, emailed
   python -m koc_review status           each month: draft / approved, synced, approved by / at, URL
   python -m koc_review serve [--host 127.0.0.1] [--port 8085]   the admin web app (Sync / Review / Approve)
+  python -m koc_review users create-admin --email <email> --name "<name>"   the first admin (once)
+  python -m koc_review users list       who may use the admin page and the reports, with their roles
+  python -m koc_review users sync-access   send the whole list to Cloudflare Access
   python -m koc_review schedule-tick    daily: syncs the previous month from the 3rd to the 10th, emails the admin
   python -m koc_review publish --month YYYY-MM   rebuild and upload the site (approved months only)
   python -m koc_review history          list runs (output/history/koc_review.db): month, status, Better/Steady/Worse
@@ -203,7 +206,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print(f"Local development: signed in as {s.dev_user} for requests from this computer (ADMIN_DEV_USER). "
               "Never set ADMIN_DEV_USER on the server.")
     elif not s.configured:
-        print("Admin sign-in isn't set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, ADMIN_EMAILS in .env): every "
+        print("Admin sign-in isn't set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD in .env): every "
               "page will say so.", file=sys.stderr)
     try:
         import uvicorn
@@ -238,6 +241,60 @@ def cmd_status(_: argparse.Namespace) -> int:
     finally:
         db.close()
     return 0
+
+
+def format_users(people: list[dict]) -> str:
+    from .admin.users import ROLE_WORDS
+    if not people:
+        return "Nobody yet: python -m koc_review users create-admin --email <email> --name \"<name>\""
+    w = max(len(u["email"]) for u in people)
+    lines = [f"{'Email':<{w}}  {'Name':<24} {'Role':<9} {'Status':<13} Last signed in (UTC)", "-" * (w + 70)]
+    for u in people:
+        lines.append(f"{u['email']:<{w}}  {(u['name'] or '')[:24]:<24} {ROLE_WORDS.get(u['role'], u['role']):<9} "
+                     f"{'active' if u['active'] else 'switched off':<13} {(u.get('last_login_at') or '—')[:16].replace('T', ' ')}")
+    return "\n".join(lines)
+
+
+def cmd_users(args: argparse.Namespace) -> int:
+    """users create-admin / list / sync-access."""
+    import getpass
+
+    from .admin import users as U
+    from .admin.access import access_settings, sync_access
+    from .delivery.db import DatabaseError, open_database
+    from .settings import read_env
+    env = read_env()
+    try:
+        db = open_database(env)
+    except DatabaseError as e:
+        print(f"History database: {e}", file=sys.stderr)
+        return 2
+    try:
+        if args.action == "list":
+            print(f"History: {db.label}\n")
+            print(format_users(U.list_users(db)))
+            if not U.has_users(db):
+                fb = [a for a in (env.get("ADMIN_EMAILS") or "").split(",") if a.strip()]
+                if fb:
+                    print(f"\nUntil someone is added, ADMIN_EMAILS count as admins: {', '.join(a.strip() for a in fb)}")
+            return 0
+        if args.action == "create-admin":
+            try:
+                u = U.create_admin(db, args.email, args.name, by=f"terminal ({getpass.getuser()})")
+            except U.UserError as e:
+                print(f"Not done: {e}", file=sys.stderr)
+                return 2
+            print(f"{u['name']} ({u['email']}) is the admin. They can add everyone else on the admin page (Users).")
+        r = sync_access(U.access_lists(db), access_settings(env))
+        if not r.connected:
+            print("Cloudflare not connected (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ACCESS_API_TOKEN, CF_ACCESS_REPORTS_APP_ID, "
+                  "CF_ACCESS_ADMIN_APP_ID in .env): also add the emails in Cloudflare Access by hand.")
+            return 0 if args.action == "create-admin" else 1
+        for line in r.done + r.problems:
+            print(line)
+        return 0 if r.ok else 1
+    finally:
+        db.close()
 
 
 def cmd_history(_: argparse.Namespace) -> int:
@@ -568,6 +625,15 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
     sv.add_argument("--port", type=int, default=8085)
     sv.set_defaults(fn=cmd_serve)
+    us = sub.add_parser("users", help="who may use the admin page and see the reports (roles; Cloudflare Access)")
+    uss = us.add_subparsers(dest="action", required=True)
+    ca = uss.add_parser("create-admin", help="make the first admin (only while there is no active admin)")
+    ca.add_argument("--email", required=True)
+    ca.add_argument("--name", required=True)
+    ca.set_defaults(fn=cmd_users)
+    uss.add_parser("list", help="everyone on the list, with role, status and last sign-in").set_defaults(fn=cmd_users)
+    uss.add_parser("sync-access", help="send the whole list to Cloudflare Access (report website and admin page)"
+                   ).set_defaults(fn=cmd_users)
     tk = sub.add_parser("schedule-tick", help="run daily: from the 3rd to the 10th, sync the previous month "
                         "(unless approved) and email the admin")
     tk.add_argument("--dry-run", action="store_true", help="write the admin email to output/email/ instead of sending")

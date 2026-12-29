@@ -10,7 +10,7 @@ Nothing is published to management until an admin approves it. Each month goes t
 The **admin page** (`python -m koc_review serve`, behind Cloudflare Access; docs/DEPLOY.md section 14)
 does all three with buttons: **🔄 Sync**, **👁 Review draft**, **✅ Approve & publish** and **↩ Reopen**.
 They run the same code as the commands below, one at a time, and record your sign-in email as who did
-it. The commands still work, for the server or when the page is down.
+it. Reviewers see Sync and Review only; approving and reopening are for admins ("Managing users" below). The commands still work, for the server or when the page is down.
 
 1. **Sync** (a draft, can repeat). `schedule-tick` runs every day at 09:00 IST: from the 3rd to the
    10th it syncs the previous month (November from 3 to 10 December) unless it is already approved,
@@ -134,6 +134,49 @@ Later the admin page will have **Sync** and **Approve** buttons that call these 
   It appears only when the report month is the last complete month.
 - **How a number is counted**: generated from kpis.yaml (tip, ratio, date column, month-end filters).
   A KPI can override it with `how:`, using {month_full}, {month}, {month_end} and {today}.
+
+---
+
+## Managing users
+
+Who may use the admin page and see the reports is kept in the history database. Everyone signs in
+through Cloudflare Access with a one-time code sent to their email: there are no passwords.
+
+| Role | Can |
+|---|---|
+| **Admin** | everything: sync, review drafts, approve, reopen, and add or change people (Users page) |
+| **Reviewer** | sync and review drafts; not approve, reopen or change people |
+| **Viewer** | see the published reports only (no admin page) |
+
+Anyone not on the list, or switched off, gets "You don't have access. Ask an admin to add you."
+
+**The first admin** (once, on the server):
+
+```bash
+python -m koc_review users create-admin --email asha@kingofcards.in --name "Asha"
+```
+
+It only works while there is no active admin. Until then, the emails in `ADMIN_EMAILS` (if set) count as
+admins; once anyone is on the list, only the list decides. On the Users page, the first person added
+must be an admin.
+
+**Add someone**: admin page → **Users** → Add someone (email, name, role).
+**Change a role**: pick the new role next to the person → Change.
+**Remove someone**: **Switch off**. Nobody is ever deleted, so their history stays; **Switch back on**
+undoes it. The only active admin can't be switched off or made a reviewer or viewer: make someone else an
+admin first.
+
+Every change is recorded (who, what, which person, when) in the `user_audit` table, and the last 15 are
+listed under "Recent changes". Each person's last visit to the admin page is shown.
+
+**Cloudflare Access** is updated by itself after each change (report website: every active user; admin
+page: admins and reviewers; docs/DEPLOY.md section 15). If the page says "Cloudflare not connected",
+also add or remove the email in Cloudflare Access by hand. To send the whole list again:
+
+```bash
+python -m koc_review users sync-access
+python -m koc_review users list          # everyone, with role, status and last sign-in
+```
 
 ---
 
