@@ -57,9 +57,9 @@ def _snap_dir(db: Path | Database, snapshot_dir: Path | None) -> Path:
     return Path(db).parent
 
 
-def start_run(month: str, db: Path | Database = DB_FILE) -> int:
+def start_run(month: str, db: Path | Database = DB_FILE, by: str | None = None) -> int:
     with opened(db) as d, d.transaction():
-        return d.insert("runs", {"month": month, "started_at": now(), "status": "running"})
+        return d.insert("runs", {"month": month, "started_at": now(), "status": "running", "started_by": by})
 
 
 def _at(series: list | None, i: int):
@@ -257,17 +257,18 @@ def approve_run(month: str, run_id: int, by: str, db: Path | Database = DB_FILE,
         return at
 
 
-def reopen_month(month: str, by: str, db: Path | Database = DB_FILE) -> dict:
-    """An approved month back to draft (the approved run is kept, marked reopened). Records who and when."""
+def reopen_month(month: str, by: str, db: Path | Database = DB_FILE, reason: str | None = None) -> dict:
+    """An approved month back to draft (the approved run is kept, marked reopened). Records who, when and
+    why (reason)."""
     with opened(db) as d, d.transaction():
         m = _month_row(d, month)
         if m is None or m["status"] != "approved":
             raise ValueError(f"{month} is not approved: nothing to reopen")
         at = now()
         d.execute("UPDATE runs SET approval = 'reopened' WHERE id = ?", (m["approved_run_id"],))
-        d.execute("UPDATE months SET status = 'draft', approved_run_id = NULL, reopened_by = ?, reopened_at = ? "
-                  "WHERE month = ?", (by, at, month))
-        return {**m, "status": "draft", "reopened_by": by, "reopened_at": at}
+        d.execute("UPDATE months SET status = 'draft', approved_run_id = NULL, reopened_by = ?, reopened_at = ?, "
+                  "reopen_reason = ? WHERE month = ?", (by, at, (reason or "").strip() or None, month))
+        return {**m, "status": "draft", "reopened_by": by, "reopened_at": at, "reopen_reason": reason}
 
 
 DRAFT_KEEP_DAYS = 90
@@ -330,7 +331,8 @@ def format_months(rows: list[dict], where: str | None = None) -> str:
         if r.get("approval_note") and r["status"] == "approved":
             lines.append(f"{'':9}{r['approval_note']}")
         if r.get("reopened_at") and r["status"] == "draft":
-            lines.append(f"{'':9}reopened by {r['reopened_by']} at {t(r['reopened_at'])}")
+            lines.append(f"{'':9}reopened by {r['reopened_by']} at {t(r['reopened_at'])}"
+                         + (f": {r['reopen_reason']}" if r.get("reopen_reason") else ""))
     return "\n".join(lines)
 
 

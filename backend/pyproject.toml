@@ -11,10 +11,13 @@ dependencies = [
   "openpyxl>=3.1",
   "PyMySQL>=1.1",              # MySQL history (pure Python: no native binaries)
   "websocket-client>=1.7",     # the PDF: talks to headless Edge / Chrome (pure Python)
+  "fastapi>=0.115",            # the admin app (pure Python, except pydantic-core: already installed and allowed)
+  "uvicorn>=0.30",             # its web server (pure Python: plain uvicorn, not uvicorn[standard])
+  "PyJWT[crypto]>=2.8",        # Cloudflare Access sign-in (cryptography: already needed by msal)
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx2>=2.0"]     # FastAPI's TestClient (starlette 1.x uses httpx2)
 
 [project.scripts]
 koc-review = "koc_review.main:main"

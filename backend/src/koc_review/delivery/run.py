@@ -127,6 +127,20 @@ class _Keep(logging.Handler):
                              record.levelname, record.getMessage()))
 
 
+class _Progress(logging.Handler):
+    """Passes each log line on as it is written (the admin page's live progress)."""
+
+    def __init__(self, fn: Callable[[str], None]):
+        super().__init__(logging.INFO)
+        self.fn = fn
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            self.fn(record.getMessage())
+        except Exception:  # noqa: BLE001 - progress must never break the sync
+            pass
+
+
 def make_logger(log_dir: Path, env: dict | None = None) -> tuple[logging.Logger, Path]:
     from ..settings import RedactSecrets
     log_dir.mkdir(parents=True, exist_ok=True)
@@ -258,7 +272,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 env: dict | None = None, feedback_callers: dict | None = None,
                 feedback_sleep: Callable[[float], None] = time.sleep,
                 make_pdf: Callable[..., Path] | None = None, publish_session: Any = None,
-                db_connector: Any = None, reopen: bool = False, by: str | None = None) -> RunResult:
+                db_connector: Any = None, reopen: bool = False, by: str | None = None,
+                reason: str | None = None, progress: Callable[[str], None] | None = None) -> RunResult:
+    """by: who starts the sync (and reopens, with reopen=True; reason: why). progress: called with every
+    log line as it is written (secrets already blanked), for the admin page."""
     from ..analysis.checks import coverage, coverage_markdown, coverage_table
     from ..analysis.dashboard import build_dashboard_data, so_far_page
     from ..analysis.period import analyze_period, summary_text
@@ -279,6 +296,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
     log, log_file = make_logger(out_dir / "logs", env)
     keep = _Keep()
     log.addHandler(keep)
+    if progress is not None:
+        log.addHandler(_Progress(progress))
+    import getpass
+    who = (by or "").strip() or getpass.getuser()
     rr = RunResult(month, log_file=log_file)
     db: Any = None                                    # the open history database (db.Database)
     settings = mail.load_mail_settings(env)
@@ -329,12 +350,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                     "Nothing was fetched or written.")
                 log.error(rr.problems[-1])
                 return rr
-            import getpass
-            who = (by or "").strip() or getpass.getuser()
-            history.reopen_month(month, who, db)
+            history.reopen_month(month, who, db, reason=reason)
             log.warning("Reopened %s (was approved, run %s): back to draft, by %s", month,
                         state["approved_run_id"], who)
-        rr.run_id = history.start_run(month, db)
+        rr.run_id = history.start_run(month, db, by=who)
         config = config or load_config()
 
         # 1-2. login check + fetch

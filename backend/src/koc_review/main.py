@@ -12,6 +12,8 @@
         [--force --reason "<why>"]
                                         APPROVE the draft: locked, final report + PDF, published, emailed
   python -m koc_review status           each month: draft / approved, synced, approved by / at, URL
+  python -m koc_review serve [--host 127.0.0.1] [--port 8085]   the admin web app (Sync / Review / Approve)
+  python -m koc_review schedule-tick    daily: syncs the previous month from the 3rd to the 10th, emails the admin
   python -m koc_review publish --month YYYY-MM   rebuild and upload the site (approved months only)
   python -m koc_review history          list runs (output/history/koc_review.db): month, status, Better/Steady/Worse
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
@@ -152,7 +154,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     month = args.month or last_full_month()
     try:
-        rr = run_monthly(month, dry_run=args.dry_run, no_email=args.no_email, reopen=args.reopen, by=args.by)
+        rr = run_monthly(month, dry_run=args.dry_run, no_email=args.no_email, reopen=args.reopen, by=args.by,
+                         reason=args.reason)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
@@ -184,6 +187,41 @@ def cmd_approve(args: argparse.Namespace) -> int:
         return 2
     return approve_month(args.month, args.by, yes=args.yes, no_email=args.no_email, force=args.force,
                          reason=args.reason).code
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    """The admin web app (admin/app.py), behind Cloudflare Access; see docs/DEPLOY.md."""
+    from .admin.auth import admin_settings
+    from .settings import read_env
+    env = read_env()
+    s = admin_settings(env, args.host)
+    if s.dev_user and args.host != "127.0.0.1":
+        print("ADMIN_DEV_USER skips the sign-in, so it only works with --host 127.0.0.1. Remove it from .env "
+              "to serve on another address.", file=sys.stderr)
+        return 2
+    if s.dev_bypass:
+        print(f"Local development: signed in as {s.dev_user} for requests from this computer (ADMIN_DEV_USER). "
+              "Never set ADMIN_DEV_USER on the server.")
+    elif not s.configured:
+        print("Admin sign-in isn't set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD, ADMIN_EMAILS in .env): every "
+              "page will say so.", file=sys.stderr)
+    try:
+        import uvicorn
+        from .admin.app import create_app
+    except ImportError as e:
+        print(f"The admin app needs FastAPI and uvicorn: python -m pip install -e . ({e})", file=sys.stderr)
+        return 2
+    print(f"Admin app: http://{args.host}:{args.port}/  (Ctrl+C to stop)")
+    uvicorn.run(create_app(env, bind_host=args.host), host=args.host, port=args.port, log_level="info",
+                proxy_headers=False, server_header=False)
+    return 0
+
+
+def cmd_schedule_tick(args: argparse.Namespace) -> int:
+    from datetime import date
+    from .delivery.schedule import tick
+    today = date.fromisoformat(args.date) if args.date else None
+    return tick(today, dry_run=args.dry_run).code
 
 
 def cmd_status(_: argparse.Namespace) -> int:
@@ -511,7 +549,8 @@ def main(argv: list[str] | None = None) -> int:
     rn.add_argument("--dry-run", action="store_true", help="write the admin email to output/email/*.eml instead of sending")
     rn.add_argument("--no-email", action="store_true", help="skip email")
     rn.add_argument("--reopen", action="store_true", help="sync an approved month again: it goes back to draft")
-    rn.add_argument("--by", help="who reopens it (with --reopen; default: the computer's user name)")
+    rn.add_argument("--by", help="who syncs (and reopens, with --reopen; default: the computer's user name)")
+    rn.add_argument("--reason", help="why it is reopened (with --reopen)")
     rn.set_defaults(fn=cmd_run)
     sub.add_parser("history", help="list monthly runs: month, status, Better/Steady/Worse").set_defaults(fn=cmd_history)
     ap = sub.add_parser("approve", help="APPROVE a month's draft: lock it, final report + PDF, publish, email")
@@ -525,6 +564,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.set_defaults(fn=cmd_approve)
     sub.add_parser("status", help="each month: draft / approved, last synced, approved by / at, published URL"
                    ).set_defaults(fn=cmd_status)
+    sv = sub.add_parser("serve", help="the admin web app: Sync, Review, Approve (behind Cloudflare Access)")
+    sv.add_argument("--host", default="127.0.0.1", help="address to listen on (default 127.0.0.1)")
+    sv.add_argument("--port", type=int, default=8085)
+    sv.set_defaults(fn=cmd_serve)
+    tk = sub.add_parser("schedule-tick", help="run daily: from the 3rd to the 10th, sync the previous month "
+                        "(unless approved) and email the admin")
+    tk.add_argument("--dry-run", action="store_true", help="write the admin email to output/email/ instead of sending")
+    tk.add_argument("--date", help=argparse.SUPPRESS)
+    tk.set_defaults(fn=cmd_schedule_tick)
     dbp = sub.add_parser("db", help="the history database (DB_BACKEND=sqlite|mysql in .env)")
     dbs = dbp.add_subparsers(dest="action", required=True)
     dbs.add_parser("check", help="connect, show the server version and rows per table").set_defaults(fn=cmd_db)

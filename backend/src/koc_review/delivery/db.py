@@ -1,17 +1,18 @@
 """The history database: SQLite (default, backend/output/history/koc_review.db) or MySQL (AWS RDS),
 chosen by DB_BACKEND=sqlite|mysql in .env. One schema for both, kept in `schema_version`.
 
-Tables (schema 6)
+Tables (schema 7)
   schema_version  version, applied_at                     (one row per migration applied)
   runs            id, month, started_at, finished_at, status, feedback_source, feedback_model, errors,
                   approval (draft | approved | reopened; NULL for a failed run), approved_by, approved_at,
                   datasets (the Power BI dataset ids read, JSON), refreshed_at (their latest refresh known
                   when the run fetched), approval_note (an approval with --force: who, why and what had
                   changed), pruned_at (a draft whose rows were deleted 90 days after the month's approval;
-                  the run row and its summary stay)
+                  the run row and its summary stay), started_by (who started the sync: an admin's
+                  email from the admin page, "schedule" for the daily job, else the computer's user)
   months          month, status (draft | approved), run_id (the latest draft, or the approved run),
                   synced_at, approved_run_id, approved_by, approved_at, reopened_by, reopened_at,
-                  approval_note
+                  approval_note, reopen_reason
                   (one row per month: a month has at most one approved run; earlier drafts stay in runs)
   kpi_values      run_id, dept, kpi, kpi_key, month, value, num, den, base, change_pct, status, basis
                   (+ the target-era and average-era columns, kept for old rows)
@@ -49,7 +50,7 @@ from ..paths import OUTPUT_DIR
 
 HISTORY_DIR = OUTPUT_DIR / "history"          # git-ignored (backend/output/*)
 DB_FILE = HISTORY_DIR / "koc_review.db"
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 BACKENDS = ("sqlite", "mysql")
 
 
@@ -68,10 +69,11 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "runs": [("id", "id"), ("month", "str"), ("started_at", "str"), ("finished_at", "str"), ("status", "str"),
              ("feedback_source", "str"), ("errors", "text"), ("feedback_model", "str"), ("approval", "str"),
              ("approved_by", "str"), ("approved_at", "str"), ("datasets", "text"), ("refreshed_at", "str"),
-             ("approval_note", "text"), ("pruned_at", "str")],
+             ("approval_note", "text"), ("pruned_at", "str"), ("started_by", "str")],
     "months": [("month", "str"), ("status", "str"), ("run_id", "int"), ("synced_at", "str"),
                ("approved_run_id", "int"), ("approved_by", "str"), ("approved_at", "str"),
-               ("reopened_by", "str"), ("reopened_at", "str"), ("approval_note", "text")],
+               ("reopened_by", "str"), ("reopened_at", "str"), ("approval_note", "text"),
+               ("reopen_reason", "text")],
     "kpi_values": [("run_id", "int"), ("dept", "str"), ("kpi", "str"), ("month", "str"), ("value", "real"),
                    ("num", "real"), ("den", "real"), ("target", "real"), ("target_source", "str"),
                    ("status", "str"), ("points", "real"), ("kpi_key", "str"), ("usual", "real"),
@@ -295,6 +297,7 @@ def _to_v4(db: Database) -> None:
 
 RUN_APPROVAL_COLUMNS = ("approval", "approved_by", "approved_at", "datasets", "refreshed_at")
 V6_COLUMNS = (("runs", "approval_note", "text"), ("runs", "pruned_at", "str"), ("months", "approval_note", "text"))
+V7_COLUMNS = (("runs", "started_by", "str"), ("months", "reopen_reason", "text"))
 
 
 def _to_v5(db: Database) -> None:
@@ -336,6 +339,13 @@ def _to_v6(db: Database) -> None:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {TYPES[db.dialect][typ]}")
 
 
+def _to_v7(db: Database) -> None:
+    """Who started a sync; why a month was reopened. Safe to run again."""
+    for table, col, typ in V7_COLUMNS:
+        if col not in db.columns(table):
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {TYPES[db.dialect][typ]}")
+
+
 def migrate(db: Database) -> bool:
     """Bring the database up to SCHEMA_VERSION without losing rows. True if anything changed. A SQLite
     file with history is first copied to koc_review.pre-v<N>.db. (SQLite rolls a failed migration back
@@ -366,7 +376,9 @@ def migrate(db: Database) -> bool:
             _to_v4(db)
         if version < 5:
             _to_v5(db)
-        _to_v6(db)
+        if version < 6:
+            _to_v6(db)
+        _to_v7(db)
         db.insert("schema_version", {"version": SCHEMA_VERSION, "applied_at": now()})
     if db.dialect == "sqlite":
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
