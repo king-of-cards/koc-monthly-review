@@ -94,6 +94,8 @@ button{font:inherit;color:inherit}
   border-radius:12px;font-size:14px;color:#dbe2f0;display:grid;gap:6px}
 .legend .pill{margin-right:4px;white-space:normal}
 .legend,.thirty,.hero{overflow-wrap:anywhere}
+.draft-banner{background:#fff1d6;color:#5c3b00;border:2px dashed #c98a00;border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:14.5px;line-height:1.45;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.draft-banner b{font-size:16px;letter-spacing:.04em;margin-right:4px}
 .pilot{display:inline-block;font-size:11px;font-weight:600;color:#b26a00;border:1px solid #b26a00;border-radius:4px;padding:1px 7px;margin-bottom:8px;background:#fff8ec}
 
 /* pills: green / grey / red, always with the words */

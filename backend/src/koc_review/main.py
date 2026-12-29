@@ -6,7 +6,12 @@
         [--fetch FILE | --sample] [--from YYYY-MM] [--to YYYY-MM] [--compare prev|ly|custom]
         [--custom-from YYYY-MM --custom-to YYYY-MM]
   python -m koc_review render           dashboard HTML from the latest fetch -> output/reports/
-  python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]   the whole monthly run (exit 0/1/2)
+  python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email] [--reopen --by NAME]
+                                        SYNC: the month's DRAFT, never published (exit 0/1/2)
+  python -m koc_review approve --month YYYY-MM --by "<name or email>" [--yes] [--no-email]
+                                        APPROVE the draft: locked, final report + PDF, published, emailed
+  python -m koc_review status           each month: draft / approved, synced, approved by / at, URL
+  python -m koc_review publish --month YYYY-MM   rebuild and upload the site (approved months only)
   python -m koc_review history          list runs (output/history/koc_review.db): month, status, Better/Steady/Worse
   python -m koc_review make-sample      rebuild frontend/src/sample-data.json from a fetch, numbers randomised
   python -m koc_review login            sign in to Power BI (device code, cached afterwards)
@@ -146,23 +151,53 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     month = args.month or last_full_month()
     try:
-        rr = run_monthly(month, dry_run=args.dry_run, no_email=args.no_email)
+        rr = run_monthly(month, dry_run=args.dry_run, no_email=args.no_email, reopen=args.reopen, by=args.by)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
-    print(f"\nRun {rr.run_id}: {month} {rr.status}" + (f", {rr.summary}" if rr.summary else ""))
+    kind = "DRAFT" if rr.snapshot else "not saved"
+    print(f"\nRun {rr.run_id}: {month} {rr.status} ({kind})" + (f", {rr.summary}" if rr.summary else ""))
     for p in rr.problems:
         print(f"  ! {p}")
     if rr.feedback_by:
         print(f"  Feedback written by: {rr.feedback_by}")
-    for label, path in (("Dashboard", rr.dashboard), ("PDF", rr.pdf), ("Report website", rr.site_dir),
-                        ("Published", rr.url), ("Numbers to confirm", rr.confirm_file), ("Snapshot", rr.snapshot),
+    for label, path in (("Draft report", rr.dashboard), ("Draft PDF", rr.pdf), ("Numbers to confirm", rr.confirm_file),
+                        ("Reading list", rr.reading_list), ("Snapshot", rr.snapshot),
                         ("History database", rr.database), ("Log", rr.log_file)):
         if path:
             print(f"  {label}: {path}")
     for e in rr.emails:
         print(f"  Email: {e}")
+    if rr.snapshot:
+        print(f"  Not published. Review the draft, then: python -m koc_review approve --month {month} --by \"<name>\"")
     return rr.code
+
+
+def cmd_approve(args: argparse.Namespace) -> int:
+    from .delivery.approve import approve_month
+    from .powerbi.fetch import month_list
+    try:
+        month_list(args.month, 1)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    return approve_month(args.month, args.by, yes=args.yes, no_email=args.no_email).code
+
+
+def cmd_status(_: argparse.Namespace) -> int:
+    from .delivery.db import DatabaseError, open_database
+    from .delivery.history import format_months, list_months
+    try:
+        db = open_database()
+    except DatabaseError as e:
+        print(f"History database: {e}", file=sys.stderr)
+        return 2
+    try:
+        print(f"History: {db.label}\n")
+        print(format_months(list_months(db), where=db.label))
+    finally:
+        db.close()
+    return 0
 
 
 def cmd_history(_: argparse.Namespace) -> int:
@@ -243,10 +278,13 @@ def cmd_publish(args: argparse.Namespace) -> int:
         print(e, file=sys.stderr)
         return 2
     try:
-        run_id = history.current_run_id(args.month, db)
+        run_id = history.approved_run_id(args.month, db)
         if run_id is None:
-            print(f"{month_name(args.month)} is not in the history ({db.label}): run it first with "
-                  f"python -m koc_review run --month {args.month}", file=sys.stderr)
+            state = history.month_state(args.month, db)
+            why = ("is a draft, not approved" if state else f"is not in the history ({db.label})")
+            print(f"{month_name(args.month)} {why}: only approved months are published. Sync it with "
+                  f"python -m koc_review run --month {args.month}, review it, then python -m koc_review approve "
+                  f"--month {args.month} --by \"<name>\".", file=sys.stderr)
             return 2
         site = build_site(db, OUTPUT_DIR, run_month=args.month, env=env, log=lambda m: print(f"  ! {m}"))
         pdf = OUTPUT_DIR / "reports" / f"{args.month}-report.pdf"
@@ -466,19 +504,29 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--fetch", help="fetch output file (default: the latest in output/fetch)")
     r.add_argument("--out", help="file name in output/reports (default: <month>-dashboard.html)")
     r.set_defaults(fn=cmd_render)
-    rn = sub.add_parser("run", help="the monthly run: fetch, analyze, feedback, dashboard, history, email")
+    rn = sub.add_parser("run", help="SYNC: fetch, analyze, feedback and save the month's DRAFT (never published)")
     rn.add_argument("--month", help="YYYY-MM (default: the previous calendar month)")
-    rn.add_argument("--dry-run", action="store_true", help="write the emails to output/email/*.eml instead of sending")
+    rn.add_argument("--dry-run", action="store_true", help="write the admin email to output/email/*.eml instead of sending")
     rn.add_argument("--no-email", action="store_true", help="skip email")
+    rn.add_argument("--reopen", action="store_true", help="sync an approved month again: it goes back to draft")
+    rn.add_argument("--by", help="who reopens it (with --reopen; default: the computer's user name)")
     rn.set_defaults(fn=cmd_run)
     sub.add_parser("history", help="list monthly runs: month, status, Better/Steady/Worse").set_defaults(fn=cmd_history)
+    ap = sub.add_parser("approve", help="APPROVE a month's draft: lock it, final report + PDF, publish, email")
+    ap.add_argument("--month", required=True, help="YYYY-MM")
+    ap.add_argument("--by", required=True, help='who approves: "<name or email>"')
+    ap.add_argument("--yes", action="store_true", help="don't ask \"Approve and publish? (y/N)\"")
+    ap.add_argument("--no-email", action="store_true", help="don't send the management email")
+    ap.set_defaults(fn=cmd_approve)
+    sub.add_parser("status", help="each month: draft / approved, last synced, approved by / at, published URL"
+                   ).set_defaults(fn=cmd_status)
     dbp = sub.add_parser("db", help="the history database (DB_BACKEND=sqlite|mysql in .env)")
     dbs = dbp.add_subparsers(dest="action", required=True)
     dbs.add_parser("check", help="connect, show the server version and rows per table").set_defaults(fn=cmd_db)
     dm = dbs.add_parser("migrate-from-sqlite", help="copy the SQLite history into MySQL (safe to repeat)")
     dm.add_argument("--sqlite", help="the SQLite file (default: backend/output/history/koc_review.db)")
     dm.set_defaults(fn=cmd_db)
-    pb = sub.add_parser("publish", help="rebuild the report website from the history and upload it (no fetch)")
+    pb = sub.add_parser("publish", help="rebuild the report website (approved months) and upload it (no fetch)")
     pb.add_argument("--month", required=True, help="YYYY-MM: the month whose report is published")
     pb.set_defaults(fn=cmd_publish)
     m = sub.add_parser("make-sample", help="rebuild the dev sample from a fetch, numbers randomised")

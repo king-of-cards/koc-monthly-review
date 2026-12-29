@@ -1,14 +1,18 @@
-"""The monthly run: one command does everything.
+"""The monthly SYNC: fetch and build the month's DRAFT. Nothing leaves this machine.
 
-  python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email]
+  python -m koc_review run [--month YYYY-MM] [--dry-run] [--no-email] [--reopen --by NAME]
+
+Flow per month: SYNC (this, a draft, can repeat as teams fix data) -> REVIEW (the draft page and PDF)
+-> APPROVE (`approve`, delivery/approve.py: final, locked, published, management email).
 
 Steps: lock -> history database (DB_BACKEND: SQLite or MySQL; can't connect = the run stops, nothing
-written) -> Power BI login check (silent, never interactive) -> fetch 25 months (+ the current month so
-far) -> coverage table -> analyze -> numbers to confirm (xlsx) -> feedback (AI or rules) -> render
-dashboard -> save history (one transaction) -> report website + PDF of every month (output/site/,
-output/reports/<YYYY-MM>-report.pdf) -> publish to Cloudflare Pages (PUBLISH=cloudflare, never in a dry
-run) -> email. The current month so far is shown on the page only: it is
-never judged, never in the feedback or email, and never saved in the history.
+written) -> refuse an approved month (unless --reopen) -> Power BI login check (silent, never
+interactive) -> fetch 25 months (+ the current month so far) and the datasets' latest refresh ->
+coverage table -> analyze -> numbers to confirm (xlsx) -> feedback (AI or rules) -> save as the month's
+draft (one transaction) -> the draft page and PDF with a "DRAFT – not approved" banner
+(output/reports/<YYYY-MM>-dashboard.html, <YYYY-MM>-draft.pdf). A sync never publishes and never emails
+management; only the admin gets an email when something failed. The current month so far is shown on the
+page only: it is never judged, never in the feedback or email, and never saved in the history.
 
   - One report failing doesn't stop the others: it is listed on the dashboard and in the email,
     and the admin gets a failure email too. The run is then "partial".
@@ -16,8 +20,10 @@ never judged, never in the feedback or email, and never saved in the history.
     fails the run: the admin gets a failure email with the fix. Nothing goes to management.
   - Exit code 0 ok, 1 partial, 2 failed.
   - Log: output/logs/<YYYY-MM-DD>.log; raw AI answers: output/logs/<YYYY-MM>-ai-response.json. Lock: output/run.lock (a lock older than 12 hours is stale).
-  - --dry-run writes the emails to output/email/*.eml instead of sending them and never uploads the
-    site (Power BI is still read, read-only as always). --no-email skips email entirely.
+  - --dry-run writes the admin email to output/email/*.eml instead of sending it (Power BI is still
+    read, read-only as always). --no-email skips email entirely.
+  - An approved month is refused (it is locked) unless --reopen is given: that sets it back to draft
+    and records who (--by, default the computer's user name) and when.
   - The run's log lines go into the history's `logs` table too; secrets (passwords, tokens, API keys)
     are blanked in every log.
 """
@@ -64,7 +70,7 @@ class RunResult:
     reading_list: Path | None = None        # output/confirm/<month>-reading-list.md
     pdf: Path | None = None                 # output/reports/<month>-report.pdf
     site_dir: Path | None = None            # output/site
-    url: str | None = None                  # the published report (PUBLISH=cloudflare)
+    url: str | None = None                  # (a sync never publishes: see approve)
     database: str | None = None             # where the history went ('SQLite ...' / 'MySQL user@host...')
 
     @property
@@ -230,6 +236,15 @@ def default_fetcher(month: str, config) -> dict:
     get_token(settings)                              # raises AuthError if the login expired
     client = PowerBIClient(lambda: get_token(settings))
     result = fetch(client, settings.workspace_id, config, month, N_MONTHS)
+    datasets = sorted({d["dataset_id"] for d in result["departments"] if d.get("dataset_id")})
+    times, errors = [], []
+    for ds in datasets:                              # the latest refresh we know of (approve checks it again)
+        try:
+            times.append(client.latest_refresh(settings.workspace_id, ds))
+        except Exception as e:  # noqa: BLE001 - the draft doesn't depend on it
+            errors.append(f"{ds}: {type(e).__name__}: {e}")
+    from .approve import latest_refresh
+    result["power_bi"] = {"datasets": datasets, "refreshed_at": latest_refresh(times), "errors": errors}
     try:                                             # the current month so far: shown, never judged or saved
         result["so_far"] = fetch_so_far(client, settings.workspace_id, config, result)
     except Exception as e:  # noqa: BLE001 - the month's report must not depend on it
@@ -243,7 +258,7 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                 env: dict | None = None, feedback_callers: dict | None = None,
                 feedback_sleep: Callable[[float], None] = time.sleep,
                 make_pdf: Callable[..., Path] | None = None, publish_session: Any = None,
-                db_connector: Any = None) -> RunResult:
+                db_connector: Any = None, reopen: bool = False, by: str | None = None) -> RunResult:
     from ..analysis.checks import coverage, coverage_markdown, coverage_table
     from ..analysis.dashboard import build_dashboard_data, so_far_page
     from ..analysis.period import analyze_period, summary_text
@@ -303,6 +318,22 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
             return rr
         rr.database = db.label
         log.info("History database: %s", db.label)
+        state = history.month_state(month, db)
+        if state and state["status"] == "approved":
+            if not reopen:
+                rr.code = FAILED
+                rr.problems.append(
+                    f"{month} is already approved (run {state['approved_run_id']}, by {state['approved_by']} at "
+                    f"{(state['approved_at'] or '')[:16].replace('T', ' ')} UTC) and locked. To change it, sync "
+                    f"with --reopen: python -m koc_review run --month {month} --reopen --by \"<name>\". "
+                    "Nothing was fetched or written.")
+                log.error(rr.problems[-1])
+                return rr
+            import getpass
+            who = (by or "").strip() or getpass.getuser()
+            history.reopen_month(month, who, db)
+            log.warning("Reopened %s (was approved, run %s): back to draft, by %s", month,
+                        state["approved_run_id"], who)
         rr.run_id = history.start_run(month, db)
         config = config or load_config()
 
@@ -415,9 +446,10 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
         stored = history.stored_feedback(data["month_keys"], skip=month, db=db)
         if stored:
             log.info("Written feedback of earlier runs in the page: %s", ", ".join(sorted(stored)))
-        rr.dashboard = render_dashboard({**data, "feedback_by_month": stored, "so_far": page_so_far},
+        draft = {"run_id": rr.run_id, "synced_at": datetime.now().astimezone().isoformat(timespec="minutes")}
+        rr.dashboard = render_dashboard({**data, "feedback_by_month": stored, "so_far": page_so_far, "draft": draft},
                                         out_dir / "reports" / f"{month}-dashboard.html", template)
-        log.info("Dashboard: %s", rr.dashboard)
+        log.info("Draft report: %s", rr.dashboard)
 
         # 6. history
         rr.code = PARTIAL if rr.problems else OK
@@ -425,44 +457,38 @@ def run_monthly(month: str, *, dry_run: bool = False, no_email: bool = False,
                                          feedback_source=fb["source"], feedback_model=fb.get("ai_model"), db=db,
                                          snapshot_dir=out_dir / "history",
                                          checks=check_rows(crossed, load_readings(), month), coverage=cov)
-        log.info("History: run %s saved (%s) in %s, snapshot %s", rr.run_id, rr.status, db.label, rr.snapshot)
+        pbi = result.get("power_bi") or {}
+        history.set_run_sources(rr.run_id, pbi.get("datasets") or [], pbi.get("refreshed_at"), db=db)
+        for err in pbi.get("errors") or []:
+            log.warning("Power BI refresh time not read: %s", err)
+        log.info("History: run %s saved as the %s DRAFT (%s) in %s, snapshot %s", rr.run_id, month, rr.status,
+                 db.label, rr.snapshot)
+        if pbi.get("refreshed_at"):
+            log.info("Latest Power BI refresh known: %s", pbi["refreshed_at"])
 
-        # 7. the report website and the PDFs, rebuilt from the database; then publish
+        # 7. the draft PDF (the page with its DRAFT banner); never published
         n_before = len(rr.problems)
         try:
-            from .site import build_site
-            site = build_site(db, out_dir, template=template, run_month=month, so_far=page_so_far, env=env,
-                              make_pdf=make_pdf, log=log.warning)
-            rr.site_dir = site.site_dir
-            rr.problems += site.problems
-            if month in site.pdfs:
-                rr.pdf = out_dir / "reports" / f"{month}-report.pdf"
-                log.info("PDF: %s (%d KB)", rr.pdf, rr.pdf.stat().st_size // 1024)
-            log.info("Report website: %s (%d month%s; PDF printed for %s)", site.site_dir, len(site.months),
-                     "" if len(site.months) == 1 else "s", ", ".join(site.printed) or "none: unchanged")
-        except Exception as e:  # noqa: BLE001 - the report and its history are already saved
-            rr.problems.append(f"Report website / PDF failed: {type(e).__name__}: {e}")
+            from . import pdf as pdfmod
+            from .site import month_name
+            rr.pdf = (make_pdf or pdfmod.make_report_pdf)(rr.dashboard, out_dir / "reports" / f"{month}-draft.pdf",
+                                                         f"{month_name(month)} (DRAFT)", env=env)
+            log.info("Draft PDF: %s (%d KB)", rr.pdf, rr.pdf.stat().st_size // 1024)
+        except Exception as e:  # noqa: BLE001 - the draft and its history are already saved
+            rr.pdf = None
+            rr.problems.append(f"Draft PDF failed: {type(e).__name__}: {e}")
             log.error(rr.problems[-1])
-        rr.url = publish_step(month, rr, env, db, dry_run, log, publish_session)
         if len(rr.problems) > n_before:
             rr.code = PARTIAL
             history.update_run(rr.run_id, rr.status, rr.problems, db=db)
+        log.info("Not published: review the draft, then python -m koc_review approve --month %s --by \"<name>\"",
+                 month)
 
-        # 8. email
+        # 8. email: the admin only, when something failed (management gets the report when it is approved)
         if no_email:
             log.info("Email skipped (--no-email)")
-        else:
-            try:
-                msg = mail.build_management_email(data, res, fb, settings, rr.dashboard, rr.problems)
-                rr.emails.append(mail.send(msg, settings, dry_run=dry_run, eml=email_dir / f"{month}.eml"))
-                log.info("Management email: %s", rr.emails[-1])
-            except Exception as e:  # noqa: BLE001
-                rr.problems.append(f"Management email failed: {e}")
-                rr.code = PARTIAL
-                log.error(rr.problems[-1])
-                history.update_run(rr.run_id, rr.status, rr.problems, db=db)
-            if rr.problems:
-                admin_email(failed=False)
+        elif rr.problems:
+            admin_email(failed=False)
         return rr
     except Exception as e:  # noqa: BLE001 - anything unexpected fails the run, with a record of why
         rr.code = FAILED

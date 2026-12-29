@@ -138,6 +138,13 @@ class PowerBIClient:
     def list_datasets(self, workspace_id: str) -> list[dict]:
         return self._get_list(f"/groups/{workspace_id}/datasets", "listing datasets in the workspace")
 
+    def latest_refresh(self, workspace_id: str, dataset_id: str) -> str | None:
+        """When the dataset's newest completed refresh ended (ISO, UTC), or None if it has none (GET only)."""
+        rows = self._get_list(f"/groups/{workspace_id}/datasets/{dataset_id}/refreshes?$top=5",
+                              f"reading the refresh history of dataset {dataset_id}")
+        done = [r.get("endTime") for r in rows if r.get("status") == "Completed" and r.get("endTime")]
+        return max(done) if done else None
+
     def execute_query(self, workspace_id: str, dataset_id: str, dax: str,
                       dataset_name: str = "") -> list[dict]:
         """Run one DAX query; returns its rows with clean column names."""

@@ -550,6 +550,15 @@ function soFarRow(k, v, S, M) {
     <div class="ns"></div>
   </div>`;
 }
+// a draft (synced, not approved yet): a banner on every view and in the PDF
+const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export function draftBanner(D) {
+  if (!D.draft) return "";
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(D.draft.synced_at || "");
+  const when = m ? ` · synced ${+m[3]} ${MON3[+m[2] - 1]} ${m[1]}, ${m[4]}` : "";
+  return `<div class="draft-banner" role="note"><b>DRAFT – not approved</b>${esc(when)}. Numbers may still change: not for sharing until an admin approves it.</div>`;
+}
+
 export function renderSoFar(D) {
   const S = D.so_far;
   const [y, m] = S.month.split("-").map(Number);
@@ -568,7 +577,7 @@ export function renderSoFar(D) {
       ${rest.length ? `<details class="more" id="more${di}"><summary><span>See details</span><small>other numbers</small></summary><div class="more-b"><div class="blk"><div class="nlist">${rest.map(o => soFarRow(o.k, o.v, S, M)).join("")}</div></div></div></details>` : ""}
     </section>`;
   }).join("");
-  const html = `${picker(D, "sofar", C)}
+  const html = `${draftBanner(D)}${picker(D, "sofar", C)}
   <div class="notice sofar" id="sofar-banner"><b>${esc(banner)}</b></div>
   <header class="hero sofar-hero" id="top">
     <div class="eb">King of Cards · Month so far</div>
@@ -620,7 +629,7 @@ export function renderPage(D, opts = {}) {
     : `
       <li>${esc(summarySentence(sm, C.name))}</li>
       <li><span class="pill good"><i></i>Better</span> <span class="pill same"><i></i>About the same</span> <span class="pill bad"><i></i>Worse</span> <span class="pill neu"><i></i>More / Less</span> grey for numbers that are not judged, like shipments.</li>`;
-  const html = `${problems}
+  const html = `${draftBanner(D)}${problems}
   ${picker(D, b, C)}
   <header class="hero" id="top">
     ${D.pilot ? '<span class="pilot">Pilot – numbers being checked</span>' : ""}

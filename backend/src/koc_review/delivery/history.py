@@ -7,9 +7,11 @@ up | down | same, or why there is none). basis 'prev' / 'ly' / 'custom' = compar
 same month last year / a chosen month; basis 'usual' = a schema 2 row (an average of earlier months);
 basis 'target' = a row from before schema 2, when KPIs had targets (target, target_source, points).
 
-Re-running a month replaces that month's data: when a run finishes ok or partial, earlier runs of the
-same month are marked superseded and their rows deleted (their logs and published reports stay). A
-failed run supersedes nothing, so the last good data for the month stays. A snapshot written before
+Draft and approved: every good run (sync) is saved as the month's DRAFT; earlier drafts of the month are
+marked superseded and keep their rows, as history. `approve` locks one run as the month's APPROVED run
+(months.approved_run_id): only approved runs reach the report website. An approved month is not synced
+again until it is reopened (reopen_month), which records who and when. A failed run supersedes nothing,
+so the last good draft stays. A snapshot written before
 schema 2 is kept as <month>.targets.json instead of being overwritten.
 
 `db` in every function is a path to a SQLite file or an open db.Database.
@@ -21,11 +23,16 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from .db import DB_FILE, HISTORY_DIR, RUN_TABLES, SCHEMA_VERSION, Database, connect_sqlite, migrate, now
+from .db import DB_FILE, HISTORY_DIR, SCHEMA_VERSION, Database, connect_sqlite, migrate, now
 
 FINAL_STATUSES = ("ok", "partial", "failed")
 __all__ = ["DB_FILE", "HISTORY_DIR", "SCHEMA_VERSION", "start_run", "finish_run", "update_run", "list_runs",
-           "stored_feedback", "month_snapshots", "add_report", "list_reports", "save_logs", "breakdown_rows"]
+           "stored_feedback", "month_snapshots", "add_report", "list_reports", "save_logs", "breakdown_rows",
+           "month_state", "approve_run", "reopen_month", "list_months", "set_run_sources", "MonthLocked"]
+
+
+class MonthLocked(Exception):
+    """The month is approved: it can't be synced or changed until it is reopened."""
 
 
 @contextmanager
@@ -116,8 +123,17 @@ def finish_run(run_id: int, status: str, *, errors: list[str] | None = None, dat
                       "errors = ? WHERE id = ?",
                       (now(), status, feedback_source, feedback_model, "\n".join(errors or []) or None, run_id))
             if snapshot is not None:
+                m = _month_row(d, month)
+                if m and m["status"] == "approved":
+                    raise MonthLocked(f"{month} is approved (run {m['approved_run_id']}): reopen it before syncing")
                 _write_run(d, run_id, month, data, res, fb, feedback_source, feedback_model, checks, coverage,
                            snapshot)
+                d.execute("UPDATE runs SET approval = 'draft' WHERE id = ?", (run_id,))
+                if m:
+                    d.execute("UPDATE months SET status = 'draft', run_id = ?, synced_at = ? WHERE month = ?",
+                              (run_id, now(), month))
+                else:
+                    d.insert("months", {"month": month, "status": "draft", "run_id": run_id, "synced_at": now()})
     if snapshot is None:
         return None
     return _write_snapshot_file(_snap_dir(db, snapshot_dir), month, snapshot)
@@ -157,14 +173,9 @@ def _write_run(d: Database, run_id: int, month: str, data: dict, res: dict, fb: 
                               "first_month": c.get("first_key"), "months": c.get("months"),
                               "gaps": ", ".join(c.get("gaps") or []) or None, "note": c.get("note") or None})
     d.insert("snapshots", {"run_id": run_id, "month": month, "json": json.dumps(snapshot, ensure_ascii=False)})
-    # this run replaces earlier runs of the same month
-    old = [r["id"] for r in d.query(
-        "SELECT id FROM runs WHERE month = ? AND id <> ? AND status <> 'superseded' AND status <> 'running'",
-        (month, run_id))]
-    for oid in old:
-        for table in RUN_TABLES:
-            d.execute(f"DELETE FROM {table} WHERE run_id = ?", (oid,))
-        d.execute("UPDATE runs SET status = 'superseded' WHERE id = ?", (oid,))
+    # this draft replaces earlier drafts of the same month; they keep their rows, as history
+    d.execute("UPDATE runs SET status = 'superseded' WHERE month = ? AND id <> ? AND status IN ('ok', 'partial')",
+              (month, run_id))
 
 
 def _write_snapshot_file(snap_dir: Path, month: str, snapshot: dict) -> Path:
@@ -179,6 +190,112 @@ def _write_snapshot_file(snap_dir: Path, month: str, snapshot: dict) -> Path:
             snap.rename(snap.with_name(f"{month}.targets.json"))     # keep the target-era snapshot
     snap.write_text(json.dumps(snapshot, ensure_ascii=False, indent=1), encoding="utf-8")
     return snap
+
+
+def _month_row(d: Database, month: str) -> dict | None:
+    rows = d.query("SELECT * FROM months WHERE month = ?", (month,))
+    return rows[0] if rows else None
+
+
+def _approved_runs(d: Database) -> dict[str, int]:
+    """month -> its approved run id."""
+    return {r["month"]: r["approved_run_id"] for r in d.query(
+        "SELECT month, approved_run_id FROM months WHERE status = 'approved' AND approved_run_id IS NOT NULL")}
+
+
+def month_state(month: str, db: Path | Database = DB_FILE) -> dict | None:
+    """The month's row (status draft | approved, run_id, synced_at, approved_*, reopened_*), or None."""
+    if not _exists(db):
+        return None
+    with opened(db) as d:
+        return _month_row(d, month)
+
+
+def approved_run_id(month: str, db: Path | Database = DB_FILE) -> int | None:
+    if not _exists(db):
+        return None
+    with opened(db) as d:
+        return _approved_runs(d).get(month)
+
+
+def run_row(run_id: int, db: Path | Database = DB_FILE) -> dict | None:
+    with opened(db) as d:
+        rows = d.query("SELECT * FROM runs WHERE id = ?", (run_id,))
+        return rows[0] if rows else None
+
+
+def snapshot_of(run_id: int, db: Path | Database = DB_FILE) -> dict | None:
+    with opened(db) as d:
+        js = d.scalar("SELECT json FROM snapshots WHERE run_id = ?", (run_id,))
+    try:
+        s = json.loads(js) if js else None
+    except ValueError:
+        return None
+    return s if isinstance(s, dict) and isinstance(s.get("data"), dict) else None
+
+
+def set_run_sources(run_id: int, datasets: list[str], refreshed_at: str | None, db: Path | Database = DB_FILE) -> None:
+    """The Power BI datasets the run read and their latest refresh known at fetch time."""
+    with opened(db) as d, d.transaction():
+        d.execute("UPDATE runs SET datasets = ?, refreshed_at = ? WHERE id = ?",
+                  (json.dumps(sorted(set(datasets))), refreshed_at, run_id))
+
+
+def approve_run(month: str, run_id: int, by: str, db: Path | Database = DB_FILE) -> str:
+    """Lock run_id as the month's approved run. Returns approved_at."""
+    if not (by or "").strip():
+        raise ValueError("say who approves: --by \"<name or email>\"")
+    with opened(db) as d, d.transaction():
+        m = _month_row(d, month)
+        if m is None or m["status"] != "draft" or m["run_id"] != run_id:
+            raise MonthLocked(f"run {run_id} is not the current draft of {month}")
+        at = now()
+        d.execute("UPDATE runs SET approval = 'approved', approved_by = ?, approved_at = ? WHERE id = ?",
+                  (by.strip(), at, run_id))
+        d.execute("UPDATE months SET status = 'approved', approved_run_id = ?, approved_by = ?, approved_at = ? "
+                  "WHERE month = ?", (run_id, by.strip(), at, month))
+        return at
+
+
+def reopen_month(month: str, by: str, db: Path | Database = DB_FILE) -> dict:
+    """An approved month back to draft (the approved run is kept, marked reopened). Records who and when."""
+    with opened(db) as d, d.transaction():
+        m = _month_row(d, month)
+        if m is None or m["status"] != "approved":
+            raise ValueError(f"{month} is not approved: nothing to reopen")
+        at = now()
+        d.execute("UPDATE runs SET approval = 'reopened' WHERE id = ?", (m["approved_run_id"],))
+        d.execute("UPDATE months SET status = 'draft', approved_run_id = NULL, reopened_by = ?, reopened_at = ? "
+                  "WHERE month = ?", (by, at, month))
+        return {**m, "status": "draft", "reopened_by": by, "reopened_at": at}
+
+
+def list_months(db: Path | Database = DB_FILE) -> list[dict]:
+    """Every month with a draft or approved run, newest first, with its latest published URL."""
+    if not _exists(db):
+        return []
+    with opened(db) as d:
+        rows = d.query("SELECT * FROM months ORDER BY month DESC")
+        for r in rows:
+            pub = d.query("SELECT dashboard_url, published_at FROM reports WHERE month = ? ORDER BY id DESC", (r["month"],))
+            r["url"] = pub[0]["dashboard_url"] if pub else None
+            r["published_at"] = pub[0]["published_at"] if pub else None
+        return rows
+
+
+def format_months(rows: list[dict], where: str | None = None) -> str:
+    if not rows:
+        return f"No months yet ({where or DB_FILE}): sync one with python -m koc_review run --month YYYY-MM"
+    t = lambda x: (x or "—")[:16].replace("T", " ")      # noqa: E731
+    lines = [f"{'Month':7}  {'Status':8}  {'Run':>4}  {'Last synced (UTC)':17}  {'Approved by':22}  "
+             f"{'Approved at (UTC)':17}  Published", "-" * 110]
+    for r in rows:
+        run = r["approved_run_id"] if r["status"] == "approved" else r["run_id"]
+        lines.append(f"{r['month']:7}  {r['status']:8}  {run or '—':>4}  {t(r['synced_at']):17}  "
+                     f"{(r['approved_by'] or '—')[:22]:22}  {t(r['approved_at']):17}  {r.get('url') or '—'}")
+        if r.get("reopened_at") and r["status"] == "draft":
+            lines.append(f"{'':9}reopened by {r['reopened_by']} at {t(r['reopened_at'])}")
+    return "\n".join(lines)
 
 
 def _current_runs(d: Database) -> dict[str, int]:
@@ -216,7 +333,7 @@ def stored_feedback(month_keys: list[str], skip: str | None = None, snapshot_dir
         return {}
     out = {}
     with opened(db) as d:
-        runs = _current_runs(d)
+        runs = _approved_runs(d)
         for key in month_keys:
             if key == skip or key not in runs:
                 continue
@@ -227,13 +344,13 @@ def stored_feedback(month_keys: list[str], skip: str | None = None, snapshot_dir
 
 
 def month_snapshots(db: Path | Database = DB_FILE) -> dict[str, dict]:
-    """month -> the snapshot of its current run ({run_id, month, status, analysis, data}), oldest first:
-    what the report website rebuilds each month's page from."""
+    """month -> the snapshot of its APPROVED run ({run_id, month, status, analysis, data}), oldest first:
+    what the report website rebuilds each month's page from. Drafts are never included."""
     if not _exists(db):
         return {}
     out = {}
     with opened(db) as d:
-        for month, rid in sorted(_current_runs(d).items()):
+        for month, rid in sorted(_approved_runs(d).items()):
             js = d.scalar("SELECT json FROM snapshots WHERE run_id = ?", (rid,))
             try:
                 s = json.loads(js) if js else None
@@ -249,6 +366,8 @@ def update_run(run_id: int, status: str, errors: list[str] | None = None, db: Pa
     if status not in FINAL_STATUSES:
         raise ValueError(f"unknown run status {status!r}")
     with opened(db) as d, d.transaction():
+        if d.scalar("SELECT approval FROM runs WHERE id = ?", (run_id,)) == "approved":
+            raise MonthLocked(f"run {run_id} is approved and locked")
         d.execute("UPDATE runs SET status = ?, errors = ?, finished_at = ? WHERE id = ?",
                   (status, "\n".join(errors or []) or None, now(), run_id))
 

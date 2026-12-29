@@ -101,7 +101,8 @@ def fake_connector(path, seen=None):
     return connect
 
 
-def one_run(db, month="2026-11", fb=None):
+def one_run(db, month="2026-11", fb=None, approve=True):
+    """A saved run of the month, approved (as the site and the stored feedback only use approved runs)."""
     d = small_data()
     rid = H.start_run(month, db)
     H.finish_run(rid, "ok", data=d | {"fb": fb or {"format": 4, "in_30_seconds": [month]}},
@@ -112,6 +113,8 @@ def one_run(db, month="2026-11", fb=None):
                           "ours": 12, "theirs": 12, "result": "match"}],
                  coverage=[{"report": "Shop report", "dept": "Shop", "kpi": "Orders", "headline": True,
                             "first_key": "2026-08", "months": 4, "gaps": [], "note": ""}])
+    if approve:
+        H.approve_run(month, rid, "Admin", db)
     return rid
 
 
@@ -203,8 +206,8 @@ def test_migration_from_schema_3_keeps_everything_and_imports_the_snapshot(tmp_p
     (path.parent / "2026-11.json").write_text(json.dumps({"run_id": 2, "month": "2026-11", "status": "ok",
                                                           "data": d, "analysis": {"summary": {}}}), encoding="utf-8")
     db = DB.connect_sqlite(path)
-    assert db.version() == 3 and DB.migrate(db) is True and db.version() == 4
-    assert path.with_name("koc_review.pre-v4.db").exists()              # backed up first
+    assert db.version() == 3 and DB.migrate(db) is True and db.version() == 5
+    assert path.with_name("koc_review.pre-v5.db").exists()              # backed up first
     assert "dept_summary" not in db.tables()
     assert db.query("SELECT dept, better, verdict FROM summary") == [{"dept": "overall", "better": 1, "verdict": "Mixed"}]
     fb = {r["kind"]: (json.loads(r["json"]), r["written_by"], r["model"]) for r in db.query("SELECT * FROM feedback")}
@@ -212,27 +215,32 @@ def test_migration_from_schema_3_keeps_everything_and_imports_the_snapshot(tmp_p
     assert fb["this_month_only"][0] == {"lines": ["y"]}
     assert db.scalar("SELECT COUNT(*) FROM snapshots WHERE run_id = 2") == 1
     assert db.scalar("SELECT COUNT(*) FROM kpi_values") == 1
+    # never published before approvals: the month becomes a draft, so nothing reaches the site yet
+    assert H.month_state("2026-11", db)["status"] == "draft" and H.month_state("2026-11", db)["run_id"] == 2
+    assert H.month_snapshots(db) == {} and H.stored_feedback(["2026-11"], db=db) == {}
+    H.approve_run("2026-11", 2, "Admin", db)
     assert H.stored_feedback(["2026-11"], db=db)["2026-11"]["this_month_only"] == {"lines": ["y"]}
     assert set(H.month_snapshots(db)) == {"2026-11"}
     assert DB.migrate(db) is False                                      # a second time changes nothing
-    assert db.query("SELECT version FROM schema_version") == [{"version": 4}]
+    assert db.query("SELECT version FROM schema_version") == [{"version": 5}]
     db.close()
 
 
 def test_a_run_fills_every_table(tmp_path):
     db = DB.open_database({}, sqlite_path=tmp_path / "h.db")
-    rid = one_run(db)
+    rid = one_run(db, approve=False)
     counts = db.table_counts()
     for table in ("runs", "kpi_values", "summary", "feedback", "checks", "coverage", "snapshots"):
         assert counts[table] > 0, table
     assert db.query("SELECT kind FROM feedback ORDER BY kind") == [{"kind": "comparison"}, {"kind": "this_month_only"}]
-    assert H.stored_feedback(["2026-11"], db=db)["2026-11"]["this_month_only"] == {"lines": ["only"]}
+    assert H.stored_feedback(["2026-11"], db=db) == {}                   # a draft
     H.save_logs(rid, [("2026-12-03T09:00:00", "INFO", "hello")], db=db)
     H.add_report(rid, "2026-11", "https://r/2026-11/", "https://r/2026-11/report.pdf", 10, "abc", db=db)
     assert H.list_reports(db)[0]["dashboard_url"] == "https://r/2026-11/"
-    # a re-run supersedes the old run's rows, but its logs and published reports stay
-    one_run(db)
-    assert db.scalar("SELECT COUNT(*) FROM snapshots WHERE run_id = ?", (rid,)) == 0
+    # a re-run supersedes the old draft, which keeps its rows (history), logs and published reports
+    one_run(db, approve=False)
+    assert db.scalar("SELECT status FROM runs WHERE id = ?", (rid,)) == "superseded"
+    assert db.scalar("SELECT COUNT(*) FROM snapshots WHERE run_id = ?", (rid,)) == 1
     assert db.scalar("SELECT COUNT(*) FROM logs WHERE run_id = ?", (rid,)) == 1
     assert db.scalar("SELECT COUNT(*) FROM reports") == 1
     db.close()
@@ -251,7 +259,7 @@ def test_breakdown_and_segment_rows_of_the_report_month():
 # ---------- one transaction per run ----------
 def test_a_failure_while_saving_rolls_the_whole_run_back(tmp_path, monkeypatch):
     db = DB.open_database({}, sqlite_path=tmp_path / "h.db")
-    good = one_run(db)
+    good = one_run(db, approve=False)
     real = H._write_run
 
     def half_then_fail(d, run_id, *a, **kw):
@@ -312,7 +320,7 @@ def test_migrate_from_sqlite_copies_everything_once(tmp_path):
     counts = DB.copy_database(src, dst)
     assert counts["runs"] == (2, 2) and counts["logs"] == (1, 1) and counts["reports"] == (1, 1)
     assert counts["kpi_values"][0] == src.table_counts()["kpi_values"] > 0
-    assert counts["snapshots"] == (2, 2)
+    assert counts["snapshots"] == (2, 2) and counts["months"] == (2, 2)
     assert [r["id"] for r in dst.query("SELECT id FROM runs ORDER BY id")] == \
         [r["id"] for r in src.query("SELECT id FROM runs ORDER BY id")]          # same run ids
     again = DB.copy_database(src, dst)
@@ -352,7 +360,7 @@ def test_db_commands(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(DB, "open_database", opened)
     assert M.main(["db", "check"]) == 0
     out = capsys.readouterr().out
-    assert "Server: SQLite" in out and "Schema version: 4" in out and re.search(r"kpi_values\s+2", out)
+    assert "Server: SQLite" in out and "Schema version: 5" in out and re.search(r"kpi_values\s+2", out)
     assert M.main(["db", "migrate-from-sqlite"]) == 2
     assert "Set DB_BACKEND=mysql" in capsys.readouterr().err
 
@@ -427,26 +435,32 @@ def test_a_real_pdf_with_the_installed_browser(tmp_path):
     assert "November &lt;2026&gt;" in head and 'class="pageNumber"' in foot and 'class="totalPages"' in foot
 
 
-def test_the_run_prints_the_pdf_and_builds_the_site(tmp_path, fetched):
+def test_the_sync_prints_a_draft_pdf_and_never_publishes(tmp_path, fetched):
     result, _ = fetched
     tpl = tmp_path / "index.html"
     tpl.write_text(f"<html><head></head><body>{PLACEHOLDER}</body></html>", encoding="utf-8")
     out = tmp_path / "output"
-    rr = R.run_monthly("2026-11", dry_run=True, no_email=True, out_dir=out, template=tpl,
+    cf = FakeCloudflare()
+    rr = R.run_monthly("2026-11", dry_run=False, no_email=True, out_dir=out, template=tpl,     # not a dry run
                        config=write_cfg(tmp_path), env=ENV | {"PUBLISH": "cloudflare", "CLOUDFLARE_ACCOUNT_ID": "a",
                                                               "CLOUDFLARE_API_TOKEN": SECRET_TOKEN},
-                       fetcher=lambda m, c: json.loads(json.dumps(result)),
-                       publish_session=Boom())
-    assert rr.pdf == out / "reports" / "2026-11-report.pdf" and rr.pdf.read_bytes().startswith(b"%PDF")
-    assert rr.site_dir == out / "site" and (out / "site" / "2026-11" / "report.pdf").exists()
+                       fetcher=lambda m, c: json.loads(json.dumps(result)), publish_session=cf, make_pdf=fake_pdf)
+    assert rr.pdf == out / "reports" / "2026-11-draft.pdf" and rr.pdf.read_bytes() == b"%PDF November 2026 (DRAFT)"
+    assert cf.calls == [] and rr.url is None and rr.site_dir is None and not (out / "site").exists()
     log = rr.log_file.read_text(encoding="utf-8")
-    assert "PDF: " in log and "Publish skipped (dry run)" in log and rr.url is None
+    assert "Draft PDF: " in log and "Not published: review the draft" in log
     con = sqlite3.connect(out / "history" / "koc_review.db")
     assert con.execute("SELECT COUNT(*) FROM reports").fetchone() == (0,)
     assert con.execute("SELECT COUNT(*) FROM logs").fetchone()[0] > 10                 # the run log is kept
     from koc_review.powerbi.fetch import cross_checks
     assert con.execute("SELECT COUNT(*) FROM checks WHERE kind = 'verify'").fetchone()[0] == len(cross_checks(result))
     assert con.execute("SELECT COUNT(*) FROM coverage").fetchone()[0] > 0
+
+
+def fake_pdf(page, out, title, env=None):
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(b"%PDF " + title.encode())
+    return out
 
 
 # ---------- publishing ----------
@@ -537,47 +551,58 @@ def test_publish_errors_are_clear_and_never_show_the_token(tmp_path):
 
 
 def _run(tmp_path, fetched, env, session=None, dry_run=False):
+    """Sync the month (a draft), then approve it: publishing happens at approve."""
+    from koc_review.delivery.approve import approve_month
     result, _ = fetched
     tpl = tmp_path / "index.html"
     tpl.write_text(f"<html><head></head><body>{PLACEHOLDER}</body></html>", encoding="utf-8")
-    return R.run_monthly("2026-11", dry_run=dry_run, no_email=True, out_dir=tmp_path / "output", template=tpl,
-                         config=write_cfg(tmp_path), env=ENV | env,
-                         fetcher=lambda m, c: json.loads(json.dumps(result)), publish_session=session)
+    out = tmp_path / "output"
+    if H.month_state("2026-11", out / "history" / "koc_review.db"):
+        H.reopen_month("2026-11", "Admin", out / "history" / "koc_review.db")
+    rr = R.run_monthly("2026-11", dry_run=dry_run, no_email=True, out_dir=out, template=tpl,
+                       config=write_cfg(tmp_path), env=ENV | env, make_pdf=fake_pdf,
+                       fetcher=lambda m, c: json.loads(json.dumps(result)), publish_session=session)
+    said = []
+    ar = approve_month("2026-11", "Admin", yes=True, no_email=True, env=ENV | env, out_dir=out, template=tpl,
+                       refresh_checker=None, make_pdf=fake_pdf, publish_session=session, say=said.append)
+    ar.said, ar.sync = "\n".join(said), rr
+    return ar
 
 
 def test_publish_is_skipped_when_publish_is_off(tmp_path, fetched):
     cf = FakeCloudflare()
-    rr = _run(tmp_path, fetched, {"PUBLISH": "off", "CLOUDFLARE_ACCOUNT_ID": "acc",
+    ar = _run(tmp_path, fetched, {"PUBLISH": "off", "CLOUDFLARE_ACCOUNT_ID": "acc",
                                   "CLOUDFLARE_API_TOKEN": SECRET_TOKEN}, session=cf)
-    assert cf.calls == [] and rr.url is None and rr.site_dir.exists()
-    assert "Publish skipped (PUBLISH=off)" in rr.log_file.read_text(encoding="utf-8")
+    assert cf.calls == [] and ar.url is None and ar.site_dir.exists() and ar.code == 0
+    assert "Publish skipped (PUBLISH=off)" in ar.said
     assert H.list_reports(tmp_path / "output" / "history" / "koc_review.db") == []
-    rr = _run(tmp_path, fetched, {}, session=cf)                              # unset = off
-    assert cf.calls == [] and "Publish skipped (PUBLISH=off)" in rr.log_file.read_text(encoding="utf-8")
+    ar = _run(tmp_path, fetched, {}, session=cf)                              # unset = off
+    assert cf.calls == [] and "Publish skipped (PUBLISH=off)" in ar.said
 
 
 def test_a_published_run_records_the_report(tmp_path, fetched):
     cf = FakeCloudflare()
-    rr = _run(tmp_path, fetched, {"PUBLISH": "cloudflare", "CLOUDFLARE_ACCOUNT_ID": "acc",
+    ar = _run(tmp_path, fetched, {"PUBLISH": "cloudflare", "CLOUDFLARE_ACCOUNT_ID": "acc",
                                   "CLOUDFLARE_API_TOKEN": SECRET_TOKEN, "PUBLIC_BASE_URL": "https://reports.example.in"},
               session=cf)
-    assert rr.url == "https://reports.example.in/2026-11/" and cf.calls
+    assert ar.url == "https://reports.example.in/2026-11/" and cf.calls and ar.code == 0
     (rep,) = H.list_reports(tmp_path / "output" / "history" / "koc_review.db")
-    assert (rep["run_id"], rep["month"], rep["pdf_url"]) == (rr.run_id, "2026-11",
+    assert (rep["run_id"], rep["month"], rep["pdf_url"]) == (ar.run_id, "2026-11",
                                                              "https://reports.example.in/2026-11/report.pdf")
-    assert rep["file_size"] == rr.pdf.stat().st_size and len(rep["checksum"]) == 64 and rep["published_at"]
+    assert rep["file_size"] == ar.pdf.stat().st_size and len(rep["checksum"]) == 64 and rep["published_at"]
 
 
 # ---------- no secrets in logs ----------
 def test_no_secrets_in_the_log_file_the_logs_table_or_the_problems(tmp_path, fetched):
     env = {"PUBLISH": "cloudflare", "CLOUDFLARE_ACCOUNT_ID": "acc", "CLOUDFLARE_API_TOKEN": SECRET_TOKEN,
            "MYSQL_PASSWORD": SECRET_PW, "SMTP_PASSWORD": "smtp-Secret-999"}
-    rr = _run(tmp_path, fetched, env, session=Boom())
-    assert rr.code == R.PARTIAL and any(p.startswith("Publish to Cloudflare Pages failed") for p in rr.problems)
+    ar = _run(tmp_path, fetched, env, session=Boom())
+    assert ar.code == 1 and any(p.startswith("Publish to Cloudflare Pages failed") for p in ar.problems)
+    assert H.month_state("2026-11", tmp_path / "output" / "history" / "koc_review.db")["status"] == "approved"
     con = sqlite3.connect(tmp_path / "output" / "history" / "koc_review.db")
     stored = " ".join(m for (m,) in con.execute("SELECT message FROM logs")) + \
         " ".join(e or "" for (e,) in con.execute("SELECT errors FROM runs"))
-    for text in (rr.log_file.read_text(encoding="utf-8"), stored, " ".join(rr.problems)):
+    for text in (ar.sync.log_file.read_text(encoding="utf-8"), stored, " ".join(ar.problems), ar.said):
         for secret in (SECRET_TOKEN, SECRET_PW, "smtp-Secret-999"):
             assert secret not in text
     assert H.list_reports(tmp_path / "output" / "history" / "koc_review.db") == []    # failed: no reports row
