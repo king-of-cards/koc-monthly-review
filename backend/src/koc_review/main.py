@@ -13,7 +13,9 @@
                                         APPROVE the draft: locked, final report + PDF, published, emailed
   python -m koc_review status           each month: draft / approved, synced, approved by / at, URL
   python -m koc_review serve [--host 127.0.0.1] [--port 8085]   the admin web app (Sync / Review / Approve)
-  python -m koc_review users create-admin --email <email> --name "<name>"   the first admin (once)
+  python -m koc_review users create-admin --email <email> --name "<name>" [--temporary]
+                                        the first admin (once): asks for a password, or prints a temporary one
+  python -m koc_review users set-password --email <email> [--temporary]   emergency password reset
   python -m koc_review users list       who may use the admin page and the reports, with their roles
   python -m koc_review users sync-access   send the whole list to Cloudflare Access
   python -m koc_review schedule-tick    daily: syncs the previous month from the 3rd to the 10th, emails the admin
@@ -198,16 +200,19 @@ def cmd_serve(args: argparse.Namespace) -> int:
     from .settings import read_env
     env = read_env()
     s = admin_settings(env, args.host)
-    if s.dev_user and args.host != "127.0.0.1":
-        print("ADMIN_DEV_USER skips the sign-in, so it only works with --host 127.0.0.1. Remove it from .env "
+    if (s.dev_user or s.dev_skip_login) and args.host != "127.0.0.1":
+        print("ADMIN_DEV_USER and ADMIN_DEV_SKIP_LOGIN only work with --host 127.0.0.1. Remove them from .env "
               "to serve on another address.", file=sys.stderr)
         return 2
-    if s.dev_bypass:
-        print(f"Local development: signed in as {s.dev_user} for requests from this computer (ADMIN_DEV_USER). "
-              "Never set ADMIN_DEV_USER on the server.")
+    if s.skip_login:
+        print(f"Local development: signed in as {s.dev_user} without a password, for requests from this computer "
+              "(ADMIN_DEV_USER + ADMIN_DEV_SKIP_LOGIN). Never set these on the server.")
+    elif s.dev_bypass:
+        print(f"Local development: the Cloudflare check is skipped for requests from this computer (ADMIN_DEV_USER); "
+              "the login page still applies. Never set ADMIN_DEV_USER on the server.")
     elif not s.configured:
-        print("Admin sign-in isn't set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD in .env): every "
-              "page will say so.", file=sys.stderr)
+        print("Cloudflare Access isn't set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD): the password login is the only "
+              "layer. Serve it over HTTPS only (the sign-in cookie is Secure).")
     try:
         import uvicorn
         from .admin.app import create_app
@@ -278,13 +283,43 @@ def cmd_users(args: argparse.Namespace) -> int:
                 if fb:
                     print(f"\nUntil someone is added, ADMIN_EMAILS count as admins: {', '.join(a.strip() for a in fb)}")
             return 0
-        if args.action == "create-admin":
+        if args.action in ("create-admin", "set-password"):
+            from .admin import login as L
+            from .admin import passwords as P
+            by = f"terminal ({getpass.getuser()})"
             try:
-                u = U.create_admin(db, args.email, args.name, by=f"terminal ({getpass.getuser()})")
-            except U.UserError as e:
+                if args.action == "create-admin":
+                    if U.active_admins(db):                         # say so before asking for a password
+                        raise U.UserError("There is already an active admin. Ask them to add you on the admin page "
+                                          "(Users), or use `users list` to see who it is.")
+                    pw = None if args.temporary else ask_password(U.clean_email(args.email))
+                    u = U.create_admin(db, args.email, args.name, by=by)
+                else:
+                    u = U.get_user(db, args.email)
+                    if not u:
+                        raise U.UserError(f"{args.email} is not on the list (python -m koc_review users list).")
+                    if u["role"] not in L.ADMIN_ROLES:
+                        raise U.UserError("Viewers don't need a password: they see the reports through Cloudflare.")
+                    pw = None if args.temporary else ask_password(u["email"])
+                if pw is None:
+                    temp = L.give_temporary_password(db, u["email"], by, "temporary password from the terminal")
+                else:
+                    L.set_password(db, u["email"], pw, by, action="password changed" if args.action == "create-admin"
+                                   else "password reset", detail="from the terminal")
+            except (U.UserError, P.PasswordError) as e:
                 print(f"Not done: {e}", file=sys.stderr)
                 return 2
-            print(f"{u['name']} ({u['email']}) is the admin. They can add everyone else on the admin page (Users).")
+            except (EOFError, KeyboardInterrupt):
+                print("\nNot done: no password given.", file=sys.stderr)
+                return 2
+            head = (f"{u['name']} ({u['email']}) is the admin. They can add everyone else on the admin page (Users)."
+                    if args.action == "create-admin" else
+                    f"{u['email']} has a new password and is logged out everywhere; the account is unlocked.")
+            print(head)
+            if pw is None:
+                print(f"Temporary password (shown once; they must change it when they log in): {temp}")
+            if args.action == "set-password":
+                return 0
         r = sync_access(U.access_lists(db), access_settings(env))
         if not r.connected:
             print("Cloudflare not connected (CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_ACCESS_API_TOKEN, CF_ACCESS_REPORTS_APP_ID, "
@@ -295,6 +330,28 @@ def cmd_users(args: argparse.Namespace) -> int:
         return 0 if r.ok else 1
     finally:
         db.close()
+
+
+def ask_password(email: str, tries: int = 3) -> str | None:
+    """Ask for a password twice (hidden). None (-> a temporary password) when there is no terminal."""
+    import getpass
+
+    from .admin import passwords as P
+    if not sys.stdin.isatty():
+        print("No terminal to type a password in: making a temporary one instead.")
+        return None
+    for _ in range(tries):
+        pw = getpass.getpass(f"New password for {email} (at least {P.MIN_LENGTH} characters, hidden): ")
+        try:
+            P.check_rules(pw, email)
+        except P.PasswordError as e:
+            print(e)
+            continue
+        if getpass.getpass("The same password again: ") != pw:
+            print("The two passwords are different. Try again.")
+            continue
+        return pw
+    raise P.PasswordError("no acceptable password after 3 tries")
 
 
 def cmd_history(_: argparse.Namespace) -> int:
@@ -630,7 +687,14 @@ def main(argv: list[str] | None = None) -> int:
     ca = uss.add_parser("create-admin", help="make the first admin (only while there is no active admin)")
     ca.add_argument("--email", required=True)
     ca.add_argument("--name", required=True)
+    ca.add_argument("--temporary", action="store_true",
+                    help="print a one-time temporary password instead of asking for one (changed at first login)")
     ca.set_defaults(fn=cmd_users)
+    sp = uss.add_parser("set-password", help="emergency: set an admin's or reviewer's password from the terminal "
+                        "(unlocks the account, logs them out everywhere)")
+    sp.add_argument("--email", required=True)
+    sp.add_argument("--temporary", action="store_true", help="print a one-time temporary password instead of asking")
+    sp.set_defaults(fn=cmd_users)
     uss.add_parser("list", help="everyone on the list, with role, status and last sign-in").set_defaults(fn=cmd_users)
     uss.add_parser("sync-access", help="send the whole list to Cloudflare Access (report website and admin page)"
                    ).set_defaults(fn=cmd_users)

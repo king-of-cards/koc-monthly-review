@@ -118,8 +118,8 @@ def test_migration_keeps_target_era_rows_and_backs_up_the_database(db):
     assert backup.exists()
     assert sqlite3.connect(backup).execute("SELECT COUNT(*) FROM kpi_values").fetchone() == (1,)
     con = sqlite3.connect(db)
-    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (8,)
-    assert con.execute("SELECT MAX(version) FROM schema_version").fetchone() == (8,)
+    assert con.execute("PRAGMA user_version").fetchone() == (H.SCHEMA_VERSION,) == (9,)
+    assert con.execute("SELECT MAX(version) FROM schema_version").fetchone() == (9,)
     assert con.execute("SELECT kpi, target, target_source, status, points, basis FROM kpi_values").fetchall() == \
         [("Orders", 9, "baseline", "good", 1.0, "target")]
     assert con.execute("SELECT COUNT(*) FROM scores").fetchone() == (2,)

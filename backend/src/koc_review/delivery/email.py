@@ -44,9 +44,10 @@ class MailSettings:
     to: list[str] = field(default_factory=list)
     admin: str = ""
 
-    def missing(self, admin: bool = False) -> list[str]:
+    def missing(self, admin: bool = False, personal: bool = False) -> list[str]:
         need = {"SMTP_HOST": self.host, "MAIL_FROM": self.sender}
-        need.update({"ADMIN_EMAIL": self.admin} if admin else {"MAIL_TO": ",".join(self.to)})
+        if not personal:                                    # a personal email names its own recipient
+            need.update({"ADMIN_EMAIL": self.admin} if admin else {"MAIL_TO": ",".join(self.to)})
         return [k for k, v in need.items() if not v]
 
 
@@ -370,14 +371,32 @@ def build_draft_ready_email(month_label: str, settings: MailSettings, *, run_id:
     return msg
 
 
+def build_password_reset_email(to: str, name: str, link: str, settings: MailSettings) -> EmailMessage:
+    """The admin page's "choose a new password" link (works for 30 minutes, once)."""
+    msg = EmailMessage()
+    msg["Subject"] = "KOC Monthly Review – choose a new password"
+    msg["From"] = settings.sender or "koc-review@localhost"
+    msg["To"] = to
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain="koc-review")
+    msg.set_content("\n".join([
+        f"Hello{' ' + name if name else ''},", "",
+        "Someone asked to reset your password for the KOC Monthly Review admin page. To choose a new one, open:", "",
+        link, "",
+        "The link works for 30 minutes, once. If you didn't ask for this, ignore this email: your password stays the same.",
+    ]) + "\n")
+    return msg
+
+
 # ---------- sending ----------
-def send(msg: EmailMessage, settings: MailSettings, *, dry_run: bool, eml: Path, admin: bool = False) -> str:
+def send(msg: EmailMessage, settings: MailSettings, *, dry_run: bool, eml: Path, admin: bool = False,
+         personal: bool = False) -> str:
     """Send the message (or, with dry_run, write it to eml). Returns what happened, for the log."""
     if dry_run:
         eml.parent.mkdir(parents=True, exist_ok=True)
         eml.write_bytes(bytes(msg))
         return f"dry run: written to {eml}"
-    missing = settings.missing(admin=admin)
+    missing = settings.missing(admin=admin, personal=personal)
     if missing:
         raise RuntimeError(f"email not sent: {', '.join(missing)} not set in .env")
     ctx = ssl.create_default_context()

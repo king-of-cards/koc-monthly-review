@@ -1,7 +1,8 @@
-"""Who is using the admin app.
+"""Who is using the admin app: the Cloudflare Access layer (this file) and the password sign-in (login.py).
 
-In production the app runs behind Cloudflare Access (through a Cloudflare Tunnel). Access signs every
-request it lets through with a JWT in the `Cf-Access-Jwt-Assertion` header. Every request is checked:
+Every page needs an email + password sign-in (admin/login.py). When CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD
+are set, Cloudflare Access is an extra layer in front: both must pass. Access signs every request it lets
+through with a JWT in the `Cf-Access-Jwt-Assertion` header. Every request is then checked:
   - the signature (RS256) against the team's public keys, https://<team>/cdn-cgi/access/certs
     (cached for an hour, fetched again for a key id it hasn't seen),
   - the audience (CF_ACCESS_AUD, the Access application's AUD tag), the issuer (the team domain),
@@ -9,9 +10,10 @@ request it lets through with a JWT in the `Cf-Access-Jwt-Assertion` header. Ever
 That gives the person's email. What they may do is their role in the users table (admin/users.py; while
 the table is empty, ADMIN_EMAILS are admins). That email is who syncs, approves or reopens.
 
-Local development only: when the server is bound to 127.0.0.1 and ADMIN_DEV_USER is set, the token
-check is skipped and that user is used, for requests from this computer that did not come through
-Cloudflare. On any other host the bypass is never used (`serve` refuses to start with it).
+Local development only: when the server is bound to 127.0.0.1 and ADMIN_DEV_USER is set, the Cloudflare
+check is skipped for requests from this computer that did not come through Cloudflare. The login page is
+still shown, unless ADMIN_DEV_SKIP_LOGIN=true is also set (then ADMIN_DEV_USER is signed in as is). On any
+other host neither is ever used (`serve` refuses to start with them).
 """
 from __future__ import annotations
 
@@ -52,6 +54,7 @@ class AdminSettings:
     admins: frozenset[str] = field(default_factory=frozenset)   # ADMIN_EMAILS: admins while the users table is empty
     dev_user: str = ""
     bind_host: str = "127.0.0.1"
+    dev_skip_login: bool = False
 
     @property
     def configured(self) -> bool:
@@ -61,15 +64,24 @@ class AdminSettings:
     def dev_bypass(self) -> bool:
         return bool(self.dev_user) and self.bind_host == "127.0.0.1"
 
+    @property
+    def skip_login(self) -> bool:
+        return self.dev_bypass and self.dev_skip_login
+
+    def local_dev(self, headers: dict[str, str], client_host: str | None) -> bool:
+        """A request from this computer, not through Cloudflare, while ADMIN_DEV_USER is on (127.0.0.1 only)."""
+        return self.dev_bypass and client_host in LOOPBACK and not any(h in headers for h in CLOUDFLARE_HEADERS)
+
     def __repr__(self) -> str:
         return (f"AdminSettings(team={self.team!r}, aud={'set' if self.aud else ''!r}, admins={len(self.admins)}, "
-                f"dev_user={self.dev_user!r}, bind_host={self.bind_host!r})")
+                f"dev_user={self.dev_user!r}, bind_host={self.bind_host!r}, dev_skip_login={self.dev_skip_login})")
 
 
 def admin_settings(env: dict, bind_host: str = "127.0.0.1") -> AdminSettings:
     admins = frozenset(a.strip().lower() for a in (env.get("ADMIN_EMAILS") or "").split(",") if a.strip())
     return AdminSettings(team=team_url(env.get("CF_ACCESS_TEAM_DOMAIN", "")), aud=(env.get("CF_ACCESS_AUD") or "").strip(),
-                         admins=admins, dev_user=(env.get("ADMIN_DEV_USER") or "").strip(), bind_host=bind_host)
+                         admins=admins, dev_user=(env.get("ADMIN_DEV_USER") or "").strip(), bind_host=bind_host,
+                         dev_skip_login=(env.get("ADMIN_DEV_SKIP_LOGIN") or "").strip().lower() in ("1", "true", "yes"))
 
 
 class Certs:
@@ -129,13 +141,16 @@ def verify_token(token: str, s: AdminSettings, certs: Certs) -> str:
     return email
 
 
-def identify(headers: dict[str, str], client_host: str | None, s: AdminSettings, certs: Certs | None) -> str:
-    """The signed-in person's email (or the dev user), or AuthError. headers: lower-case names."""
-    via_cloudflare = any(h in headers for h in CLOUDFLARE_HEADERS)
-    if s.dev_bypass and client_host in LOOPBACK and not via_cloudflare:
+def identify(headers: dict[str, str], client_host: str | None, s: AdminSettings, certs: Certs | None) -> str | None:
+    """The Cloudflare layer. Returns the dev user for a local development request, the verified email when
+    Cloudflare Access is set up, or None when there is no Cloudflare layer (the password sign-in still
+    applies). AuthError when Access is set up and the token is missing or bad. headers: lower-case names."""
+    if s.local_dev(headers, client_host):
         return s.dev_user
-    if not s.configured or certs is None:
-        raise AuthError("Admin sign-in isn't set up yet (CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD).", 503)
+    if not s.configured:
+        return None
+    if certs is None:
+        raise AuthError("Sign-in can't be checked right now. Please try again in a minute.", 503)
     return verify_token(headers.get(JWT_HEADER, ""), s, certs)
 
 

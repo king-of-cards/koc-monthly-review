@@ -139,16 +139,17 @@ Later the admin page will have **Sync** and **Approve** buttons that call these 
 
 ## Managing users
 
-Who may use the admin page and see the reports is kept in the history database. Everyone signs in
-through Cloudflare Access with a one-time code sent to their email: there are no passwords.
+Who may use the admin page and see the reports is kept in the history database. Admins and reviewers
+log in to the admin page with their **email and a password** (only a scrambled "hash" of it is stored).
+The report website stays on Cloudflare Access (a one-time code by email).
 
 | Role | Can |
 |---|---|
 | **Admin** | everything: sync, review drafts, approve, reopen, and add or change people (Users page) |
 | **Reviewer** | sync and review drafts; not approve, reopen or change people |
-| **Viewer** | see the published reports only (no admin page) |
+| **Viewer** | see the published reports only (no admin page, so no password) |
 
-Anyone not on the list, or switched off, gets "You don't have access. Ask an admin to add you."
+Anyone else gets "That email and password don't match" on the login page.
 
 **The first admin** (once, on the server):
 
@@ -156,18 +157,50 @@ Anyone not on the list, or switched off, gets "You don't have access. Ask an adm
 python -m koc_review users create-admin --email asha@kingofcards.in --name "Asha"
 ```
 
-It only works while there is no active admin. Until then, the emails in `ADMIN_EMAILS` (if set) count as
-admins; once anyone is on the list, only the list decides. On the Users page, the first person added
-must be an admin.
+It asks for the password twice (hidden). With `--temporary` (or with no terminal) it prints a one-time
+temporary password instead, which must be changed at the first login. It only works while there is no
+active admin.
 
-**Add someone**: admin page → **Users** → Add someone (email, name, role).
-**Change a role**: pick the new role next to the person → Change.
-**Remove someone**: **Switch off**. Nobody is ever deleted, so their history stays; **Switch back on**
-undoes it. The only active admin can't be switched off or made a reviewer or viewer: make someone else an
-admin first.
+**Passwords**: at least 10 characters, not the email address, and nothing common like "password123". A
+few unrelated words together work well ("tall green lantern 42").
 
-Every change is recorded (who, what, which person, when) in the `user_audit` table, and the last 15 are
-listed under "Recent changes". Each person's last visit to the admin page is shown.
+**Add someone**: admin page → **Users** → Add someone (email, name, role). Admins and reviewers get a
+**temporary password**, shown once with a Copy button: give it to them in person or by phone, not by
+email. When they log in with it, they must choose their own password before anything else.
+**Change a role**: pick the new role next to the person → Change (a viewer made reviewer or admin gets a
+temporary password).
+**Reset a password**: **Reset password** next to the person: a new temporary password, shown once. It
+logs them out everywhere and unlocks the account.
+**Remove someone**: **Switch off**. They are logged out at once. Nobody is ever deleted, so their history
+stays; **Switch back on** undoes it. The only active admin can't be switched off or made a reviewer or
+viewer: make someone else an admin first.
+
+**Change your own password**: **Change password** in the header. You stay logged in there and are logged
+out everywhere else.
+
+**Forgot password**: the login page's "Forgot your password?" emails a link that works for 30 minutes,
+once (needs `SMTP_*`, `MAIL_FROM` and an `https://` `ADMIN_URL`). The page gives the same answer whether
+or not the email is on the list. Without email set up it says "Ask an admin to reset your password."
+
+**Locked out**: 5 wrong passwords in a row lock the account for 15 minutes ("Too many attempts. Try again
+in 15 minutes."). Wait, or ask an admin to **Reset password** (unlocks at once). The page shows "locked
+until …" next to the person. Too many tries from one connection (30 in 15 minutes) are refused the same
+way.
+
+**Logged out by itself**: after 8 hours without using the page, and whenever the password changes.
+
+**Emergency** (nobody can log in, or the only admin forgot their password), on the server:
+
+```bash
+python -m koc_review users set-password --email asha@kingofcards.in     # asks for a new one
+python -m koc_review users set-password --email asha@kingofcards.in --temporary
+```
+
+It works for admins and reviewers, unlocks the account and logs them out everywhere.
+
+Every change is recorded in the `user_audit` table (who, what, which person, when): people added,
+roles changed, switched off and on, logins, failed logins, lockouts, password changes and resets. The last
+15 are listed under "Recent changes". Each person's last visit to the admin page is shown.
 
 **Cloudflare Access** is updated by itself after each change (report website: every active user; admin
 page: admins and reviewers; docs/DEPLOY.md section 15). If the page says "Cloudflare not connected",
