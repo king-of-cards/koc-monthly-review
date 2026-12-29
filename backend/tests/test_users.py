@@ -33,8 +33,10 @@ def team(db):
 
 
 # ---------- the table ----------
-def test_no_password_column_anywhere():
-    assert not [(t, c) for t, cols in TABLES.items() for c, _ in cols if re.search(r"pass|pin|secret|hash", c)]
+def test_only_hashes_are_stored_never_a_password_or_token():
+    found = [(t, c) for t, cols in TABLES.items() for c, _ in cols if re.search(r"pass|pin|secret|hash|token", c)]
+    assert found == [("users", "password_hash"), ("users", "must_change_password"), ("users", "password_changed_at"),
+                     ("sessions", "token_hash"), ("password_resets", "token_hash")]
 
 
 def test_create_admin_works_only_while_there_is_no_active_admin(db):
@@ -129,7 +131,8 @@ def as_user(tmp_path, dbpath, monkeypatch):
 
     def make(email, env=None, session=None):
         fake = Fake()
-        app = appmod.create_app({"ADMIN_DEV_USER": email, **(env or {})}, out_dir=tmp_path, runners=fake.runners(),
+        app = appmod.create_app({"ADMIN_DEV_USER": email, "ADMIN_DEV_SKIP_LOGIN": "true", **(env or {})}, out_dir=tmp_path,
+                                runners=fake.runners(),
                                 db_opener=lambda: open_database({}, sqlite_path=dbpath), access_session=session)
         c = TestClient(app, client=("127.0.0.1", 5000), base_url="http://testserver")
         c.fake, c.st = fake, app.state.admin
@@ -228,7 +231,8 @@ def test_users_page_adds_changes_and_switches_people_off_with_audit(db, as_user)
     post(c, "/users/active", csrf=tok, email=VIEW, active="no")
     page = text(c.get("/users"))
     assert "Vimala is switched off" in page and "switched off" in page
-    assert [a["action"] for a in U.audit_rows(db)] == ["added", "added", "added", "role changed", "deactivated"]
+    assert [a["action"] for a in U.audit_rows(db)] == ["added", "added", "password reset", "added", "role changed",
+                                                       "password reset", "deactivated"]
     assert all(a["by_email"] == ADMIN for a in U.audit_rows(db)[1:])
     post(c, "/users/active", csrf=tok, email=VIEW, active="yes")
     assert U.get_user(db, VIEW)["active"]

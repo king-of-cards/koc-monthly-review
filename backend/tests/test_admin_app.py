@@ -115,16 +115,16 @@ DEV = AdminSettings(dev_user="dev@example.com", bind_host="127.0.0.1")
 
 def test_dev_bypass_works_only_on_127_0_0_1_for_local_requests():
     assert identify({}, "127.0.0.1", DEV, None) == "dev@example.com"
-    for client in ("10.0.0.5", "203.0.113.9", None):
-        with pytest.raises(AuthError):
-            identify({}, client, DEV, None)
+    for client in ("10.0.0.5", "203.0.113.9", None):                # not local: no dev user (no Cloudflare layer here)
+        assert identify({}, client, DEV, None) is None
     for h in ("cf-access-jwt-assertion", "cf-connecting-ip", "cf-ray"):  # came through Cloudflare
-        with pytest.raises(AuthError):
-            identify({h: "x"}, "127.0.0.1", DEV, None)
-    on_any = AdminSettings(dev_user="dev@example.com", bind_host="0.0.0.0")
-    assert not on_any.dev_bypass
-    with pytest.raises(AuthError):
-        identify({}, "127.0.0.1", on_any, None)
+        assert identify({h: "x"}, "127.0.0.1", DEV, None) is None
+    cf_dev = AdminSettings(team=TEAM, aud=AUD, dev_user="dev@example.com", bind_host="127.0.0.1")
+    with pytest.raises(AuthError):                                   # via Cloudflare: its token is checked
+        identify({"cf-ray": "x"}, "127.0.0.1", cf_dev, None)
+    on_any = AdminSettings(dev_user="dev@example.com", bind_host="0.0.0.0", dev_skip_login=True)
+    assert not on_any.dev_bypass and not on_any.skip_login
+    assert identify({}, "127.0.0.1", on_any, None) is None
 
 
 def test_serve_refuses_the_dev_user_on_another_host(monkeypatch, capsys):
@@ -175,7 +175,8 @@ def client(tmp_path, monkeypatch):
 
     def make(env=None, fake=None, client_host="127.0.0.1", certs=None, access_session=None):
         fake = fake or Fake()
-        app = appmod.create_app({"ADMIN_DEV_USER": "dev@example.com"} if env is None else env, out_dir=tmp_path,
+        app = appmod.create_app({"ADMIN_DEV_USER": "dev@example.com", "ADMIN_DEV_SKIP_LOGIN": "true"} if env is None
+                                else env, out_dir=tmp_path,
                                 runners=fake.runners(), certs=certs, access_session=access_session,
                                 db_opener=lambda: open_database({}, sqlite_path=tmp_path / "history" / "koc_review.db"))
         c = TestClient(app, client=(client_host, 5000), base_url="http://testserver")
@@ -203,17 +204,17 @@ def post(c, path, **data):
 
 
 def test_home_needs_sign_in_and_has_security_headers(client, key, certs):
-    c = client(env={})
-    r = c.get("/")
-    assert r.status_code == 503 and "set up yet" in r.text
-    c = client(env={"CF_ACCESS_TEAM_DOMAIN": TEAM, "CF_ACCESS_AUD": AUD, "ADMIN_EMAILS": ADMIN}, certs=certs,
-               client_host="10.1.2.3")
-    assert c.get("/").status_code == 401
-    r = c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key)})
-    assert r.status_code == 200 and ADMIN in r.text
+    c = client(env={})                                                  # no Cloudflare: the login page
+    r = c.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+    c = client(env={"CF_ACCESS_TEAM_DOMAIN": TEAM, "CF_ACCESS_AUD": AUD}, certs=certs, client_host="10.1.2.3")
+    assert c.get("/login").status_code == 401                          # Cloudflare first: no token, no login page
+    r = c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key)}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"   # then the password
+    r = c.get("/login", headers={"Cf-Access-Jwt-Assertion": token(key)})
+    assert r.status_code == 200 and "Log in" in r.text
     assert r.headers["cache-control"] == "no-store" and r.headers["x-frame-options"] == "SAMEORIGIN"
-    r = c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key, email="x@example.com")})
-    assert r.status_code == 403 and "Ask an admin to add you" in r.text.replace("&#x27;", "'")
+    assert "frame-ancestors 'self'" in r.headers["content-security-policy"] and r.headers["referrer-policy"] == "no-referrer"
 
 
 def test_post_needs_the_csrf_token_and_the_same_site(client):
@@ -393,7 +394,7 @@ def test_pages_never_show_the_token_or_the_aud_tag(client, key, certs):
     c = client(env={"CF_ACCESS_TEAM_DOMAIN": TEAM, "CF_ACCESS_AUD": AUD, "ADMIN_EMAILS": ADMIN}, certs=certs,
                client_host="10.1.2.3")
     t = token(key)
-    for path in ("/", "/help"):
+    for path in ("/login", "/forgot"):
         r = c.get(path, headers={"Cf-Access-Jwt-Assertion": t})
         assert r.status_code == 200 and AUD not in r.text and t not in r.text
     bad = c.get("/", headers={"Cf-Access-Jwt-Assertion": t + "x"})

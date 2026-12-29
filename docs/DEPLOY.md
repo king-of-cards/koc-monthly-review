@@ -375,23 +375,37 @@ code as the command line (`run`, `approve`, reopen), one job at a time (shared w
 lock), and show the progress live. Managers keep using the report website (section 12); the admin app
 is separate, for admins and reviewers only (roles: docs/OPERATIONS.md "Managing users").
 
-**Sign-in.** The app never faces the internet directly. It listens on `127.0.0.1:8085` and is reached
-through a **Cloudflare Tunnel**, protected by **Cloudflare Access**. Access signs every request it lets
-through; the app checks that signature on every request (the team's public keys, the audience, the
-expiry). What the person may do is their role in the `users` table (admin or reviewer; viewers and
-anyone not on the list get "You don't have access"). That email is recorded as who synced, approved or
-reopened. Set in `.env`:
+**Sign-in.** Every page needs an **email + password** login (admins and reviewers; docs/OPERATIONS.md
+"Managing users"). The app never faces the internet directly: it listens on `127.0.0.1:8085` and is
+reached through a **Cloudflare Tunnel**. When `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` are set,
+**Cloudflare Access** is an extra layer in front: Access signs every request it lets through, and the app
+checks that signature on every request (the team's public keys, the audience, the expiry) before the
+login page even shows. Both must pass. What the person may do is their role in the `users` table. The
+signed-in email is recorded as who synced, approved or reopened.
+
+**HTTPS is required.** The login cookie is `Secure` (also HttpOnly, SameSite=Lax, 8 hours, sliding
+while in use), so browsers only send it over HTTPS. The Cloudflare Tunnel hostname is HTTPS already. Never
+open the app over plain `http://` from another computer: logging in will seem to work and then bounce
+back to the login page. (`http://127.0.0.1` / `http://localhost` on the server itself is fine for
+testing: browsers treat it as secure.) Password reset links are only emailed when `ADMIN_URL` starts with
+`https://`.
+
+Set in `.env`:
 
 | Key | Value |
 |---|---|
 | `CF_ACCESS_TEAM_DOMAIN` | your Zero Trust team domain, e.g. `kingofcards.cloudflareaccess.com` |
 | `CF_ACCESS_AUD` | the Access application's **Application Audience (AUD) Tag** (step 4 below) |
-| `ADMIN_EMAILS` | optional: admins only while the `users` table is empty (a new install). Better: `python -m koc_review users create-admin` |
-| `ADMIN_URL` | the admin app's address, linked in the daily sync email |
+| `ADMIN_URL` | the admin app's `https://` address: linked in the daily sync email and in password reset emails |
+| `SMTP_*`, `MAIL_FROM` | (section 5) also send the "forgot password" links; without them the page says "Ask an admin" |
 
-`ADMIN_DEV_USER` is for local development only: with `serve --host 127.0.0.1` it skips the sign-in for
-requests from the same computer that did not come through Cloudflare. **Never set it on a server**;
-`serve` refuses to start with it on any other address.
+The first admin is made on the server: `python -m koc_review users create-admin --email … --name "…"`
+(docs/OPERATIONS.md).
+
+`ADMIN_DEV_USER` and `ADMIN_DEV_SKIP_LOGIN` are for local development only. With `serve --host 127.0.0.1`,
+`ADMIN_DEV_USER` skips the Cloudflare check for requests from the same computer that did not come through
+Cloudflare; the login page still applies unless `ADMIN_DEV_SKIP_LOGIN=true` is also set. **Never set
+either on a server**; `serve` refuses to start with them on any other address.
 
 ### Option A: AWS EC2 (recommended)
 
@@ -430,7 +444,8 @@ requests from the same computer that did not come through Cloudflare. **Never se
      command it shows on the server (`sudo cloudflared service install <token>`).
    - In the tunnel, add a **public hostname**: `admin-reports.<your domain>` (or a hostname Cloudflare
      provides) → service `http://localhost:8085`.
-   - Access → Applications → **Add an application** → Self-hosted, the same hostname. Policy: **Allow**,
+   - (Recommended, an extra layer in front of the password login) Access → Applications → **Add an
+     application** → Self-hosted, the same hostname. Policy: **Allow**,
      include **Emails** = the admins only. Copy its **Application Audience (AUD) Tag** into
      `CF_ACCESS_AUD`, and the team domain into `CF_ACCESS_TEAM_DOMAIN`; then
      `sudo systemctl restart koc-admin`.

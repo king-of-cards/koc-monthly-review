@@ -14,6 +14,7 @@ dependencies = [
   "fastapi>=0.115",            # the admin app (pure Python, except pydantic-core: already installed and allowed)
   "uvicorn>=0.30",             # its web server (pure Python: plain uvicorn, not uvicorn[standard])
   "PyJWT[crypto]>=2.8",        # Cloudflare Access sign-in (cryptography: already needed by msal)
+  "argon2-cffi>=23",           # admin page password hashes (argon2id; loads under Windows App Control)
 ]
 
 [project.optional-dependencies]

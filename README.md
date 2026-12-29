@@ -258,6 +258,7 @@ for a full example.
 - [x] Deployment + operations docs (daily schedule-tick at 09:00 IST, Windows Task Scheduler)
 - [x] Admin page (`serve`): Sync / Review draft / Approve & publish / Reopen, behind Cloudflare Access
 - [x] Users and roles (admin / reviewer / viewer) in the database, kept in step with Cloudflare Access
+- [x] Admin page login: email + password (argon2id), lockout, temporary passwords, reset links
 - [x] ✓ Matches Power BI / ⚠ Not confirmed badges (independent confirmation only; `checks add` saves hand readings), how-counted tooltips, numbers-to-confirm xlsx, data coverage, month so far
 - [ ] KPIs still "to confirm" (e.g. Card text awaiting approval) checked against Power BI
 - [ ] Server set up, SMTP + recipients in `.env`, AI provider chosen (see docs/DEPLOY.md)

@@ -5,9 +5,10 @@ Roles
   reviewer  sync and review drafts (no approve, reopen or users)
   viewer    no admin page: sees the published reports only (Cloudflare Access on the report website)
 
-Sign-in is Cloudflare Access (a one-time PIN by email): no passwords are ever stored here.
-While the users table is empty, the emails in ADMIN_EMAILS count as admins (a fallback for a new
-install); once any user exists, only the table decides. The first admin is made from the terminal:
+The admin page needs an email + password sign-in (admin/login.py; only argon2id hashes are stored).
+The report website stays on Cloudflare Access. While the users table is empty, the emails in ADMIN_EMAILS
+count as admins (only useful for local development without login); once any user exists, only the table
+decides. The first admin is made from the terminal:
 `python -m koc_review users create-admin --email ... --name ...`.
 
 Every change keeps at least one active admin, and is written to user_audit (who, what, which user, when).
@@ -179,6 +180,8 @@ def set_role(db: Any, email: str, role: str, by: str) -> dict:
         if r != "admin":
             _keeps_an_admin(db, u, by)
         db.execute("UPDATE users SET role = ?, updated_by = ?, updated_at = ? WHERE email = ?", (r, by, now(), u["email"]))
+        if r == "viewer":                               # no admin page any more: sign them out
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (u["id"],))
         _audit(db, by, u["email"], "role changed", f"{u['role']} → {r}")
     return get_user(db, u["email"])
 
@@ -192,6 +195,8 @@ def set_active(db: Any, email: str, active: bool, by: str) -> dict:
             _keeps_an_admin(db, u, by)
         db.execute("UPDATE users SET active = ?, updated_by = ?, updated_at = ? WHERE email = ?",
                    (1 if active else 0, by, now(), u["email"]))
+        if not active:                                  # signed out everywhere at once
+            db.execute("DELETE FROM sessions WHERE user_id = ?", (u["id"],))
         _audit(db, by, u["email"], "reactivated" if active else "deactivated", u["role"])
     return get_user(db, u["email"])
 

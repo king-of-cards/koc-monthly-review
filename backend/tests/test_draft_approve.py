@@ -349,7 +349,7 @@ def test_migration_to_v5_approves_months_already_published_and_drafts_the_rest(t
                                "finished_at": "2026-12-01T00:05:00+00:00", "status": "ok"})
         db.insert("reports", {"run_id": 1, "month": "2026-10", "dashboard_url": "u", "pdf_url": "p",
                               "published_at": "2026-12-02T00:00:00+00:00"})
-    assert db.version() == 4 and DB.migrate(db) and db.version() == 8
+    assert db.version() == 4 and DB.migrate(db) and db.version() == 9
     oct_, nov = H.month_state("2026-10", db), H.month_state("2026-11", db)
     assert (oct_["status"], oct_["approved_run_id"], oct_["approved_by"]) == ("approved", 1, "before approvals")
     assert (nov["status"], nov["run_id"], nov["approved_run_id"]) == ("draft", 2, None)
