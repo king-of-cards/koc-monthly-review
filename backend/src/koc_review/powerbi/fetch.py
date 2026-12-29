@@ -1004,13 +1004,50 @@ def reading_now(r: dict, k: dict, months: list[str]) -> float | None:
     return vals[i] if i is not None and i < len(vals) else None
 
 
+READING_PCT = 5              # a hand reading keeps ✓ while today's value is within 5% of it
+READING_POINTS = 0.05        # a percentage: within 5 points
+READING_SMALL = 20           # a count under 20: within ±1
+
+
+def reading_gap(read: float, fmt: str, tol_pct: float = 0) -> float:
+    """How far today's value may be from a hand reading and keep ✓: 5 points for a percentage, ±1 for a
+    count under 20, else 5% (or the reading's own tolerance_pct, if larger)."""
+    if fmt == "percent":
+        return max(READING_POINTS, abs(read) * tol_pct / 100)
+    if fmt == "number" and abs(read) < READING_SMALL:
+        return 1.0
+    return abs(read) * max(READING_PCT, tol_pct) / 100
+
+
 def reading_state(r: dict, k: dict, months: list[str]) -> tuple[str, float | None]:
     """('agrees' | 'differs' | 'unknown', today's value): a reading counts only while today's value for its
-    period is within the usual tolerance of it (±1 for counts or ±0.5%, or the reading's own tolerance_pct)."""
+    period is within reading_gap of it."""
     now = reading_now(r, k, months)
     if now is None:
         return "unknown", None
-    return ("agrees" if _good(compare(now, r["value"], k["format"], r.get("tolerance_pct") or 0)) else "differs"), now
+    ok = abs(now - r["value"]) <= reading_gap(r["value"], k["format"], r.get("tolerance_pct") or 0) + 1e-9
+    return ("agrees" if ok else "differs"), now
+
+
+def reading_vs_text(r: dict, k: dict, now: float | None) -> str:
+    """verify.md: today's value against the reading, with the allowed gap."""
+    if now is None:
+        return "not fetched this run"
+    gap = reading_gap(r["value"], k["format"], r.get("tolerance_pct") or 0)
+    lim = (f"{gap * 100:g} points" if k["format"] == "percent" else "±1" if gap == 1.0 and k["format"] == "number"
+           else f"{max(READING_PCT, r.get('tolerance_pct') or 0):g}%")
+    diff = now - r["value"]
+    d_txt = f"{diff * 100:+.2f} points" if k["format"] == "percent" else f"{diff:+,.4g}"
+    if abs(diff) <= gap + 1e-9:
+        return "match" if abs(diff) < 1e-9 else f"within {lim} (now − read = {d_txt})"
+    return f"**⚠ Needs re-check** (now − read = {d_txt}; over {lim})"
+
+
+def stale_text(r: dict, k: dict, report_month: str) -> str:
+    """The query changed since the reading."""
+    per = "" if r["period"] == report_month else f" for {period_label(r['period'])}"
+    return (f"Needs re-check: Power BI showed {fmt_value(r['value'], k['format'])}{per} when read on "
+            f"{read_on_label(r.get('read_on'))}, but how we count this number has changed since")
 
 
 def recheck_text(r: dict, k: dict, now: float, report_month: str) -> str:
@@ -1035,9 +1072,7 @@ def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> 
         d, k = hit
         same = bool(k.get("query_sha")) and r.get("query_sha") == k.get("query_sha")
         now = reading_now(r, k, result["months"])
-        vs = compare(now, r["value"], k["format"], r.get("tolerance_pct") or 0) if now is not None else "not fetched this run"
-        if same and now is not None and not _good(vs):
-            vs = f"**⚠ Needs re-check** ({vs})"
+        vs = reading_vs_text(r, k, now)
         rows.append(f"| {_cell(d['report'])} | {_cell(k['name'])} | {period_label(r['period'])} | "
                     f"{fmt_value(r['value'], k['format'])} | {_cell(r.get('source') or '')} | {r.get('read_on') or ''} | "
                     f"{'same' if same else '**changed: read it again**'} | "
@@ -1047,8 +1082,8 @@ def hand_readings_markdown(result: dict, readings: list[dict] | None = None) -> 
     return ["", "## Hand readings (independent confirmation)", "",
             "Numbers a person read off the report, saved with `python -m koc_review checks add`. A reading gives ✓ while "
             "the number's query is the same as when it was read and today's value for that period (\"Now\") is within "
-            "±1 (counts) or ±0.5% of it (or the reading's own tolerance). Outside that the number shows ⚠ Needs re-check: "
-            "the data changed since the reading, or the reading was wrong; read it again.", "",
+            "5% of it (5 points for a percentage, ±1 for a count under 20). Outside that, or when the query changed, "
+            "the number shows ⚠ Needs re-check: read it again.", "",
             "| Report | Number | Period | Read | Where | Read on | Query | Now | Now vs read |",
             "|---|---|---|---:|---|---|---|---:|---|"] + rows
 
@@ -1252,19 +1287,28 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
             mine_r = [r for r in readings if r.get("kpi") == key and r.get("dept", d["name"]) == d["name"]]
             same_q = [r for r in mine_r if k.get("query_sha") and r.get("query_sha") == k["query_sha"]]
             latest: dict[str, dict] = {}          # the newest reading of each period decides
-            for r in same_q:
+            for r in mine_r:
                 if r["period"] not in latest or (r.get("read_on") or "") >= (latest[r["period"]].get("read_on") or ""):
                     latest[r["period"]] = r
-            fresh, recheck = [], None
+            fresh, recheck, shown = [], None, None
             for r in latest.values():
-                state, now = reading_state(r, k, result["months"])
-                if state == "agrees":
-                    fresh.append(r)
-                elif state == "differs" and (recheck is None or r["period"] == month):
-                    recheck = recheck_text(r, k, now, month)
+                if r not in same_q:
+                    text = stale_text(r, k, month)
+                else:
+                    state, now = reading_state(r, k, result["months"])
+                    if state == "agrees":
+                        fresh.append(r)
+                    text = recheck_text(r, k, now, month) if state == "differs" else None
+                if text and (recheck is None or r["period"] == month):
+                    recheck = text
+                if r["period"] == month or shown is None:
+                    shown = r                         # the reading "How is this counted?" names
             v = None if k.get("error") or not k.get("values") else k["values"][-1]
             ok = v is not None and not k.get("confirm") and not k.get("unavailable") and not bad and not recheck
             raw[key] = {"k": k, "v": v, "good": good, "bad": bad, "tech": tech, "fresh": fresh, "recheck": recheck,
+                        "reading": shown and {"value": fmt_value(shown["value"], k["format"]),
+                                              "on": read_on_label(shown.get("read_on")),
+                                              "period": period_label(shown["period"])},
                         "stale": [r for r in mine_r if r not in same_q], "ok": ok,
                         "checked": ok and bool(fresh or good)}
         by_key = {key: x["k"] for key, x in raw.items()}
@@ -1274,8 +1318,6 @@ def check_status(result: dict, readings: list[dict] | None = None) -> dict[tuple
             k = x["k"]
             if x["fresh"]:
                 r = next((r for r in x["fresh"] if r["period"] == month), x["fresh"][-1])
-                x["reading"] = {"value": fmt_value(r["value"], k["format"]), "on": read_on_label(r.get("read_on")),
-                                "period": period_label(r["period"])}
                 x["basis"] = (f"hand reading on the Power BI report ({r.get('source') or 'report'}, read "
                               f"{r.get('read_on') or 'earlier'}): {fmt_value(r['value'], k['format'])} for {period_label(r['period'])}")
             else:

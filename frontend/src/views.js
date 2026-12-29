@@ -147,9 +147,11 @@ export function howDetails(k, M, d) {
   const basis = /^hand reading/.test(k.basis || "")
     ? (rd ? `someone read ${rd.value} for ${rd.period} off the Power BI report on ${rd.on}` : "someone read the number off the Power BI report")
     : k.basis;
-  const st = k.checked ? `Checked: ${basis || "matches the Power BI report"}.`
+  const byHand = /^hand reading/.test(k.basis || "");
+  const read = rd && !byHand && !k.recheck ? ` Hand reading: Power BI showed ${rd.value} for ${rd.period} when read on ${rd.on}.` : "";
+  const st = (k.checked ? `Checked: ${basis || "matches the Power BI report"}.`
     : k.recheck ? `${k.recheck}. Someone needs to read it off the Power BI report again.`
-    : `Not yet confirmed: ${k.why || "nothing independent to compare with yet"}. ${confirmTip(k)}`;
+    : `Not yet confirmed: ${k.why || "nothing independent to compare with yet"}. ${confirmTip(k)}`) + read;
   return `<details class="how"><summary>How is this counted?</summary><div class="how-b">
     <p>${esc(how)}</p>
     <p><b>Period:</b> ${esc(M.label)}</p>

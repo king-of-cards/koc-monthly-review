@@ -208,7 +208,7 @@ def reading_list_markdown(data: dict, config: Config, readings: list[dict] | Non
     rech = [it for it in read if it.get("recheck")]
     if rech:
         out += ["## ⚠ Needs re-check", "",
-                "A saved reading that today's number no longer matches (outside ±1 for counts or ±0.5%). Read these "
+                "A saved reading that today's number no longer matches (more than 5% away, 5 points for a percentage, ±1 for a count under 20), or one whose query changed since. Read these "
                 "first; each is also listed under its report below.", ""]
         out += [f"- {it['report']} / {it['name']} (`{it['key']}`): {it['recheck']}" for it in rech] + [""]
     reports: dict[str, dict[str, list[dict]]] = {}
