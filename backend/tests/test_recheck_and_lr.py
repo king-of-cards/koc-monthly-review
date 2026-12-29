@@ -1,7 +1,9 @@
-"""A hand reading gives ✓ only while today's value is within the usual tolerance of it; otherwise the card,
+"""A hand reading keeps ✓ while its query is unchanged and today's value is within 5% of it (5 points for a
+percentage, ±1 for a count under 20); otherwise the card,
 verify.md and the reading list say "⚠ Needs re-check: Power BI showed X when read on <date>, now Y". And the
 Logistics Data to fix line lists only returns whose LR number is blank or in no MASTER row at all."""
 import copy
+import html as H
 
 import pytest
 
@@ -37,25 +39,49 @@ def test_a_reading_within_tolerance_gives_the_tick():
     st = check_status(result([k("orders", [500, 541])], readings=[reading("orders", 541)]))[("Shop", "orders")]
     assert st["checked"] and st["recheck"] is None
     assert st["reading"] == {"value": "541", "on": "24 Dec 2026", "period": "Nov 2026"}
-    near = check_status(result([k("orders", [500, 541])], readings=[reading("orders", 540)]))   # counts: ±1
+    near = check_status(result([k("orders", [500, 541])], readings=[reading("orders", 516)]))   # 541 is 4.8% over
     assert near[("Shop", "orders")]["checked"]
-    pct = check_status(result([k("sales", [1, 100_400], "currency")], readings=[reading("sales", 100_000)]))
-    assert pct[("Shop", "sales")]["checked"]                                                  # ±0.5%
+    pct = check_status(result([k("sales", [1, 105_000], "currency")], readings=[reading("sales", 100_000)]))
+    assert pct[("Shop", "sales")]["checked"]                                                  # exactly 5%
+    pts = check_status(result([k("leaving", [0.1, 0.069], "percent")], readings=[reading("leaving", 0.0814)]))
+    assert pts[("Shop", "leaving")]["checked"]                                                # 1.2 points
 
 
 def test_a_reading_outside_tolerance_needs_a_re_check():
-    st = check_status(result([k("orders", [500, 541])], readings=[reading("orders", 538)]))[("Shop", "orders")]
-    assert not st["checked"]
-    assert st["recheck"] == st["why"] == "Needs re-check: Power BI showed 538 when read on 24 Dec 2026, now 541"
-    r = reading("leaving", 0.0814) | {"read_on": "2026-12"}
+    st = check_status(result([k("orders", [500, 541])], readings=[reading("orders", 515)]))[("Shop", "orders")]
+    assert not st["checked"]                                                                  # 5.05% over
+    assert st["recheck"] == st["why"] == "Needs re-check: Power BI showed 515 when read on 24 Dec 2026, now 541"
+    r = reading("leaving", 0.131) | {"read_on": "2026-12"}                                   # 6.2 points
     st = check_status(result([k("leaving", [0.093, 0.069], "percent")], readings=[r]))[("Shop", "leaving")]
-    assert st["recheck"] == "Needs re-check: Power BI showed 8.1% when read on Dec 2026, now 6.9%"
-    own_tol = reading("orders", 538) | {"tolerance_pct": 1}                                  # the reading's own
+    assert st["recheck"] == "Needs re-check: Power BI showed 13.1% when read on Dec 2026, now 6.9%"
+    assert check_status(result([k("leaving", [0.093, 0.069], "percent")], readings=[r | {"value": 0.119}])
+                        )[("Shop", "leaving")]["checked"]                                     # 5.0 points
+    own_tol = reading("orders", 500) | {"tolerance_pct": 10}                                 # the reading's own
     assert check_status(result([k("orders", [500, 541])], readings=[own_tol]))[("Shop", "orders")]["checked"]
 
 
+def test_a_count_under_20_allows_one():
+    def st(read, now):
+        return check_status(result([k("joiners", [5, now])], readings=[reading("joiners", read)]))[("Shop", "joiners")]
+    assert st(8, 9)["checked"] and st(8, 7)["checked"]
+    assert st(8, 10)["recheck"] == "Needs re-check: Power BI showed 8 when read on 24 Dec 2026, now 10"
+    assert st(19, 20)["checked"] and not st(19, 21)["checked"]
+    assert st(20, 21)["checked"] and not st(20, 22)["checked"]                 # from 20: 5%
+
+
+def test_a_changed_query_needs_a_re_check_and_names_the_reading():
+    r = reading("orders", 541) | {"query_sha": "000000000000"}
+    st = check_status(result([k("orders", [500, 541])], readings=[r]))[("Shop", "orders")]
+    assert not st["checked"]
+    assert st["recheck"] == ("Needs re-check: Power BI showed 541 when read on 24 Dec 2026, but how we count "
+                             "this number has changed since")
+    assert st["reading"] == {"value": "541", "on": "24 Dec 2026", "period": "Nov 2026"}
+    newer = reading("orders", 540) | {"read_on": "2026-12-28"}                 # read again: the new one decides
+    assert check_status(result([k("orders", [500, 541])], readings=[r, newer]))[("Shop", "orders")]["checked"]
+
+
 def test_the_newest_reading_of_a_period_decides():
-    old = reading("leaving", 0.0814) | {"read_on": "2026-12"}
+    old = reading("leaving", 0.131) | {"read_on": "2026-12"}
     new = reading("leaving", 0.069) | {"read_on": "2026-12-28", "source": "Main Dashboard / card"}
     st = check_status(result([k("leaving", [0.093, 0.069], "percent")], readings=[old, new]))[("Shop", "leaving")]
     assert st["checked"] and st["recheck"] is None and st["reading"]["on"] == "28 Dec 2026"
@@ -64,10 +90,10 @@ def test_the_newest_reading_of_a_period_decides():
 
 
 def test_an_earlier_period_that_moved_also_needs_a_re_check():
-    rs = [reading("orders", 541), reading("orders", 480, period="2026-10")]
+    rs = [reading("orders", 541), reading("orders", 450, period="2026-10")]
     st = check_status(result([k("orders", [500, 541])], readings=rs))[("Shop", "orders")]
     assert not st["checked"]
-    assert st["recheck"] == "Needs re-check: Power BI showed 480 for Oct 2026 when read on 24 Dec 2026, now 500"
+    assert st["recheck"] == "Needs re-check: Power BI showed 450 for Oct 2026 when read on 24 Dec 2026, now 500"
 
 
 def test_a_reading_with_no_value_today_gives_nothing():
@@ -78,9 +104,9 @@ def test_a_reading_with_no_value_today_gives_nothing():
 def test_a_ratio_of_a_number_that_needs_a_re_check_says_so():
     kpis = [k("shipped", [70, 73], hidden=True), k("returned", [1, 2], hidden=True),
             k("returned_pct", [1 / 70, 2 / 73], "percent", ratio={"numerator": ["returned"], "denominator": ["shipped"]})]
-    st = check_status(result(kpis, readings=[reading("shipped", 75), reading("returned", 2)]))
+    st = check_status(result(kpis, readings=[reading("shipped", 90), reading("returned", 2)]))
     assert st[("Shop", "returned_pct")]["recheck"] == ("Needs re-check: it is worked out from Shipped, and Power BI "
-                                                       "showed 75 when read on 24 Dec 2026, now 73")
+                                                       "showed 90 when read on 24 Dec 2026, now 73")
 
 
 def test_read_on_label():
@@ -90,11 +116,13 @@ def test_read_on_label():
 
 # ---------- where it shows ----------
 def test_verify_md_lists_re_checks():
-    md = to_verify_markdown(result([k("orders", [500, 541])], readings=[reading("orders", 538)]))
+    md = to_verify_markdown(result([k("orders", [500, 541])], readings=[reading("orders", 500)]))
     assert "### ⚠ Needs re-check" in md
-    assert "- Shop report / Orders: Needs re-check: Power BI showed 538 when read on 24 Dec 2026, now 541" in md
-    assert "| Shop report | Orders | ⚠ Needs re-check | Needs re-check: Power BI showed 538" in md
-    assert "| 541 | **⚠ Needs re-check** (MISMATCH" in md                            # the hand readings table
+    assert "- Shop report / Orders: Needs re-check: Power BI showed 500 when read on 24 Dec 2026, now 541" in md
+    assert "| Shop report | Orders | ⚠ Needs re-check | Needs re-check: Power BI showed 500" in md
+    assert "| 541 | **⚠ Needs re-check** (now − read = +41; over 5%) |" in md
+    md = to_verify_markdown(result([k("orders", [500, 541])], readings=[reading("orders", 530)]))
+    assert "| 541 | within 5% (now − read = +11) |" in md                            # the hand readings table
 
 
 def test_reading_list_puts_re_checks_first(sample):
@@ -132,6 +160,12 @@ def test_the_card_says_needs_re_check_and_how_shows_the_gap(sample, tmp_path):
     tile = html[i: html.index("</details>", i)]
     assert "✓ Matches Power BI" in tile and 'class="recheck"' not in tile
     assert "Checked: someone read 6.9% for Nov 2026 off the Power BI report on 28 Dec 2026." in tile
+    kk["basis"] = 'a second Power BI source agrees: "Recount" (6.9%)'                    # ✓ another way
+    html = render(tmp_path, d)["html"]
+    i = html.index('<span class="tn">Staff leaving %</span>')
+    tile = html[i: html.index("</details>", i)]
+    assert ('Checked: a second Power BI source agrees: "Recount" (6.9%). Hand reading: Power BI showed 6.9% '
+            "for Nov 2026 when read on 28 Dec 2026.") in H.unescape(tile)
 
 
 def test_the_saved_staff_leaving_reading_is_the_fresh_one():

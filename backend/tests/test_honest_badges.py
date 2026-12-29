@@ -77,14 +77,15 @@ def test_a_saved_reading_earns_the_tick_while_the_query_is_the_same(fetched):
     assert st[("Shop", "orders")]["basis"].startswith("hand reading on the Power BI report (Main / card, read 2026-12-24): 130")
     stale = _status(result, [_reading(result, "Orders", 130, sha="000000000000")])
     assert not stale[("Shop", "orders")]["checked"]
-    assert "the query changed since the hand reading of 2026-12-24" in stale[("Shop", "orders")]["why"]
-    result["readings"] = [_reading(result, "Orders", 128)]     # the data moved since: same query, but no ✓
+    assert stale[("Shop", "orders")]["recheck"] == ("Needs re-check: Power BI showed 130 when read on 24 Dec 2026, "
+                                                    "but how we count this number has changed since")
+    result["readings"] = [_reading(result, "Orders", 100)]     # the data moved since: same query, but no ✓
     md = to_verify_markdown(result)
     assert "## Hand readings (independent confirmation)" in md
-    assert "| Shop report | Orders | Nov 2026 | 128 | Main / card | 2026-12-24 | same | 130 | **⚠ Needs re-check** (MISMATCH" in md
+    assert "| Shop report | Orders | Nov 2026 | 100 | Main / card | 2026-12-24 | same | 130 | **⚠ Needs re-check** (now − read = +30; over 5%)" in md
     moved = check_status(result)[("Shop", "orders")]
     assert not moved["checked"]
-    assert moved["recheck"] == "Needs re-check: Power BI showed 128 when read on 24 Dec 2026, now 130"
+    assert moved["recheck"] == "Needs re-check: Power BI showed 100 when read on 24 Dec 2026, now 130"
 
 
 def test_a_different_measure_that_agrees_earns_the_tick_and_one_that_disagrees_removes_it(fetched):
