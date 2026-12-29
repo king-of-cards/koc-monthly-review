@@ -341,9 +341,31 @@ def build_failure_email(month: str, problems: list[str], settings: MailSettings,
                   f"    python -m koc_review run --month {month}", ""]
     lines += ["Problems:"] + [f"  - {p}" for p in problems or ["(none recorded)"]]
     if not failed:
-        lines += ["", "The management email was still sent; the failed reports are listed in it and on the dashboard."]
+        lines += ["", "The draft was still saved, with the failed reports listed on it. Nothing goes to management "
+                  "until the month is approved."]
     if log_file:
         lines += ["", f"Log: {log_file}"]
+    msg.set_content("\n".join(lines) + "\n")
+    return msg
+
+
+def build_draft_ready_email(month_label: str, settings: MailSettings, *, run_id: int | None, checked: list,
+                            recheck: list[str], data_to_fix: int, problems: list[str], admin_url: str = "") -> EmailMessage:
+    """The daily sync's short note to the admin: the draft is ready to review (and what to look at)."""
+    msg = EmailMessage()
+    msg["Subject"] = f"KOC Monthly Review – {month_label} – draft ready to review" + (" (with problems)" if problems else "")
+    msg["From"] = settings.sender or "koc-review@localhost"
+    msg["To"] = settings.admin or "admin@localhost"
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain="koc-review")
+    lines = [f"The daily sync made a new draft of the {month_label} report (number {run_id}).", "",
+             f"- Checked against Power BI: {checked[0]} of {checked[1]} numbers",
+             f"- Needs re-check: {len(recheck) or 'none'}"] + [f"    {x}" for x in recheck] + \
+            [f"- Data to fix: {data_to_fix} item{'s' if data_to_fix != 1 else ''}"]
+    if problems:
+        lines += ["", "Problems:"] + [f"  - {p}" for p in problems]
+    lines += ["", "Nothing has gone to management. Review the draft and approve it"
+              + (f" on the admin page: {admin_url}" if admin_url else " on the admin page.")]
     msg.set_content("\n".join(lines) + "\n")
     return msg
 

@@ -7,10 +7,16 @@ is `.venv/bin/python`; on the office PC it is `.venv\Scripts\python.exe`.
 
 Nothing is published to management until an admin approves it. Each month goes through three steps:
 
-1. **Sync** (a draft, can repeat). The job runs on the 3rd of the next month at 09:00 IST and syncs
-   the previous month (November on 3 December). It is set up with `backend/scripts/install_cron.sh`
-   (Linux) or `backend\scripts\schedule_windows.cmd` (Windows); see docs/DEPLOY.md. Run it again by
-   hand as teams fix their data:
+The **admin page** (`python -m koc_review serve`, behind Cloudflare Access; docs/DEPLOY.md section 14)
+does all three with buttons: **🔄 Sync**, **👁 Review draft**, **✅ Approve & publish** and **↩ Reopen**.
+They run the same code as the commands below, one at a time, and record your sign-in email as who did
+it. The commands still work, for the server or when the page is down.
+
+1. **Sync** (a draft, can repeat). `schedule-tick` runs every day at 09:00 IST: from the 3rd to the
+   10th it syncs the previous month (November from 3 to 10 December) unless it is already approved,
+   and emails the admin "draft ready to review" (or what failed). It is set up with
+   `backend/scripts/install_cron.sh` (Linux) or `backend\scripts\schedule_windows.cmd` (Windows); see
+   docs/DEPLOY.md. Sync by hand (or with the page's 🔄 Sync) as teams fix their data:
 
    ```bash
    python -m koc_review run --month 2026-11

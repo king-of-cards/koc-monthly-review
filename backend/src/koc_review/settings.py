@@ -12,7 +12,7 @@ from .paths import ENV_FILE
 
 
 # environment variables that override .env even when .env doesn't list them
-ENV_PREFIXES = ("POWERBI_", "MYSQL_", "CLOUDFLARE_")
+ENV_PREFIXES = ("POWERBI_", "MYSQL_", "CLOUDFLARE_", "CF_ACCESS_", "ADMIN_")
 ENV_NAMES = ("DB_BACKEND", "PUBLISH", "PUBLIC_BASE_URL", "BROWSER_PATH")
 
 

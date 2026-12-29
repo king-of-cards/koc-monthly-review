@@ -8,11 +8,12 @@ writes feedback, and emails management one interactive dashboard plus a PDF-read
 There are no targets.
 
 ```
-Power BI (8 reports, read-only) → backend (Python, cron on the 3rd, 09:00 IST) → feedback (rules / AI)
+Power BI (8 reports, read-only) → backend (Python, daily sync 3rd–10th, 09:00 IST) → feedback (rules / AI)
                                 → dashboard HTML (built from frontend/) → history (SQLite) → email
 ```
 
-- **Deploy / schedule:** [docs/DEPLOY.md](docs/DEPLOY.md) (Linux server with cron, or Windows Task Scheduler)
+- **Deploy / schedule:** [docs/DEPLOY.md](docs/DEPLOY.md) (Linux server with cron, or Windows Task Scheduler;
+  the admin page with Sync / Review / Approve buttons, behind Cloudflare Access)
 - **When something needs a person:** [docs/OPERATIONS.md](docs/OPERATIONS.md) (expired login, failed
   report, licence, new KPI)
 
@@ -254,7 +255,8 @@ for a full example.
 - [x] Store Sales insights: branches, staff, lead sources, Google listing, follow-ups, housekeeping
 - [x] Rule-based feedback; AI feedback (claude / gemini / ollama) with a number guard rail and fallback
 - [x] History (SQLite + JSON snapshots), management + admin emails, `run` command with lock and log
-- [x] Deployment + operations docs (cron on the 3rd at 09:00 IST, Windows Task Scheduler)
+- [x] Deployment + operations docs (daily schedule-tick at 09:00 IST, Windows Task Scheduler)
+- [x] Admin page (`serve`): Sync / Review draft / Approve & publish / Reopen, behind Cloudflare Access
 - [x] ✓ Matches Power BI / ⚠ Not confirmed badges (independent confirmation only; `checks add` saves hand readings), how-counted tooltips, numbers-to-confirm xlsx, data coverage, month so far
 - [ ] KPIs still "to confirm" (e.g. Card text awaiting approval) checked against Power BI
 - [ ] Server set up, SMTP + recipients in `.env`, AI provider chosen (see docs/DEPLOY.md)

@@ -147,40 +147,38 @@ being sent:
 When the `.eml` looks right, send one real email to yourself. Temporarily set `MAIL_TO` to your own
 address and run `run --month 2026-11` without `--dry-run`.
 
-## 8. Schedule: the 3rd of each month at 09:00 IST
+## 8. Schedule: a daily sync at 09:00 IST
 
-The run happens on the 3rd of the next month: November is reported on 3 December. The wait gives
-the month's data two days to settle (late deliveries, back-dated entries). Without `--month` it reports
-on the previous calendar month (the last complete month). It also records today's-value numbers
-(such as Card text awaiting approval), which only count for the month within 3 days of its end.
+`schedule-tick` runs every day at 09:00 IST. From the 3rd to the 10th of each month it syncs the
+previous month (November from 3 to 10 December), unless that month is already approved, and emails the
+admin (`ADMIN_EMAIL`) a short note: the draft is ready (how many numbers match Power BI, Needs re-check,
+Data to fix), or what failed. Other days it does nothing. It never publishes and never emails
+management: an admin approves the month (admin page, or `python -m koc_review approve`; see
+docs/OPERATIONS.md). Waiting until the 3rd gives the month's data two days to settle.
 
 The quick way: `backend/scripts/install_cron.sh` (add `--utc` on Ubuntu/Debian with a UTC clock).
-It installs or replaces the line below. To do it by hand:
+It installs or replaces the line below (and removes the old monthly `koc_review run` line). By hand,
+`crontab -e`:
 
-```bash
-crontab -e
-```
-
-**If your cron supports `CRON_TZ`** (cronie: Amazon Linux, RHEL, Fedora), add:
+**If your cron supports `CRON_TZ`** (cronie: Amazon Linux, RHEL, Fedora):
 
 ```cron
 CRON_TZ=Asia/Kolkata
-0 9 3 * * cd /home/koc/koc-monthly-review/backend && .venv/bin/python -m koc_review run >> output/logs/cron.log 2>&1
+0 9 * * * cd /home/koc/koc-monthly-review/backend && .venv/bin/python -m koc_review schedule-tick >> output/logs/cron.log 2>&1
 ```
 
-**On Ubuntu/Debian** the default cron ignores `CRON_TZ`. There, either set the server's time zone
-(`sudo timedatectl set-timezone Asia/Kolkata`) and use the line without `CRON_TZ`, or keep UTC and
-schedule 03:30 UTC, which is 09:00 IST:
+**On Ubuntu/Debian** the default cron ignores `CRON_TZ`: keep UTC and schedule 03:30 UTC (09:00 IST):
 
 ```cron
-30 3 3 * * cd /home/koc/koc-monthly-review/backend && .venv/bin/python -m koc_review run >> output/logs/cron.log 2>&1
+30 3 * * * cd /home/koc/koc-monthly-review/backend && .venv/bin/python -m koc_review schedule-tick >> output/logs/cron.log 2>&1
 ```
 
-Check that it is installed with `crontab -l`. After the 3rd, check the run with
-`.venv/bin/python -m koc_review history`.
+Check it with `crontab -l`, and the months with `.venv/bin/python -m koc_review status`. Try a day by
+hand: `python -m koc_review schedule-tick --dry-run` (the admin email goes to `output/email/`).
 
-The run takes a lock (`backend/output/run.lock`), so two runs can never overlap. A lock older than
-12 hours is treated as left over from a crash.
+A sync takes a lock (`backend/output/run.lock`), so two syncs (or a sync and an approval) never
+overlap, whether they come from cron, the command line or the admin page. A lock older than 12 hours
+is treated as left over from a crash.
 
 ## 9. Updating
 
@@ -330,47 +328,33 @@ To publish a month again without fetching from Power BI:
 After a successful upload the run prints the report's URL and adds a row to the `reports` table
 (month, page URL, PDF URL, time, PDF size and SHA-256).
 
-## 13. Schedule with the website instead of email
+## 13. Publishing happens at approval
 
-When the website is the delivery, schedule the run without email (the 3rd at 09:00 IST, as in
-section 8):
-
-```bash
-backend/scripts/install_cron.sh --no-email            # add --utc on Ubuntu/Debian with a UTC clock
-```
-
-which installs
-
-```cron
-CRON_TZ=Asia/Kolkata
-0 9 3 * * cd /home/koc/koc-monthly-review/backend && .venv/bin/python -m koc_review run --no-email >> output/logs/cron.log 2>&1
-```
-
-(or `30 3 3 * * ...` with `--utc`). On the office PC: `backend\scripts\schedule_windows.cmd --no-email`.
-With `--no-email` the admin gets no failure email either: check `python -m koc_review history` after
-the 3rd, or the run log in `backend/output/logs/`.
+A sync never uploads anything. When an admin approves a month, the report website is rebuilt with the
+approved months only and uploaded (with `PUBLISH=cloudflare`), and the management email is sent
+(skip it with `approve --no-email` when the website is the delivery). See docs/OPERATIONS.md.
 
 ---
 
 ## Running from the office PC (Windows Task Scheduler)
 
-Use this instead of a server, or as a stopgap. The PC must be switched on at 09:00 on the 3rd.
+Use this instead of a server, or as a stopgap. The PC must be switched on at 09:00 on the sync days
+(the 3rd to the 10th).
 
 1. Set up the repo, the venv, `npm run build`, `.env` and `python -m koc_review login`, as above.
    On this PC, always run Python as `backend\.venv\Scripts\python.exe -m ...`: Application Control
    blocks the `.exe` launchers.
 2. Test it: `backend\.venv\Scripts\python.exe -m koc_review run --month 2026-11 --dry-run`.
 3. Create the task, as the Windows user who ran `login`: run `backend\scripts\schedule_windows.cmd`
-   from **Command Prompt**. It creates or replaces the task "KOC Monthly Review", which runs on the 3rd of
-   every month at 09:00 and reports on the previous month. To do it by hand (in `cmd.exe`, because
-   PowerShell 5.1 mangles the `\"` quoting):
+   from **Command Prompt** (add `--with-admin` to also start the admin app at start-up, section 14
+   Option B). It creates or replaces the task "KOC Monthly Review", which runs `schedule-tick` every day
+   at 09:00. By hand (in `cmd.exe`, because PowerShell 5.1 mangles the `\"` quoting):
 
    ```bat
-   schtasks /Create /TN "KOC Monthly Review" /SC MONTHLY /D 3 /ST 09:00 /TR "\"C:\koc-monthly-review\koc-monthly-review\backend\.venv\Scripts\python.exe\" -m koc_review run"
+   schtasks /Create /TN "KOC Monthly Review" /SC DAILY /ST 09:00 /TR "\"C:\koc-monthly-review\koc-monthly-review\backend\.venv\Scripts\python.exe\" -m koc_review schedule-tick"
    ```
 
-   (PowerShell's `New-ScheduledTaskTrigger` has no monthly option, so use `schtasks`. All paths
-   in the code are absolute, so the task needs no working directory.)
+   (All paths in the code are absolute, so the task needs no working directory.)
 
    The PC's clock must be on India Standard Time. The task runs as the user who created it, and the
    saved login in `backend\.token_cache.json` belongs to that user.
@@ -380,3 +364,100 @@ Use this instead of a server, or as a stopgap. The PC must be switched on at 09:
    and `backend\output\logs\`.
 
 To stop it: `Unregister-ScheduledTask -TaskName "KOC Monthly Review"` (or `schtasks /Delete /TN "KOC Monthly Review"`).
+
+---
+
+## 14. The admin app (Sync, Review, Approve)
+
+`python -m koc_review serve` is a small web app for admins: the list of months with their status, and
+**🔄 Sync**, **👁 Review draft**, **✅ Approve & publish** and **↩ Reopen** buttons. They call the same
+code as the command line (`run`, `approve`, reopen), one job at a time (shared with the command line's
+lock), and show the progress live. Managers keep using the report website (section 12); the admin app
+is separate and admin-only.
+
+**Sign-in.** The app never faces the internet directly. It listens on `127.0.0.1:8085` and is reached
+through a **Cloudflare Tunnel**, protected by **Cloudflare Access**. Access signs every request it lets
+through; the app checks that signature on every request (the team's public keys, the audience, the
+expiry) and that the email is in `ADMIN_EMAILS`. That email is recorded as who synced, approved or
+reopened. Set in `.env`:
+
+| Key | Value |
+|---|---|
+| `CF_ACCESS_TEAM_DOMAIN` | your Zero Trust team domain, e.g. `kingofcards.cloudflareaccess.com` |
+| `CF_ACCESS_AUD` | the Access application's **Application Audience (AUD) Tag** (step 4 below) |
+| `ADMIN_EMAILS` | the admins, comma-separated (the same people as the Access policy) |
+| `ADMIN_URL` | the admin app's address, linked in the daily sync email |
+
+`ADMIN_DEV_USER` is for local development only: with `serve --host 127.0.0.1` it skips the sign-in for
+requests from the same computer that did not come through Cloudflare. **Never set it on a server**;
+`serve` refuses to start with it on any other address.
+
+### Option A: AWS EC2 (recommended)
+
+1. **Instance**: Ubuntu 24.04, t3.small is enough, in the **same region as the RDS database**. Security
+   group: no inbound rules are needed for the app (the tunnel connects outwards); SSH from your IP only.
+2. **Install** as in sections 1–7 (Python 3.12 venv, `pip install -e .`, `npm run build`, `.env`,
+   `python -m koc_review login`), plus Chromium for the PDFs:
+
+   ```bash
+   sudo apt install -y chromium-browser || sudo snap install chromium
+   # if it isn't found automatically, set BROWSER_PATH=/snap/bin/chromium in .env
+   ```
+3. **The app as a service**, `/etc/systemd/system/koc-admin.service`:
+
+   ```ini
+   [Unit]
+   Description=KOC Monthly Review admin app
+   After=network-online.target
+
+   [Service]
+   User=koc
+   WorkingDirectory=/home/koc/koc-monthly-review/backend
+   ExecStart=/home/koc/koc-monthly-review/backend/.venv/bin/python -m koc_review serve --host 127.0.0.1 --port 8085
+   Restart=on-failure
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload && sudo systemctl enable --now koc-admin
+   systemctl status koc-admin            # logs: journalctl -u koc-admin
+   ```
+4. **Cloudflare Tunnel and Access** (Cloudflare dashboard → Zero Trust):
+   - Networks → Tunnels → **Create a tunnel** (cloudflared), name it `koc-admin`, and run the install
+     command it shows on the server (`sudo cloudflared service install <token>`).
+   - In the tunnel, add a **public hostname**: `admin-reports.<your domain>` (or a hostname Cloudflare
+     provides) → service `http://localhost:8085`.
+   - Access → Applications → **Add an application** → Self-hosted, the same hostname. Policy: **Allow**,
+     include **Emails** = the admins only. Copy its **Application Audience (AUD) Tag** into
+     `CF_ACCESS_AUD`, and the team domain into `CF_ACCESS_TEAM_DOMAIN`; then
+     `sudo systemctl restart koc-admin`.
+5. **The daily sync**: `backend/scripts/install_cron.sh --utc` (section 8).
+6. **RDS security group**: allow inbound **MySQL/Aurora (3306)** from the EC2 instance only: either the
+   instance's security group as the source (best), or its private IP `/32`. If the database is reached
+   over the internet, allow the instance's public (Elastic) IP `/32`. Never `0.0.0.0/0`.
+
+Check: open `https://admin-reports.<your domain>/`; Cloudflare asks you to sign in, then the months
+list shows "Signed in as <your email>".
+
+### Option B: an always-on Windows PC
+
+1. Set up the repo as in "Running from the office PC" above.
+2. `backend\scripts\schedule_windows.cmd --with-admin` creates both tasks: the daily `schedule-tick`
+   at 09:00, and the admin app (`serve --host 127.0.0.1 --port 8085`) at start-up.
+3. Install **cloudflared** (from Cloudflare's downloads page) and run the tunnel as a Windows service:
+   `cloudflared.exe service install <token>` (from the tunnel's page, step 4 of Option A), with the
+   public hostname pointing to `http://localhost:8085`, and the same Access application.
+4. The RDS security group must allow the office's public IP on 3306 (`/32`), as in Option A step 6.
+
+Windows Application Control may block `cloudflared.exe` (it blocks unsigned or unknown `.exe` files;
+this is also why Python is always run as `.venv\Scripts\python.exe -m ...`). If it does, use Option A.
+
+### Packages
+
+FastAPI, uvicorn (the plain one, not `uvicorn[standard]`) and PyJWT are pure Python. FastAPI needs
+pydantic, whose core is a compiled wheel, and PyJWT checks signatures with `cryptography` (also
+compiled); both are already installed for the sign-in library (msal) and load under Application Control
+on the office PC. Run the app as `python -m koc_review serve`, never through an `.exe` launcher.
+

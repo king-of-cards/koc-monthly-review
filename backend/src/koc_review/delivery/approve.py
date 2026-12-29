@@ -48,6 +48,21 @@ class ApproveResult:
     url: str | None = None
     problems: list[str] = field(default_factory=list)
     emails: list[str] = field(default_factory=list)
+    changed: list[str] = field(default_factory=list)      # numbers that changed since the draft
+
+
+@dataclass
+class DraftCheck:
+    """What approve checks before asking: message = why it can't be approved (None: it can)."""
+    month: str
+    message: str | None = None
+    run: dict | None = None
+    state: dict | None = None
+    snap: dict | None = None
+    summary: dict | None = None
+    changed: list[str] = field(default_factory=list)       # changed since the sync (needs --force + reason)
+    refreshed_at: str | None = None                        # the latest Power BI refresh known
+    notes: list[str] = field(default_factory=list)
 
 
 def parse_time(s: str | None) -> datetime | None:
@@ -155,6 +170,80 @@ def summary_text(s: dict) -> str:
     return "\n".join(lines)
 
 
+def check_draft(month: str, db: Any, *, say: Callable[[str], None] = print,
+                refresh_checker: Callable[[list[str]], str | None] | None = power_bi_refresh,
+                refetcher: Callable[[str], dict] | None = refetch_month) -> DraftCheck:
+    """The month's current draft and whether it can be approved: no draft / already approved (message),
+    and, when Power BI was refreshed after the sync, the numbers that changed since (changed)."""
+    from . import history
+    ck = DraftCheck(month)
+
+    def note(m: str) -> None:
+        ck.notes.append(m)
+        say(m)
+    state = history.month_state(month, db)
+    ck.state = state
+    if state and state["status"] == "approved":
+        ck.message = (f"{month} is already approved (run {state['approved_run_id']}, by {state['approved_by']} "
+                      f"at {show_time(state['approved_at'])}). To change it: python -m koc_review run "
+                      f"--month {month} --reopen --by \"<name>\", then approve the new draft.")
+        return ck
+    if not state or not state.get("run_id"):
+        ck.message = f"No draft for {month} to approve: sync it first with python -m koc_review run --month {month}"
+        return ck
+    run = history.run_row(state["run_id"], db)
+    snap = history.snapshot_of(state["run_id"], db)
+    if not run or not snap or run.get("approval") != "draft":
+        ck.message = (f"No draft for {month} to approve (run {state['run_id']} has no saved report): sync it "
+                      f"again with python -m koc_review run --month {month}")
+        return ck
+    ck.run, ck.snap = run, snap
+    datasets = json.loads(run.get("datasets") or "[]")
+    live = None
+    if refresh_checker and datasets:
+        try:
+            live = refresh_checker(datasets)
+        except Exception as e:  # noqa: BLE001 - fall back to what the sync saw
+            note(f"⚠ Couldn't check Power BI for newer refreshes ({type(e).__name__}: {e}); using the last "
+                 f"refresh known at sync time ({show_time(run.get('refreshed_at'))}).")
+    elif not datasets:
+        note("⚠ This draft didn't record which Power BI datasets it read, so newer refreshes can't be checked.")
+    known = latest_refresh([live, run.get("refreshed_at")])
+    ck.refreshed_at = known
+    synced = parse_time(run.get("started_at"))
+    if known and synced and parse_time(known) > synced:
+        note(f"Power BI was refreshed at {show_time(known)}, after this draft was synced "
+             f"({show_time(run.get('started_at'))}): reading {month}'s numbers again to compare with the draft…")
+        try:
+            ck.changed = changes_since_draft(snap["data"], refetcher(month), month)
+        except Exception as e:  # noqa: BLE001
+            ck.changed = [f"the numbers could not be read again ({type(e).__name__}: {e})"]
+        if not ck.changed:
+            note("Nothing changed beyond the re-check tolerance: the draft still stands.")
+    ck.summary = summary(month, run, state, snap)
+    return ck
+
+
+def preview_approval(month: str, *, env: dict | None = None, out_dir: Path = OUTPUT_DIR, db: Any = None,
+                     say: Callable[[str], None] = lambda _m: None,
+                     refresh_checker: Callable[[list[str]], str | None] | None = power_bi_refresh,
+                     refetcher: Callable[[str], dict] | None = refetch_month, db_connector: Any = None) -> DraftCheck:
+    """check_draft on its own (read-only, no lock): what the admin page shows before "Approve & publish"."""
+    from ..settings import read_env
+    from . import db as dbmod
+    env = read_env() if env is None else env
+    own = db is None
+    try:
+        db = db or dbmod.open_database(env, sqlite_path=out_dir / "history" / "koc_review.db", connector=db_connector)
+    except dbmod.DatabaseError as e:
+        return DraftCheck(month, message=f"History database: {e}")
+    try:
+        return check_draft(month, db, say=say, refresh_checker=refresh_checker, refetcher=refetcher)
+    finally:
+        if own:
+            db.close()
+
+
 def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = False, env: dict | None = None,
                   out_dir: Path = OUTPUT_DIR, template: Path = TEMPLATE_FILE, db: Any = None,
                   ask: Callable[[str], str] = input, say: Callable[[str], None] = print,
@@ -204,55 +293,23 @@ def approve_month(month: str, by: str, *, yes: bool = False, no_email: bool = Fa
             db.close()
         return refuse(f"Can't approve now: {e}")
     try:
-        state = history.month_state(month, db)
-        if state and state["status"] == "approved":
-            return refuse(f"{month} is already approved (run {state['approved_run_id']}, by {state['approved_by']} "
-                          f"at {show_time(state['approved_at'])}). To change it: python -m koc_review run "
-                          f"--month {month} --reopen --by \"<name>\", then approve the new draft.")
-        if not state or not state.get("run_id"):
-            return refuse(f"No draft for {month} to approve: sync it first with python -m koc_review run --month {month}")
-        run = history.run_row(state["run_id"], db)
-        snap = history.snapshot_of(state["run_id"], db)
-        if not run or not snap or run.get("approval") != "draft":
-            return refuse(f"No draft for {month} to approve (run {state['run_id']} has no saved report): sync it "
-                          f"again with python -m koc_review run --month {month}")
-        ar.run_id = run["id"]
-
-        # the draft must be newer than the latest Power BI refresh we know of
-        datasets = json.loads(run.get("datasets") or "[]")
-        live = None
-        if refresh_checker and datasets:
-            try:
-                live = refresh_checker(datasets)
-            except Exception as e:  # noqa: BLE001 - fall back to what the sync saw
-                say(f"⚠ Couldn't check Power BI for newer refreshes ({type(e).__name__}: {e}); using the last "
-                    f"refresh known at sync time ({show_time(run.get('refreshed_at'))}).")
-        elif not datasets:
-            say("⚠ This draft didn't record which Power BI datasets it read, so newer refreshes can't be checked.")
-        known = latest_refresh([live, run.get("refreshed_at")])
-        synced = parse_time(run.get("started_at"))
+        ck = check_draft(month, db, say=say, refresh_checker=refresh_checker, refetcher=refetcher)
+        if ck.message:
+            return refuse(ck.message)
+        run, state, snap = ck.run, ck.state, ck.snap
+        ar.run_id, ar.changed = run["id"], ck.changed
         note = None
-        if known and synced and parse_time(known) > synced:
-            say(f"Power BI was refreshed at {show_time(known)}, after this draft was synced "
-                f"({show_time(run.get('started_at'))}): reading {month}'s numbers again to compare with the draft…")
-            try:
-                changed = changes_since_draft(snap["data"], refetcher(month), month)
-            except Exception as e:  # noqa: BLE001
-                changed = [f"the numbers could not be read again ({type(e).__name__}: {e})"]
-            if not changed:
-                say("Nothing changed beyond the re-check tolerance: the draft still stands.")
-            elif not force:
+        if ck.changed:
+            if not force:
                 return refuse("Sync again first: since the draft was synced, these changed:\n"
-                              + "\n".join(f"  - {c}" for c in changed)
+                              + "\n".join(f"  - {c}" for c in ck.changed)
                               + f"\nSync with python -m koc_review run --month {month}, review it, then approve "
                               "(or approve this draft anyway with --force --reason \"<why>\").")
-            else:
-                note = (f"Approved with --force by {by.strip()}: {reason.strip()}. Changed since the draft: "
-                        + "; ".join(changed))
-                say("⚠ " + note)
+            note = (f"Approved with --force by {by.strip()}: {reason.strip()}. Changed since the draft: "
+                    + "; ".join(ck.changed))
+            say("⚠ " + note)
 
-        s = summary(month, run, state, snap)
-        say(summary_text(s))
+        say(summary_text(ck.summary))
         if not yes:
             try:
                 answer = ask("Approve and publish? (y/N) ")
