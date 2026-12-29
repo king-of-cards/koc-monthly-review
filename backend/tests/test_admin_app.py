@@ -90,10 +90,8 @@ def test_a_token_from_another_team_or_key_is_refused(key, certs):
         verify_token("not-a-token", SETTINGS, certs)
 
 
-def test_someone_not_on_the_admin_list_is_refused(key, certs):
-    with pytest.raises(AuthError, match="not on the admin list") as e:
-        verify_token(token(key, email="manager@example.com"), SETTINGS, certs)
-    assert e.value.status == 403
+def test_the_token_gives_any_signed_in_email_the_users_table_decides(key, certs):
+    assert verify_token(token(key, email="Manager@Example.com"), SETTINGS, certs) == "manager@example.com"
 
 
 def test_the_admin_list_ignores_case_and_spaces():
@@ -173,10 +171,13 @@ def client(tmp_path, monkeypatch):
     from starlette.testclient import TestClient
     monkeypatch.setattr(appmod, "month_rows", lambda st, open_db: [])
 
-    def make(env=None, fake=None, client_host="127.0.0.1", certs=None):
+    from koc_review.delivery.db import open_database
+
+    def make(env=None, fake=None, client_host="127.0.0.1", certs=None, access_session=None):
         fake = fake or Fake()
         app = appmod.create_app({"ADMIN_DEV_USER": "dev@example.com"} if env is None else env, out_dir=tmp_path,
-                                runners=fake.runners(), certs=certs, db_opener=NoDb)
+                                runners=fake.runners(), certs=certs, access_session=access_session,
+                                db_opener=lambda: open_database({}, sqlite_path=tmp_path / "history" / "koc_review.db"))
         c = TestClient(app, client=(client_host, 5000), base_url="http://testserver")
         c.fake, c.st = fake, app.state.admin
         return c
@@ -211,7 +212,8 @@ def test_home_needs_sign_in_and_has_security_headers(client, key, certs):
     r = c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key)})
     assert r.status_code == 200 and ADMIN in r.text
     assert r.headers["cache-control"] == "no-store" and r.headers["x-frame-options"] == "SAMEORIGIN"
-    assert c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key, email="x@example.com")}).status_code == 403
+    r = c.get("/", headers={"Cf-Access-Jwt-Assertion": token(key, email="x@example.com")})
+    assert r.status_code == 403 and "Ask an admin to add you" in r.text.replace("&#x27;", "'")
 
 
 def test_post_needs_the_csrf_token_and_the_same_site(client):

@@ -1,7 +1,7 @@
 """The history database: SQLite (default, backend/output/history/koc_review.db) or MySQL (AWS RDS),
 chosen by DB_BACKEND=sqlite|mysql in .env. One schema for both, kept in `schema_version`.
 
-Tables (schema 7)
+Tables (schema 8)
   schema_version  version, applied_at                     (one row per migration applied)
   runs            id, month, started_at, finished_at, status, feedback_source, feedback_model, errors,
                   approval (draft | approved | reopened; NULL for a failed run), approved_by, approved_at,
@@ -27,6 +27,11 @@ Tables (schema 7)
   snapshots       run_id, month, json (the dashboard data + analysis: what rebuilds the month's page)
   reports         id, run_id, month, dashboard_url, pdf_url, published_at, file_size, checksum
   logs            run_id, at, level, message
+  users           id, email (unique, lower-case), name, role (admin | reviewer | viewer), active (1 | 0),
+                  created_by, created_at, updated_by, updated_at, last_login_at
+                  (sign-in is Cloudflare Access one-time PIN: no passwords are ever stored)
+  user_audit      id, at, by_email, user_email, action (added | role changed | deactivated |
+                  reactivated | renamed), detail
   scores          legacy (before schema 2), never written
 
 Only aggregates are stored (the numbers the dashboard shows), never customer names, phone numbers,
@@ -50,7 +55,7 @@ from ..paths import OUTPUT_DIR
 
 HISTORY_DIR = OUTPUT_DIR / "history"          # git-ignored (backend/output/*)
 DB_FILE = HISTORY_DIR / "koc_review.db"
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 BACKENDS = ("sqlite", "mysql")
 
 
@@ -93,14 +98,23 @@ TABLES: dict[str, list[tuple[str, str]]] = {
     "reports": [("id", "id"), ("run_id", "int"), ("month", "str"), ("dashboard_url", "text"), ("pdf_url", "text"),
                 ("published_at", "str"), ("file_size", "int"), ("checksum", "str")],
     "logs": [("run_id", "int"), ("at", "str"), ("level", "str"), ("message", "text")],
+    # who may use the admin page and see the reports (sign-in is Cloudflare Access: no passwords here)
+    "users": [("id", "id"), ("email", "str"), ("name", "str"), ("role", "str"), ("active", "int"),
+              ("created_by", "str"), ("created_at", "str"), ("updated_by", "str"), ("updated_at", "str"),
+              ("last_login_at", "str")],
+    "user_audit": [("id", "id"), ("at", "str"), ("by_email", "str"), ("user_email", "str"), ("action", "str"),
+                   ("detail", "text")],
 }
 NOT_NULL = {("runs", "month"), ("runs", "started_at"), ("runs", "status"), ("kpi_values", "run_id"),
             ("kpi_values", "dept"), ("kpi_values", "kpi"), ("kpi_values", "month"), ("summary", "run_id"),
             ("summary", "dept"), ("feedback", "run_id"), ("feedback", "json"), ("scores", "run_id"),
-            ("scores", "dept"), ("months", "month"), ("months", "status")}
+            ("scores", "dept"), ("months", "month"), ("months", "status"), ("users", "email"),
+            ("users", "role"), ("users", "active"), ("user_audit", "at"), ("user_audit", "user_email"),
+            ("user_audit", "action")}
+UNIQUE = {("users", "email")}
 INDEXES = {"runs": ["month"], "kpi_values": ["run_id"], "summary": ["run_id"], "breakdowns": ["run_id"],
            "feedback": ["run_id"], "checks": ["run_id"], "coverage": ["run_id"], "snapshots": ["run_id"],
-           "reports": ["month"], "logs": ["run_id"], "months": ["month"]}
+           "reports": ["month"], "logs": ["run_id"], "months": ["month"], "user_audit": ["user_email"]}
 # the tables a run writes (a superseded draft keeps its rows, as history)
 RUN_TABLES = ("kpi_values", "summary", "scores", "feedback", "breakdowns", "checks", "coverage", "snapshots")
 TYPES = {"sqlite": {"id": "INTEGER PRIMARY KEY AUTOINCREMENT", "int": "INTEGER", "real": "REAL", "str": "TEXT",
@@ -112,7 +126,8 @@ TYPES = {"sqlite": {"id": "INTEGER PRIMARY KEY AUTOINCREMENT", "int": "INTEGER",
 def create_table_sql(dialect: str, table: str) -> list[str]:
     """CREATE TABLE IF NOT EXISTS (+ its indexes) in the dialect."""
     t = TYPES[dialect]
-    cols = [f"  {c} {t[typ]}" + (" NOT NULL" if (table, c) in NOT_NULL else "") for c, typ in TABLES[table]]
+    cols = [f"  {c} {t[typ]}" + (" NOT NULL" if (table, c) in NOT_NULL else "") +
+            (" UNIQUE" if (table, c) in UNIQUE else "") for c, typ in TABLES[table]]
     if dialect == "mysql":
         cols += [f"  INDEX {table}_{c} ({c})" for c in INDEXES.get(table, [])]
         return [f"CREATE TABLE IF NOT EXISTS {table} (\n" + ",\n".join(cols) +
@@ -346,6 +361,13 @@ def _to_v7(db: Database) -> None:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {col} {TYPES[db.dialect][typ]}")
 
 
+def _to_v8(db: Database) -> None:
+    """Users and their audit trail. Safe to run again."""
+    for table in ("users", "user_audit"):
+        for sql in create_table_sql(db.dialect, table):
+            db.execute(sql)
+
+
 def migrate(db: Database) -> bool:
     """Bring the database up to SCHEMA_VERSION without losing rows. True if anything changed. A SQLite
     file with history is first copied to koc_review.pre-v<N>.db. (SQLite rolls a failed migration back
@@ -378,7 +400,9 @@ def migrate(db: Database) -> bool:
             _to_v5(db)
         if version < 6:
             _to_v6(db)
-        _to_v7(db)
+        if version < 7:
+            _to_v7(db)
+        _to_v8(db)
         db.insert("schema_version", {"version": SCHEMA_VERSION, "applied_at": now()})
     if db.dialect == "sqlite":
         db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
@@ -516,6 +540,14 @@ def copy_database(src: Database, dst: Database) -> dict[str, tuple[int, int]]:
             if table == "months":
                 seen_m = {r["month"] for r in dst.query("SELECT month FROM months")}
                 rows = [r for r in src.query("SELECT * FROM months") if r["month"] not in seen_m]
+            elif table == "users":
+                seen_u = {r["email"] for r in dst.query("SELECT email FROM users")}
+                rows = [r for r in src.query("SELECT * FROM users ORDER BY id") if r["email"] not in seen_u]
+            elif table == "user_audit":
+                seen_a = {(r["at"], r["user_email"], r["action"]) for r in dst.query(
+                    "SELECT at, user_email, action FROM user_audit")}
+                rows = [r for r in src.query("SELECT * FROM user_audit ORDER BY id")
+                        if (r["at"], r["user_email"], r["action"]) not in seen_a]
             elif table == "reports":
                 seen = {(r["run_id"], r["month"], r["published_at"]) for r in dst.query(
                     "SELECT run_id, month, published_at FROM reports")}

@@ -6,8 +6,8 @@ request it lets through with a JWT in the `Cf-Access-Jwt-Assertion` header. Ever
     (cached for an hour, fetched again for a key id it hasn't seen),
   - the audience (CF_ACCESS_AUD, the Access application's AUD tag), the issuer (the team domain),
     the expiry,
-  - the email in the token is in ADMIN_EMAILS.
-That email is who syncs, approves or reopens.
+That gives the person's email. What they may do is their role in the users table (admin/users.py; while
+the table is empty, ADMIN_EMAILS are admins). That email is who syncs, approves or reopens.
 
 Local development only: when the server is bound to 127.0.0.1 and ADMIN_DEV_USER is set, the token
 check is skipped and that user is used, for requests from this computer that did not come through
@@ -49,13 +49,13 @@ def team_url(domain: str) -> str:
 class AdminSettings:
     team: str = ""                              # https://<team>.cloudflareaccess.com
     aud: str = ""
-    admins: frozenset[str] = field(default_factory=frozenset)
+    admins: frozenset[str] = field(default_factory=frozenset)   # ADMIN_EMAILS: admins while the users table is empty
     dev_user: str = ""
     bind_host: str = "127.0.0.1"
 
     @property
     def configured(self) -> bool:
-        return bool(self.team and self.aud and self.admins)
+        return bool(self.team and self.aud)
 
     @property
     def dev_bypass(self) -> bool:
@@ -99,7 +99,8 @@ def _http_json(url: str) -> dict:
 
 
 def verify_token(token: str, s: AdminSettings, certs: Certs) -> str:
-    """The admin's email from a valid Cloudflare Access token; AuthError otherwise (never echoes the token)."""
+    """The email from a valid Cloudflare Access token; AuthError otherwise (never echoes the token). Whether
+    that person may use the app is the users table's call (admin/users.py)."""
     import jwt
     if not token:
         raise AuthError("Please sign in through the company sign-in page.")
@@ -125,18 +126,16 @@ def verify_token(token: str, s: AdminSettings, certs: Certs) -> str:
     email = str(claims.get("email") or "").strip().lower()
     if not email:
         raise AuthError("Your sign-in has no email address.", 403)
-    if email not in s.admins:
-        raise AuthError(f"{email} is not on the admin list.", 403)
     return email
 
 
 def identify(headers: dict[str, str], client_host: str | None, s: AdminSettings, certs: Certs | None) -> str:
-    """The signed-in admin's email (or the dev user), or AuthError. headers: lower-case names."""
+    """The signed-in person's email (or the dev user), or AuthError. headers: lower-case names."""
     via_cloudflare = any(h in headers for h in CLOUDFLARE_HEADERS)
     if s.dev_bypass and client_host in LOOPBACK and not via_cloudflare:
         return s.dev_user
     if not s.configured or certs is None:
-        raise AuthError("Admin sign-in isn't set up yet (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD and ADMIN_EMAILS).", 503)
+        raise AuthError("Admin sign-in isn't set up yet (CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD).", 503)
     return verify_token(headers.get(JWT_HEADER, ""), s, certs)
 
 

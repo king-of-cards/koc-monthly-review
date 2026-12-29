@@ -1,7 +1,8 @@
 """The admin web app: `python -m koc_review serve [--host 127.0.0.1] [--port 8085]`.
 
-Admin-only (Cloudflare Access + an email allowlist, admin/auth.py). Managers keep using the published
-report website; this app never serves it. Its buttons call the same code as the command line:
+For admins and reviewers (Cloudflare Access sign-in, admin/auth.py; roles from the users table,
+admin/users.py). Managers keep using the published report website; this app never serves it. Its buttons
+call the same code as the command line:
 
   🔄 Sync              delivery.run.run_monthly          (python -m koc_review run --month)
   ✅ Approve & publish  delivery.approve.preview_approval, then approve_month
@@ -11,12 +12,18 @@ report website; this app never serves it. Its buttons call the same code as the 
 Each runs as a background job, one at a time (shared with the command line's run lock); the job page
 shows its progress every 2 seconds. Every form carries a CSRF token. The person recorded for a sync,
 approval or reopen is the email from the sign-in.
+
+  admin     everything, plus the Users page (add people, change roles, switch people off and on;
+            Cloudflare Access is updated to match, admin/access.py)
+  reviewer  sync and review drafts
+  viewer    no admin page (the published reports only)
 """
 from __future__ import annotations
 
 import html
 import re
 import secrets
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -28,6 +35,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 
 from ..paths import OUTPUT_DIR, TEMPLATE_FILE
+from . import users as U
+from .access import NOT_CONNECTED, AccessSettings, access_settings, sync_access
 from .auth import AdminSettings, AuthError, Certs, Csrf, identify
 from .jobs import Busy, Job, Jobs
 
@@ -128,6 +137,11 @@ th{font-size:12.5px;color:var(--text2);font-weight:600;border-top:0}
 .btn:hover{border-color:var(--blue)} .btn.main{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.ok{background:var(--good);border-color:var(--good);color:#fff} .btn.warn{background:var(--bad);border-color:var(--bad);color:#fff}
 .btn[disabled]{opacity:.45;cursor:not-allowed}
+nav.links a{color:#fff;margin-left:12px;font-weight:600} select{font:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 6px}
+form.add{display:grid;grid-template-columns:1.2fr 1fr 170px auto;gap:8px;align-items:end} form.add label{font-size:12.5px;color:var(--text2)}
+input[type=email]{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
+.tag.off{background:#eceef2;color:var(--text3)} .tag.admin{background:#e8eefc;color:#2a4a9a} .tag.reviewer{background:var(--good-bg);color:var(--good)}
+.tag.viewer{background:#f1ecfb;color:#5b3aa0} tr.off td{color:var(--text3)}
 form.inline{display:inline} input[type=text],textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:100%}
 .muted{color:var(--text3);font-size:13px} .note{background:var(--warn-bg);border-radius:10px;padding:10px 12px;margin:10px 0}
 .bad{background:var(--bad-bg);border-radius:10px;padding:10px 12px;margin:10px 0} .good{background:var(--good-bg);border-radius:10px;padding:10px 12px;margin:10px 0}
@@ -137,8 +151,11 @@ details.reopen summary{cursor:pointer;display:inline-block} details.reopen form{
 """
 
 
-def page(title: str, body: str, user: str | None = None) -> str:
-    who = f'<div class="who">Signed in as {E(user)} · <a href="/help">How this works</a></div>' if user else ""
+def page(title: str, body: str, user: str | None = None, role: str | None = None) -> str:
+    links = '<a href="/">Months</a>' + ('<a href="/users">Users</a>' if U.can(role, "users") else "")
+    who = (f'<div class="who"><nav class="links">{links}</nav><div style="margin-top:6px">Signed in as {E(user)}'
+           f'{" (" + U.ROLE_WORDS[role] + ")" if role in U.ROLE_WORDS else ""} · <a href="/help">How this works</a></div></div>'
+           if user else "")
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow"><title>{E(title)} – KOC Monthly Review admin</title><style>{CSS}</style></head>
@@ -159,19 +176,32 @@ class AppState:
     csrf: Csrf
     jobs: Jobs
     runners: Runners
+    access: AccessSettings = field(default_factory=AccessSettings)
+    access_session: Any = None
     snap_cache: dict[int, dict | None] = field(default_factory=dict)
+    roles: dict[str, tuple[str | None, float]] = field(default_factory=dict)   # email -> (role, when looked up)
+    flash: dict[str, list[tuple[str, str]]] = field(default_factory=dict)       # email -> [(kind, text)]
+
+
+ROLE_TTL = 10           # seconds a role is remembered between page visits (the progress poll, mostly)
+NO_ACCESS = "You don't have access. Ask an admin to add you."
+NEEDS = {"sync": "Only admins and reviewers can sync.", "review": "Only admins and reviewers can look at drafts.",
+         "approve": "Only an admin can approve a month. Ask an admin.", "reopen": "Only an admin can reopen a month. Ask an admin.",
+         "users": "Only an admin can add or change people."}
 
 
 def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template: Path = TEMPLATE_FILE,
                bind_host: str = "127.0.0.1", runners: Runners | None = None, certs: Certs | None = None,
-               db_opener: Callable[[], Any] | None = None):
+               db_opener: Callable[[], Any] | None = None, access_session: Any = None):
     from ..settings import read_env
     from .auth import admin_settings
     env = read_env() if env is None else env
     s = admin_settings(env, bind_host)
     st = AppState(env=env, out_dir=out_dir, template=template, settings=s,
                   certs=certs or (Certs(s.team) if s.configured else None), csrf=Csrf(secrets.token_bytes(32)),
-                  jobs=Jobs(out_dir / "run.lock", clean=_clean), runners=runners or Runners())
+                  jobs=Jobs(out_dir / "run.lock", clean=_clean), runners=runners or Runners(),
+                  access=access_settings(env), access_session=access_session)
+    fallback_admins = set(s.admins) | ({s.dev_user.lower()} if s.dev_bypass else set())
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.state.admin = st
 
@@ -179,16 +209,52 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
         from ..delivery import db as dbmod
         return db_opener() if db_opener else dbmod.open_database(env, sqlite_path=out_dir / "history" / "koc_review.db")
 
+    def role_for(email: str, visit: bool) -> str | None:
+        """The person's role (None: no access). A page visit always reads the table and records the login;
+        the progress poll may use a role read in the last few seconds."""
+        e = email.lower()
+        hit = st.roles.get(e)
+        if hit and not visit and time.monotonic() - hit[1] < ROLE_TTL:
+            return hit[0]
+        db = open_db()
+        try:
+            role = U.role_of(e, db, fallback_admins)
+            if visit and role and U.get_user(db, e):
+                U.record_login(db, e)
+        finally:
+            db.close()
+        st.roles[e] = (role, time.monotonic())
+        return role
+
+    def blocked(title: str, msg: str, status: int, extra: str = "") -> HTMLResponse:
+        return HTMLResponse(page(title, f'<div class="card"><h2>{E(title)}</h2><p>{E(msg)}</p>{extra}</div>'),
+                            status_code=status)
+
     @app.middleware("http")
     async def sign_in(request: Request, call_next):
         headers = {k.lower(): v for k, v in request.headers.items()}
         try:
-            request.state.user = identify(headers, request.client.host if request.client else None, s, st.certs)
+            email = identify(headers, request.client.host if request.client else None, s, st.certs)
         except AuthError as e:
-            resp = HTMLResponse(page("Sign-in needed", f'<div class="card"><h2>Sign-in needed</h2><p>{E(str(e))}</p></div>'),
-                                status_code=e.status)
+            resp = blocked("Sign-in needed", str(e), e.status)
         else:
-            resp = await call_next(request)
+            visit = request.method == "GET" and not request.url.path.startswith("/api/")
+            try:
+                role = role_for(email, visit)
+            except Exception:  # noqa: BLE001 - the history database is down: say so, never let anyone in
+                role, resp = None, blocked("Please try again", "Who can use this page can't be checked right now "
+                                           "(the history database isn't answering). Try again in a minute.", 503)
+            else:
+                if role is None:
+                    resp = blocked("No access", NO_ACCESS, 403)
+                elif not U.can(role, "review"):
+                    url = env.get("PUBLIC_BASE_URL", "")
+                    link = f'<p><a class="btn" href="{E(url)}">Open the reports</a></p>' if url else ""
+                    resp = blocked("No access to this page", "This page is for admins and reviewers. You can see "
+                                   "the published reports on the report website.", 403, link)
+                else:
+                    request.state.user, request.state.role = email.lower(), role
+                    resp = await call_next(request)
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Frame-Options"] = "SAMEORIGIN"
         resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -215,6 +281,12 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
         return HTMLResponse(page("Not done", f'<div class="card"><h2>Not done</h2><p>{E(msg)}</p>'
                                  f'<p><a class="btn" href="/">Back to the months</a></p></div>'), status_code=status)
 
+    def need(request: Request, permission: str) -> str:
+        """The signed-in email, if their role allows `permission` (AuthError 403 otherwise)."""
+        if not U.can(getattr(request.state, "role", None), permission):
+            raise AuthError(NEEDS[permission], 403)
+        return request.state.user
+
     def check_month(m: str) -> str:
         if not MONTH_RE.match(m or ""):
             raise BadMonth(m)
@@ -231,7 +303,7 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
     # ---------- home ----------
     @app.get("/", response_class=HTMLResponse)
     async def home(request: Request):
-        user = request.state.user
+        user, role = request.state.user, request.state.role
         rows = month_rows(st, open_db)
         from ..powerbi.fetch import last_full_month
         latest = last_full_month()
@@ -245,14 +317,14 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
             top = f'<div class="note">⏳ {E(busy)}</div>'
         latest_row = next((r for r in rows if r["month"] == latest), None)
         latest_box = f"""<div class="card"><h2>Latest complete month: {E(month_name(latest))}</h2>
-<p class="muted">Sync reads the numbers from Power BI and makes a draft. Nothing goes to management until you approve it.</p>
+<p class="muted">Sync reads the numbers from Power BI and makes a draft. Nothing goes to management until {"you approve it" if U.can(role, "approve") else "an admin approves it"}.</p>
 {sync_button(latest, user, busy, latest_row)}</div>"""
-        body = "".join(month_row_html(r, user, busy, hidden(user)) for r in rows) or \
+        body = "".join(month_row_html(r, user, role, busy, hidden(user)) for r in rows) or \
             '<tr><td colspan="9" class="muted">No months yet: sync the latest month above.</td></tr>'
         table = f"""<div class="card"><h2>All months</h2><table>
 <tr><th>Month</th><th>Status</th><th>Last synced</th><th>Power BI last updated</th><th>Checked against Power BI</th>
 <th>Needs re-check</th><th>Data to fix</th><th>Approved</th><th>What you can do</th></tr>{body}</table></div>"""
-        return page("Months", top + latest_box + table, user)
+        return page("Months", top + latest_box + table, user, role)
 
     def sync_button(m: str, user: str, busy: str | None, row: dict | None) -> str:
         if row and row["status"] == "approved":
@@ -261,14 +333,15 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
         return (f'<form class="inline" method="post" action="/months/{m}/sync">{hidden(user)}'
                 f'<button class="btn main"{dis}>🔄 Sync {E(month_name(m))}</button></form>')
 
-    def month_row_html(r: dict, user: str, busy: str | None, csrf_field: str) -> str:
+    def month_row_html(r: dict, user: str, role: str, busy: str | None, csrf_field: str) -> str:
         m, dis = r["month"], " disabled" if busy else ""
         cls = {"approved": "approved", "approved (forced)": "forced", "reopened": "reopened"}.get(r["label"], "draft")
         acts = []
         if r["status"] == "approved":
             if r.get("url"):
                 acts.append(f'<a class="btn" href="{E(r["url"])}" target="_blank" rel="noopener">Open published report</a>')
-            acts.append(f"""<details class="reopen"><summary class="btn">↩ Reopen</summary>
+            if U.can(role, "reopen"):
+                acts.append(f"""<details class="reopen"><summary class="btn">↩ Reopen</summary>
 <form method="post" action="/months/{m}/reopen">{csrf_field}<label class="muted">Why does it need to change?</label>
 <input type="text" name="reason" required maxlength="300" placeholder="For example: store sales were corrected">
 <button class="btn"{dis}>Reopen {E(month_name(m))}</button></form></details>""")
@@ -279,8 +352,9 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
                 acts.append(f'<a class="btn" href="/months/{m}/draft" target="_blank">👁 Review draft</a>')
                 if r.get("has_pdf"):
                     acts.append(f'<a class="btn" href="/months/{m}/draft.pdf" target="_blank">PDF</a>')
-                acts.append(f'<form class="inline" method="post" action="/months/{m}/check">{csrf_field}'
-                            f'<button class="btn ok"{dis}>✅ Approve &amp; publish</button></form>')
+                if U.can(role, "approve"):
+                    acts.append(f'<form class="inline" method="post" action="/months/{m}/check">{csrf_field}'
+                                f'<button class="btn ok"{dis}>✅ Approve &amp; publish</button></form>')
         chk = f'{r["checked"][0]} of {r["checked"][1]}' if r.get("checked") else "—"
         appr = (f'{E(r["approved_by"])}<div class="muted">{E(when(r["approved_at"]))}</div>' if r["status"] == "approved"
                 else (f'<span class="muted">reopened by {E(r.get("reopened_by") or "")}, {E(when(r.get("reopened_at")))}'
@@ -302,20 +376,20 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
     @app.post("/months/{m}/sync")
     async def sync(request: Request, m: str):
         m, f = check_month(m), await form(request)
-        user = request.state.user
+        user = need(request, "sync")
         return start("sync", m, user, lambda job: st.runners.sync(
             m, by=user, env=env, out_dir=out_dir, template=template, progress=steps(job)))
 
     @app.post("/months/{m}/check")
     async def check(request: Request, m: str):
         m, f = check_month(m), await form(request)
-        return start("check", m, request.state.user, lambda job: st.runners.preview(
+        return start("check", m, need(request, "approve"), lambda job: st.runners.preview(
             m, env=env, out_dir=out_dir, say=steps(job)))
 
     @app.post("/months/{m}/approve")
     async def approve(request: Request, m: str):
         m, f = check_month(m), await form(request)
-        user = request.state.user
+        user = need(request, "approve")
         force = f.get("force") == "yes"
         reason = (f.get("reason") or "").strip()
         if force and not reason:
@@ -327,7 +401,7 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
     @app.post("/months/{m}/reopen")
     async def reopen(request: Request, m: str):
         m, f = check_month(m), await form(request)
-        user = request.state.user
+        user = need(request, "reopen")
         reason = (f.get("reason") or "").strip()
         if not reason:
             return refused("Please say why the month needs to change.")
@@ -350,11 +424,11 @@ def create_app(env: dict | None = None, *, out_dir: Path = OUTPUT_DIR, template:
         job = st.jobs.jobs.get(jid)
         if job is None:
             return refused("That job is no longer here (the app was restarted).", 404)
-        user = request.state.user
+        user, role = request.state.user, request.state.role
         running = job.state == "running"
         head = (f'<h2>{E(TITLE[job.kind].format(m=month_name(job.month)))}</h2>'
                 f'<p class="muted">Started by {E(job.by)} at {E(when(job.started))}.</p>')
-        result = "" if running else job_result_html(job, user, hidden(user))
+        result = "" if running else job_result_html(job, user, hidden(user), role)
         log = (f'<details{" open" if running or job.kind == "sync" else ""}><summary>What happened, step by step</summary>'
                f'<pre class="log" id="log">{E(chr(10).join(job.lines))}</pre>'
                f'<p class="muted">The full technical log is kept on the server.</p></details>')
@@ -375,7 +449,7 @@ async function poll() {{
 setTimeout(poll, 2000);
 </script>"""
         return page(KIND[job.kind].capitalize(), f'<div class="card">{head}{status}{result}{log}'
-                    f'<p><a class="btn" href="/">Back to the months</a></p></div>{script}', user)
+                    f'<p><a class="btn" href="/">Back to the months</a></p></div>{script}', user, role)
 
     @app.get("/api/jobs/{jid}")
     async def job_json(jid: int, since: int = 0):
@@ -388,6 +462,7 @@ setTimeout(poll, 2000);
     @app.get("/months/{m}/draft", response_class=HTMLResponse)
     async def draft(request: Request, m: str):
         m = check_month(m)
+        need(request, "review")
         path = render_draft(st, m, open_db)
         if path is None:
             return refused(f"There is no draft of {month_name(m)} to review. Sync it first.", 404)
@@ -396,6 +471,7 @@ setTimeout(poll, 2000);
     @app.get("/months/{m}/draft.pdf")
     async def draft_pdf(request: Request, m: str):
         m = check_month(m)
+        need(request, "review")
         pdf = out_dir / "reports" / f"{m}-draft.pdf"
         if not pdf.exists():
             return refused(f"There is no draft PDF of {month_name(m)}. Sync it first.", 404)
@@ -403,7 +479,84 @@ setTimeout(poll, 2000);
 
     @app.get("/help", response_class=HTMLResponse)
     async def help_page(request: Request):
-        return page("How this works", HELP, request.state.user)
+        return page("How this works", HELP, request.state.user, request.state.role)
+
+    # ---------- users (admins only) ----------
+    def say(user: str, kind: str, text: str) -> None:
+        st.flash.setdefault(user, []).append((kind, text))
+
+    def push_access(user: str, db) -> None:
+        """Bring Cloudflare Access in step after a change; the page says how it went."""
+        r = sync_access(U.access_lists(db), st.access, session=st.access_session)
+        for line in r.done:                             # (not connected: the page's own note says so)
+            say(user, "good", line)
+        for line in r.problems:
+            say(user, "bad", line)
+
+    def change(request: Request, f: dict, what: Callable[[Any, str], str]) -> RedirectResponse:
+        user = need(request, "users")
+        db = open_db()
+        try:
+            try:
+                say(user, "good", what(db, user))
+            except U.UserError as e:
+                say(user, "bad", str(e))
+            else:
+                push_access(user, db)
+        finally:
+            db.close()
+        st.roles.clear()                                # take effect on everyone's next click
+        return RedirectResponse("/users", status_code=303)
+
+    @app.get("/users", response_class=HTMLResponse)
+    async def users_page(request: Request):
+        user = need(request, "users")
+        db = open_db()
+        try:
+            people, log, empty = U.list_users(db), U.audit_rows(db)[-15:][::-1], not U.has_users(db)
+        finally:
+            db.close()
+        msgs = "".join(f'<div class="{k}">{E(t)}</div>' for k, t in st.flash.pop(user, []))
+        return page("Users", msgs + users_html(people, log, empty, user, hidden(user), st.access.connected),
+                    user, request.state.role)
+
+    @app.post("/users/add")
+    async def users_add(request: Request):
+        f = await form(request)
+
+        def add(db, by):
+            u = U.add_user(db, f.get("email"), f.get("name"), f.get("role"), by)
+            return f"Added {u['name']} ({u['email']}) as {U.ROLE_WORDS[u['role']]}."
+        return change(request, f, add)
+
+    @app.post("/users/role")
+    async def users_role(request: Request):
+        f = await form(request)
+
+        def role(db, by):
+            u = U.set_role(db, f.get("email", ""), f.get("role"), by)
+            return f"{u['name']} is now {U.ROLE_WORDS[u['role']]}."
+        return change(request, f, role)
+
+    @app.post("/users/active")
+    async def users_active(request: Request):
+        f = await form(request)
+
+        def active(db, by):
+            u = U.set_active(db, f.get("email", ""), f.get("active") == "yes", by)
+            return f"{u['name']} is {'back on' if u['active'] else 'switched off: they can no longer sign in'}."
+        return change(request, f, active)
+
+    @app.post("/users/sync-access")
+    async def users_sync(request: Request):
+        await form(request)
+        user = need(request, "users")
+        db = open_db()
+        try:
+            push_access(user, db)
+        finally:
+            db.close()
+        return RedirectResponse("/users", status_code=303)
 
     return app
 
@@ -485,6 +638,8 @@ the "Needs re-check" list and "Data to fix".</li>
 <li><b>Approve &amp; publish</b> shows a short summary first. If Power BI changed since the sync, it lists what changed:
 sync again, or approve anyway and say why. Approving publishes the report for management and emails it.</li>
 <li><b>Reopen</b> an approved month if it needs to change. Say why; then sync, review and approve it again.</li>
+<li><b>Users</b> (admins only): add people as Admin, Reviewer or Viewer, change their role or switch them off.
+Reviewers can sync and look at drafts; only admins approve and reopen. Viewers see the published reports only.</li>
 </ol><p class="muted">Only one sync or approval runs at a time. Your name is recorded on every sync, approval and reopen.</p></div>"""
 
 
@@ -562,7 +717,7 @@ def summary_html(s: dict) -> str:
 {''.join(f'<div class="bad">{E(e)}</div>' for e in s.get('errors') or [])}"""
 
 
-def job_result_html(job: Job, user: str, csrf_field: str) -> str:
+def job_result_html(job: Job, user: str, csrf_field: str, role: str | None = "admin") -> str:
     m = job.month
     r = job.result
     if job.state == "failed":
@@ -576,8 +731,9 @@ def job_result_html(job: Job, user: str, csrf_field: str) -> str:
                 + (f'<div class="note"><b>Some numbers could not be read:</b><ul>{probs}</ul></div>' if probs else "")
                 + f'<p><a class="btn" href="/months/{m}/draft" target="_blank">👁 Review draft</a>'
                 + (f'<a class="btn" href="/months/{m}/draft.pdf" target="_blank">PDF</a>' if r.pdf else "")
-                + f'<form class="inline" method="post" action="/months/{m}/check">{csrf_field}'
-                  f'<button class="btn ok">✅ Approve &amp; publish</button></form></p>')
+                + (f'<form class="inline" method="post" action="/months/{m}/check">{csrf_field}'
+                   f'<button class="btn ok">✅ Approve &amp; publish</button></form>' if U.can(role, "approve")
+                   else '<span class="muted"> An admin approves it.</span>') + '</p>')
     if job.kind == "check":
         if r.message:
             st = r.state or {}
@@ -613,3 +769,44 @@ def job_result_html(job: Job, user: str, csrf_field: str) -> str:
         return f'<div class="good"><b>{E(month_name(m))} is reopened.</b> Sync it, review it and approve it again.</div>'
     return ""
 
+
+
+def users_html(people: list[dict], log: list[dict], empty: bool, me: str, csrf_field: str, connected: bool) -> str:
+    def role_select(current: str) -> str:
+        return "".join(f'<option value="{r}"{" selected" if r == current else ""}>{U.ROLE_WORDS[r]}</option>'
+                       for r in U.ROLE_WORDS)
+    rows = []
+    for u in people:
+        you = " (you)" if u["email"] == me else ""
+        state = '<span class="tag">active</span>' if u["active"] else '<span class="tag off">switched off</span>'
+        flip = (f'<form class="inline" method="post" action="/users/active">{csrf_field}<input type="hidden" name="email" '
+                f'value="{E(u["email"])}"><input type="hidden" name="active" value="{"no" if u["active"] else "yes"}">'
+                f'<button class="btn">{"Switch off" if u["active"] else "Switch back on"}</button></form>')
+        change = (f'<form class="inline" method="post" action="/users/role">{csrf_field}<input type="hidden" name="email" '
+                  f'value="{E(u["email"])}"><select name="role" aria-label="Role of {E(u["email"])}">{role_select(u["role"])}</select> '
+                  f'<button class="btn">Change</button></form>')
+        rows.append(f'<tr class="{"" if u["active"] else "off"}"><td><b>{E(u["name"] or "")}</b>{E(you)}</td><td>{E(u["email"])}</td>'
+                    f'<td><span class="tag {E(u["role"])}">{E(U.ROLE_WORDS.get(u["role"], u["role"]))}</span></td><td>{state}</td>'
+                    f'<td>{E(when(u.get("last_login_at")))}</td><td>{change} {flip}</td></tr>')
+    table = "".join(rows) or '<tr><td colspan="6" class="muted">Nobody yet.</td></tr>'
+    first = ('<div class="note">Nobody is on the list yet, so the people in ADMIN_EMAILS count as admins for now. '
+             'Add yourself as an Admin first: once anyone is on the list, only the list decides.</div>' if empty else "")
+    cf = ('<p class="muted">Cloudflare Access is updated by itself whenever you add or change someone. '
+          f'<form class="inline" method="post" action="/users/sync-access">{csrf_field}'
+          '<button class="btn">Send the whole list to Cloudflare now</button></form></p>' if connected
+          else f'<div class="note">{E(NOT_CONNECTED)}</div>')
+    roles = "".join(f"<li><b>{U.ROLE_WORDS[r]}</b>: {E(U.ROLE_HELP[r])}</li>" for r in U.ROLES)
+    hist = "".join(f'<tr><td>{E(when(a["at"]))}</td><td>{E(a["by_email"] or "")}</td><td>{E(a["action"])}</td>'
+                   f'<td>{E(a["user_email"])}</td><td class="muted">{E(a.get("detail") or "")}</td></tr>' for a in log)
+    return f"""<div class="card"><h2>Users</h2>{first}{cf}
+<table><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Last signed in</th><th>Change</th></tr>{table}</table></div>
+<div class="card"><h2>Add someone</h2>
+<form class="add" method="post" action="/users/add">{csrf_field}
+<div><label for="email">Email</label><input type="email" id="email" name="email" required maxlength="254" placeholder="name@kingofcards.in"></div>
+<div><label for="name">Name</label><input type="text" id="name" name="name" required maxlength="120"></div>
+<div><label for="role">Role</label><select id="role" name="role">{role_select("reviewer")}</select></div>
+<div><button class="btn main">Add</button></div></form>
+<ul class="muted">{roles}</ul>
+<p class="muted">People sign in with a one-time code sent to their email: there are no passwords. Switching someone off
+keeps their history; nobody is ever deleted.</p></div>
+{f'<div class="card"><h2>Recent changes</h2><table><tr><th>When</th><th>By</th><th>What</th><th>Who</th><th></th></tr>{hist}</table></div>' if hist else ''}"""

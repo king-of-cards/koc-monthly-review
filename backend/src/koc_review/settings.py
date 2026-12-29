@@ -24,7 +24,7 @@ def read_env(path: Path = ENV_FILE) -> dict[str, str]:
 
 
 # ---------- secrets never reach a log, the history database or the console ----------
-SECRET_KEYS = ("MYSQL_PASSWORD", "CLOUDFLARE_API_TOKEN", "SMTP_PASSWORD", "POWERBI_CLIENT_SECRET",
+SECRET_KEYS = ("MYSQL_PASSWORD", "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCESS_API_TOKEN", "SMTP_PASSWORD", "POWERBI_CLIENT_SECRET",
                "ANTHROPIC_API_KEY", "GEMINI_API_KEY")
 
 
